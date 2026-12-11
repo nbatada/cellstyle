@@ -75,10 +75,14 @@ def _hex(colour):
     return to_hex(colours[0][:3]) if len(colours) else None
 
 
+GREY = "#bdbdbd"  # cs.plot(highlight=...) context: left as drawn
+
+
 def _paint(artist, colour):
-    if hasattr(artist, "patches"):
-        for patch in artist.patches:
-            patch.set_facecolor(colour)
+    if isinstance(artist, tuple):
+        for part in artist:
+            if part is not None:
+                _paint(part, colour)
     elif hasattr(artist, "set_markerfacecolor"):
         artist.set_color(colour)
     elif hasattr(artist, "get_facecolor") and len(to_rgba_array(artist.get_facecolor())) and to_rgba_array(artist.get_facecolor())[0][-1]:
@@ -88,8 +92,8 @@ def _paint(artist, colour):
 
 
 def _look(artist):
-    if hasattr(artist, "patches"):
-        artist = artist.patches[0]
+    while isinstance(artist, tuple):
+        artist = artist[0]
     return artist.get_color() if hasattr(artist, "get_color") else artist.get_facecolor()
 
 
@@ -98,7 +102,7 @@ def conflicts(figure):
     colors, found = project().get("colors", {}), []
     for index, ax in enumerate(figure.axes):
         for handle, label in zip(*ax.get_legend_handles_labels()):
-            if label in colors and _hex(_look(handle)) not in (None, colors[label]):
+            if label in colors and _hex(_look(handle)) not in (None, GREY, colors[label]):
                 found.append((index, label, _hex(_look(handle)), colors[label]))
         for bars in ax.containers:
             names = [tick.get_text() for tick in ax.get_xticklabels()]
@@ -115,7 +119,7 @@ def apply_colors(figure):
         return
     for ax in figure.axes:
         for handle, label in zip(*ax.get_legend_handles_labels()):
-            if label in colors:
+            if label in colors and _hex(_look(handle)) != GREY:
                 _paint(handle, colors[label])
         names = [tick.get_text() for tick in ax.get_xticklabels()]
         for bars in ax.containers:
@@ -126,5 +130,5 @@ def apply_colors(figure):
         legend = ax.get_legend()
         if legend is not None:
             for handle, text in zip(legend.legend_handles, legend.get_texts()):
-                if text.get_text() in colors:
+                if text.get_text() in colors and _hex(_look(handle)) != GREY:
                     _paint(handle, colors[text.get_text()])

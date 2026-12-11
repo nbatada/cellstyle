@@ -428,3 +428,18 @@ def test_fit_and_correlation_keep_both_tables_and_guard_log_and_inverted_axes():
     with pytest.raises(ValueError, match="upright"):
         cs.compare(ax, data, "g", "v")
     plt.close(fig)
+
+
+def test_theme_handles_error_bars_and_keeps_highlight_grey(response_theme):
+    fig, ax = plt.subplots()
+    ax.errorbar([0, 1], [1, 2], yerr=.2, label="PR")
+    assert [d["code"] for d in cs.check(fig)["diagnostics"]].count("THEME_COLOUR_CONFLICT") == 1
+    cs.restyle(fig)
+    assert matplotlib.colors.to_hex(ax.lines[0].get_color()) == "#009e73"
+    plt.close(fig)
+    rng = np.random.default_rng(0)
+    data = pd.DataFrame({"x": rng.normal(size=30), "y": rng.normal(size=30), "response": np.tile(["PR", "SD", "PD"], 10)})
+    ax = cs.plot(data, "x", "y", hue="response", highlight=["PR"])
+    drawn = {matplotlib.colors.to_hex(collection.get_facecolor()[0]) for collection in ax.collections}
+    assert "#bdbdbd" in drawn and "#cc79a7" not in drawn
+    plt.close(ax.figure)
