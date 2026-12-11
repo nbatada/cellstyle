@@ -224,7 +224,7 @@ def enrichment(table, term, x, *, p=None, size=None, group=None, top=15, ax=None
     area unless size is given.
     """
     destination = _destination(output)
-    table = table.assign(**{x: _numbers(table[x])})
+    table = table.assign(**{x: _numbers(table[x])}).reset_index(drop=True)
     if p is not None and (table[p].isna().any() or ((table[p] < 0) | (table[p] > 1)).any()):
         raise ValueError(f"{p} must lie in [0, 1]")
     rank = table[p] if p is not None else -table[x].abs()

@@ -283,3 +283,10 @@ def test_theme_text_is_black():
     with cs.theme_context():
         assert matplotlib.colors.to_hex(matplotlib.rcParams["text.color"]) == "#000000"
     plt.close(fig)
+
+
+def test_enrichment_top_ignores_duplicate_index_labels():
+    table = pd.DataFrame({"term": list("abcd"), "ratio": [.1, .2, .3, .4], "padj": [.001, .5, .6, .7]}, index=[0, 0, 1, 1])
+    ax = cs.pl.enrichment(table, "term", "ratio", p="padj", top=1)
+    assert [tick.get_text() for tick in ax.get_yticklabels()] == ["a"]
+    plt.close(ax.figure)
