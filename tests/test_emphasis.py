@@ -161,3 +161,15 @@ def test_slide_panel_letters_keep_their_size_and_colorbars_keep_precision():
     labels = [t.get_text() for t in bar.ax.get_yticklabels()]
     assert len(set(labels)) == len(labels)
     plt.close(fig)
+
+
+def test_direct_labels_use_slide_size_and_stay_on_the_visible_data():
+    fig, ax = cs.figure("slide-half")
+    ax.plot(np.arange(101), np.arange(101), label="Visible")
+    ax.set_xlim(0, 10)
+    ax.legend()
+    cs.style_plot(fig)
+    label = [t for t in ax.texts if t.get_text() == "Visible"][0]
+    assert label.xy[0] <= 10
+    assert label.get_fontsize() == fig._cellstyle_roles["legend.fontsize"]
+    plt.close(fig)

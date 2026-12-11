@@ -151,8 +151,9 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, d
             ax.spines["right"].set_visible(False)
         legend = ax.get_legend()
         if legend is not None:
-            size = max(5, min(legend.get_texts()[0].get_fontsize() if legend.get_texts() else roles["legend.fontsize"],
-                              roles["legend.fontsize"]))
+            size = roles["legend.fontsize"] if slide else \
+                max(5, min(legend.get_texts()[0].get_fontsize() if legend.get_texts() else roles["legend.fontsize"],
+                           roles["legend.fontsize"]))
             if size != legend._fontsize and legend.get_visible():
                 # Handle spacing is fixed when a legend is built, so rebuild it at the new size.
                 labels = [t.get_text() for t in legend.get_texts()]
