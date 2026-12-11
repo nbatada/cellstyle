@@ -408,3 +408,23 @@ def test_project_theme_warns_about_confusable_colours_and_rejects_unknown_keys(t
     with pytest.raises(ValueError, match="unknown keys"):
         cs.project()
     cs.use_project(None)
+
+
+def test_fit_and_correlation_keep_both_tables_and_guard_log_and_inverted_axes():
+    rng = np.random.default_rng(0)
+    x = rng.uniform(1, 10, 20)
+    fig, ax = plt.subplots()
+    cs.stats.fit(ax, x, 2 * x + rng.normal(size=20))
+    cs.stats.correlation(ax, x, x ** 2)
+    assert len(ax.cellstyle_stats) == 2 and np.isfinite(ax.cellstyle_stats.slope[0])
+    ax.set_yscale("log")
+    with pytest.raises(ValueError, match="positive"):
+        cs.stats.fit(ax, x, x - 5)
+    plt.close(fig)
+    data = pd.DataFrame({"g": np.repeat(["a", "b"], 3), "v": [1, 2, 3, 11, 12, 13.]})
+    fig, ax = plt.subplots()
+    ax.scatter(data.g, data.v)
+    ax.invert_yaxis()
+    with pytest.raises(ValueError, match="upright"):
+        cs.compare(ax, data, "g", "v")
+    plt.close(fig)

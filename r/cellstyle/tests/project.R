@@ -1,4 +1,5 @@
 library(cellstyle)
+if (requireNamespace("jsonlite", quietly = TRUE)) {
 folder <- tempfile(); dir.create(file.path(folder, "analysis"), recursive = TRUE)
 writeLines('{"colors": {"PR": "#009E73", "SD": "#CC79A7", "PD": "#E69F00"}, "order": {"response": ["CR", "PR", "SD", "PD"]}}',
            file.path(folder, "cellstyle.json"))
@@ -12,3 +13,4 @@ stopifnot(setequal(toupper(built$data[[1]]$fill), c("#009E73", "#CC79A7", "#E69F
 other <- restyle(ggplot2::ggplot(data.frame(g = c("a", "b"), n = 1:2), ggplot2::aes(g, n, fill = g)) + ggplot2::geom_col())
 stopifnot(!any(toupper(ggplot2::ggplot_build(other)$data[[1]]$fill) %in% c("#009E73", "#CC79A7", "#E69F00")))
 setwd(old)
+}

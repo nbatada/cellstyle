@@ -89,6 +89,8 @@ def compare(ax, data, x, y, *, pairs=True, unit=None, pair=None, test=None):
         if pairs not in levels:
             raise ValueError(f"reference level {pairs!r} is not a group of {x}")
         pairs = [(pairs, level) for level in levels if level != pairs]
+    if ax.yaxis.get_inverted():
+        raise ValueError("compare draws brackets above the data; it needs an upright y axis")
     log = ax.get_yscale() == "log"
     rows = []
     for a, b in pairs:
@@ -163,7 +165,9 @@ def _note(ax, x, y, text, methods, table):
     px, py, ha, va = ax._cellstyle_corners[-1]
     ax.text(px, py, text, transform=ax.transAxes, ha=ha, va=va, fontsize=roles["legend.fontsize"], color="#000000",
             linespacing=1.3)
-    ax.cellstyle_stats = table
+    # A fit and a correlation on one axis keep both rows.
+    ax.cellstyle_stats = pd.concat([getattr(ax, "_cellstyle_note", None), table], ignore_index=True)
+    ax._cellstyle_note = ax.cellstyle_stats
     ax._cellstyle_methods = [*getattr(ax, "_cellstyle_methods", []), methods]
     return table
 
@@ -202,6 +206,8 @@ def fit(ax, x, y, kind="linear"):
         raise ValueError('fit must be "linear" or "dose-response"')
     if len(x) < 3 or not (np.ptp(x) and np.ptp(y)):
         return warnings.warn("No fit drawn: fewer than three observations, or x or y does not vary.", UserWarning, stacklevel=2)
+    if (ax.get_xscale() == "log" and (x <= 0).any()) or (ax.get_yscale() == "log" and (y <= 0).any()):
+        raise ValueError("a fit on a log axis needs positive values on that axis")
     fx = np.log10(x) if ax.get_xscale() == "log" else x
     fy = np.log10(y) if ax.get_yscale() == "log" else y
     result = st.linregress(fx, fy)
