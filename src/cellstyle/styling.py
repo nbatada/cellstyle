@@ -109,7 +109,10 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False):
                               roles["legend.fontsize"]))
             if size != legend._fontsize:
                 # Handle spacing is fixed when a legend is built, so rebuild it at the new size.
-                legend = ax.legend(legend.legend_handles, [t.get_text() for t in legend.get_texts()],
+                labels = [t.get_text() for t in legend.get_texts()]
+                original, original_labels = ax.get_legend_handles_labels()
+                handles = original if original_labels == labels else legend.legend_handles
+                legend = ax.legend(handles, labels, handler_map=legend._custom_handler_map,
                                    title=legend.get_title().get_text() or None, loc=legend._loc,
                                    bbox_to_anchor=legend._bbox_to_anchor, ncols=legend._ncols,
                                    fontsize=size, handlelength=1, handletextpad=.4, borderaxespad=.3)

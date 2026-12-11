@@ -58,3 +58,17 @@ def test_plot_continuous_keeps_hue_and_labels_supplied_axes():
     with pytest.raises(ValueError, match="pools"):
         cs.plot(pd.concat([data] * 300), "dose", "response", hue="condition")
     plt.close("all")
+
+
+def test_resized_legend_keeps_errorbar_symbol():
+    from matplotlib.container import ErrorbarContainer
+    fig, ax = plt.subplots()
+    ax.errorbar([0, 1], [1, 2], yerr=[.1, .2], label="Mean ± SD")
+    ax.legend(fontsize=12)
+    cs.style_plot(ax)
+    legend = ax.get_legend()
+    assert legend.get_texts()[0].get_fontsize() == 7.5
+    assert isinstance(ax.get_legend_handles_labels()[0][0], ErrorbarContainer) and len(legend.legend_handles) == 1
+    with pytest.raises(ValueError, match="missing"):
+        cs.plot(pd.DataFrame({"x": np.arange(20.), "y": np.arange(20.), "g": [None] * 20}), "x", "y", hue="g")
+    plt.close("all")
