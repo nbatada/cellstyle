@@ -164,6 +164,9 @@ honeycomb <- function(data, group, color, replicate = NULL, outline = NULL, face
   polygons <- data.frame(panel = rep(dots$panel, each = 12), id = rep(seq_len(nrow(dots)), each = 12),
                          x = rep(dots$x, each = 12) + .45 * cos(circle), y = rep(dots$y, each = 12) + .45 * sin(circle),
                          ring = rep(dots$ring, each = 12), value = rep(dots$value, each = 12), fill = rep(dots$fill, each = 12))
+  if (!numeric)  # a zero-area polygon per colour, so each condition keeps its legend key when every dot is tinted
+    polygons <- rbind(polygons, data.frame(panel = polygons$panel[1], id = -seq_along(levels), x = polygons$x[1], y = polygons$y[1],
+                                           ring = FALSE, value = NA, fill = vapply(levels, function(l) .hc_tint(colours[[l]], 0), character(1))))
   p <- ggplot2::ggplot(polygons, ggplot2::aes(.data$x, .data$y, group = .data$id)) + ggplot2::coord_fixed(clip = "off")
   p <- p + if (numeric) ggplot2::geom_polygon(ggplot2::aes(fill = .data$value, linewidth = .data$ring), colour = "#000000") else
     ggplot2::geom_polygon(ggplot2::aes(fill = .data$fill, linewidth = .data$ring), colour = "#000000")

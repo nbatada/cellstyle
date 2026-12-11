@@ -4,7 +4,7 @@ cells <- data.frame(clone = rep(c("A", "B", "C", "D"), c(8, 6, 4, 2)), arm = str
                     donor = rep(c("p", "q"), 10), time = rep(c("d0", "d7"), 10), solo = c(TRUE, rep(FALSE, 19)))
 p <- honeycomb(cells, "clone", "arm", balance = NULL, replicate = "donor", outline = "solo", mark = "shared", label = 2)
 built <- ggplot2::ggplot_build(p)
-stopifnot(length(unique(built$data[[1]]$group)) == 20, length(unique(built$data[[1]]$fill)) == 4,
+stopifnot(length(unique(built$data[[1]]$group)) == 22, length(unique(built$data[[1]]$fill)) == 4,
           grepl("x 10, y 10", figure_caption(p)), grepl("Shades within a colour: donor p, q", figure_caption(p)))
 scaled <- honeycomb(cells[-(1:4), ], "clone", "arm", label = 0)
 stopifnot(grepl("Scaled to 6 cells each", figure_caption(scaled)))
@@ -19,4 +19,7 @@ stopifnot(unique(numeric$fill[numeric$linewidth > 0]) == unique(numeric$fill[num
 single <- honeycomb(data.frame(g = c("A", "A", "B", "B", "B", "B"), arm = c("x", "y", "y", "y", "y", "y")), "g", "arm",
                     balance = "downsample", min_size = 1, label = 0)
 stopifnot(grepl("Downsampled \\(seed 0\\) to 1 cells each", figure_caption(single)),
-          length(unique(ggplot2::ggplot_build(single)$data[[1]]$group)) == 2)
+          length(unique(ggplot2::ggplot_build(single)$data[[1]]$group)) == 4)
+confounded <- honeycomb(data.frame(g = rep("A", 4), arm = c("x", "x", "y", "y"), donor = c("p", "p", "q", "q")), "g", "arm",
+                        replicate = "donor", balance = NULL, label = 0)
+stopifnot(length(ggplot2::ggplot_build(confounded)$plot$scales$get_scales("fill")$get_breaks()) == 2)

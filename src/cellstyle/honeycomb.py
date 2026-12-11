@@ -147,6 +147,8 @@ def honeycomb(data, group, color, *, replicate=None, outline=None, facet=None, a
     if owned:
         _, ax = figure((70 + 50 * (len(names) - 1), 60), ncols=len(names))
     axes = np.atleast_1d(ax)
+    if len(axes) != len(names):
+        raise ValueError(f"facet has {len(names)} panels; pass that many axes or none")
     named = list(shown[:label]) if isinstance(label, int) else [name for name in label if name in shown]
     text = {name: str(name) for name in shown} if label_by is None else cells.groupby(group, observed=True)[label_by].agg(lambda value: str(value.mode().iat[0]))
     size = roles(axes[0].figure)["annotation"]

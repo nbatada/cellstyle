@@ -95,3 +95,10 @@ def test_honeycomb_drops_unused_facet_categories():
     cells = pd.DataFrame({"g": ["A"] * 6, "arm": list("xxyyxy"), "t": pd.Categorical(["d7"] * 6, ["d0", "d7"])})
     assert [ax.get_title() for ax in cs.pl.honeycomb(cells, "g", "arm", facet="t", label=0)] == ["d7"]
     plt.close("all")
+
+
+def test_honeycomb_needs_one_axis_per_facet():
+    cells = pd.DataFrame({"g": ["A"] * 4, "arm": list("xyxy"), "t": list("aabb")})
+    with pytest.raises(ValueError, match="2 panels"):
+        cs.pl.honeycomb(cells, "g", "arm", facet="t", ax=plt.subplots()[1])
+    plt.close("all")
