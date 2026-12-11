@@ -541,3 +541,14 @@ def test_text_sizes_keep_one_hierarchy_in_every_preset():
     fig, _ = cs.figure("nature-single")
     assert max(v for k, v in fig._cellstyle_roles.items() if k not in ("letter", "scale", "mode")) == 7 and fig._cellstyle_roles["annotation"] == 5
     plt.close(fig)
+
+
+def test_rotated_group_labels_keep_their_counts():
+    names = ["Control", "Low dose", "Mid dose", "High dose", "Recovery", "Washout", "Vehicle", "Naive"]
+    data = pd.DataFrame({"g": pd.Categorical(np.repeat(names, 6), names), "v": np.random.default_rng(0).normal(0, 1, 48)})
+    fig, ax = cs.figure((60, 50))
+    cs.plot(data, "g", "v", ax=ax, compare="Control")
+    cs.style_plot(fig)
+    fig.canvas.draw()
+    assert all("n = 6" in tick.get_text() for tick in ax.get_xticklabels())
+    plt.close(fig)

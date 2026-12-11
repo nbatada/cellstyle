@@ -187,6 +187,11 @@ def fit_tick_labels(figure, ax, renderer):
             width, line_room = .3 * figure.bbox.height / abs(math.sin(math.radians(label.get_rotation()))), pixels
         else:
             width, line_room = .92 * pixels, .3 * figure.bbox.height
+        tails = [""] * len(texts)
+        if rotated:
+            # One line each: a second line (the group's n) follows the name and is never the part that is cut.
+            tails = [", ".join(["", *text.split("\n")[1:]]) for text in texts]
+            texts = [text.split("\n")[0] for text in texts]
         floor = max(5, size - 1.5)
         shown = None
         for step in range(int((size - floor) * 2) + 1):
@@ -202,12 +207,13 @@ def fit_tick_labels(figure, ax, renderer):
             if rotated:
                 max_lines = 1
             # Upright x labels that cannot fit are left whole for the layout to rotate, then fitted again.
-            shown = _layout(texts, width, max_lines, measure, last=points <= floor and (rotated or axis is ax.yaxis),
-                            full=style == "full")
+            shown = _layout(texts, width - max(map(measure, tails)), max_lines, measure,
+                            last=points <= floor and (rotated or axis is ax.yaxis), full=style == "full")
             if shown is not None:
                 break
         if shown is None:
             shown, points = texts, size
+        shown = [text + tail for text, tail in zip(shown, tails)]
         if shown == source and points == size:
             continue
         mapping = dict(zip(source, shown))
