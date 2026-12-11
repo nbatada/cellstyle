@@ -183,9 +183,11 @@ honeycomb <- function(data, group, color, replicate = NULL, outline = NULL, face
                                           labels = sprintf("%s (%s)", levels, format(raw[levels], big.mark = ",", trim = TRUE)))
   }
   if (length(ringed)) {
-    rings <- data.frame(x = rep(centres[ringed, 1], each = 49) + rep(radii[ringed] - .9, each = 49) * cos(seq(0, 2 * pi, length.out = 49)),
-                        y = rep(centres[ringed, 2], each = 49) + rep(radii[ringed] - .9, each = 49) * sin(seq(0, 2 * pi, length.out = 49)),
-                        id = rep(ringed, each = 49))
+    drawn <- unique(counts[counts$.group %in% ringed, c(".panel", ".group")])
+    turn <- seq(0, 2 * pi, length.out = 49)
+    rings <- data.frame(panel = factor(rep(drawn$.panel, each = 49), panels), id = rep(paste(drawn$.panel, drawn$.group), each = 49),
+                        x = rep(centres[drawn$.group, 1], each = 49) + rep(radii[drawn$.group] - .9, each = 49) * cos(turn),
+                        y = rep(centres[drawn$.group, 2], each = 49) + rep(radii[drawn$.group] - .9, each = 49) * sin(turn))
     p <- p + ggplot2::geom_path(data = rings, ggplot2::aes(.data$x, .data$y, group = .data$id), linewidth = .25, inherit.aes = FALSE)
   }
   # A name that would cover a larger group's name or another group's dots is left out.

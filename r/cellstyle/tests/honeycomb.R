@@ -29,3 +29,6 @@ stopifnot(inherits(try(honeycomb(cells, "clone", "arm", order = "x"), silent = T
 empty <- honeycomb(data.frame(g = rep(c("A", "B"), c(100, 2)), arm = "x", t = rep(c("x", "y"), c(100, 2))), "g", "arm",
                    facet = "t", balance = NULL, top = 1, label = 0)
 stopifnot(nrow(ggplot2::ggplot_build(empty)$layout$layout) == 2)
+ringed <- ggplot2::ggplot_build(honeycomb(data.frame(g = rep(c("A", "B"), each = 4), arm = rep(c("x", "y"), 4), t = rep(c("x", "y"), each = 4)),
+                                          "g", "arm", facet = "t", balance = NULL, mark = list(Known = "A"), label = 0))$data[[2]]
+stopifnot(length(unique(ringed$PANEL)) == 1)
