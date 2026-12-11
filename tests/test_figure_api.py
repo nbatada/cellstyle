@@ -46,3 +46,14 @@ def test_plot_chooses_display_from_group_size():
 def test_readable_labels():
     assert [_readable(t) for t in ("il6_pg_ml", "time_h", "n_genes", "Extra sleep (h)")] == [
         "il6 (pg/mL)", "time (h)", "n genes", "Extra sleep (h)"]
+
+
+def test_plot_continuous_keeps_hue_and_labels_supplied_axes():
+    data = pd.DataFrame({"dose": np.arange(20.), "response": np.arange(20.) ** .5, "condition": ["a", "b"] * 10})
+    fig, ax = cs.figure((90, 60))
+    cs.plot(data, "dose", "response", hue="condition", ax=ax)
+    assert (ax.get_xlabel(), ax.get_ylabel()) == ("dose", "response")
+    assert [t.get_text() for t in ax.get_legend().get_texts()] == ["a", "b"]
+    with pytest.raises(ValueError, match="pools"):
+        cs.plot(pd.concat([data] * 300), "dose", "response", hue="condition")
+    plt.close("all")

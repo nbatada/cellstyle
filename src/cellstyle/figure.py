@@ -5,7 +5,8 @@ import pandas as pd
 from matplotlib.colors import Normalize
 from matplotlib.ticker import FuncFormatter, MaxNLocator
 
-from .colors import positive_cmap
+from .colors import editorial_vivid, positive_cmap
+from .plots import _category_order
 from .theme import MODES, _journal_sans, theme_context
 
 # Nature final research artwork: 89 or 183 mm wide, at most 170 mm high, 5-7 pt text,
@@ -119,7 +120,7 @@ def colorbar(mappable, ax, label):
 def plot(data, x, y, *, hue=None, pair=None, ax=None, output=None):
     """Choose a plot from the data and draw it.
 
-    Two numeric columns: a scatter, or a hexbin density above 5,000 points.
+    Two numeric columns: a scatter (coloured by hue), or a hexbin density above 5,000 points.
     Groups (non-numeric x, or numeric x with at most 8 levels): paired lines when
     pair is given; every point with a median and IQR for up to 30 per group; a box
     plot with points up to 200; a violin with points above that.
@@ -128,14 +129,23 @@ def plot(data, x, y, *, hue=None, pair=None, ax=None, output=None):
     from .styling import _destination, _save_figure, style_plot
     grouped = not pd.api.types.is_numeric_dtype(data[x]) or data[x].nunique() <= 8
     if not grouped:
-        if len(data) <= 5000:
-            return pl.scatter(data[x], data[y], ax=ax, output=output)
+        if hue is not None and len(data) > 5000:
+            raise ValueError("A density plot pools observations; omit hue or subset the data")
         destination = _destination(output)
         owned = ax is None
         if owned:
             _, ax = figure((90, 60))
-        bins = ax.hexbin(data[x], data[y], gridsize=60, mincnt=1, bins="log", cmap=positive_cmap(), linewidths=0)
-        colorbar(bins, ax, "Observations per bin")
+        if len(data) <= 5000:
+            levels = [None] if hue is None else _category_order(data, hue, None)
+            for level, color in zip(levels, editorial_vivid(len(levels))):
+                part = data if level is None else data.loc[data[hue] == level]
+                pl.scatter(part[x], part[y], ax=ax, color=color, size=12)
+                ax.collections[-1].set_label(None if level is None else str(level))
+            if hue is not None:
+                ax.legend(title=hue)
+        else:
+            bins = ax.hexbin(data[x], data[y], gridsize=60, mincnt=1, bins="log", cmap=positive_cmap(), linewidths=0)
+            colorbar(bins, ax, "Observations per bin")
         ax.set(xlabel=x, ylabel=y)
         if owned:
             style_plot(ax.figure, output=destination)
