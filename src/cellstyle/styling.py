@@ -89,6 +89,11 @@ def _share_limits(figure):
         bounded += [ticks for ticks in ([tick for tick in ax.get_yticks() if min(ax.get_ylim()) <= tick <= max(ax.get_ylim())]
                                         for ax in axes if bounded and ax.spines["left"].get_bounds() is None) if len(ticks) > 1]
         first = min(axes, key=lambda ax: ax.get_subplotspec().colspan.start)
+        if not bounded and any(isinstance(ax.yaxis.get_major_locator(), FixedLocator) for ax in axes):
+            # Fixed ticks of one panel cannot label the others: the left axis gets ticks across the shared range.
+            shared = (LogLocator() if axes[0].get_yscale() == "log" else MaxNLocator(steps=[1, 2, 5, 10])).tick_values(low, high)
+            for ax in axes:
+                ax.set_yticks([tick for tick in shared if low <= tick <= high])
         for ax in axes:
             ax.set_ylim((high, low) if ax.yaxis.get_inverted() else (low, high))
             if bounded:

@@ -850,3 +850,16 @@ def test_compare_on_many_numeric_doses_draws_the_comparison():
     plt.close(ax.figure)
     with pytest.raises(ValueError, match="choose one"):
         cs.plot(data, "dose", "response", compare=True, fit="linear")
+
+
+def test_side_by_side_panels_with_fixed_ticks_are_labelled_across_the_shared_range():
+    fig, axes = cs.panels("ab")
+    axes["a"].plot([0, 1], [0, 2])
+    axes["a"].set_yticks([0, 1, 2])
+    axes["b"].plot([0, 1], [0, 100])
+    axes["b"].set_yticks([0, 50, 100])
+    for ax in axes.values():
+        ax.set(ylabel="Signal", xlabel="Time (h)")
+    cs.style_plot(fig)
+    assert max(axes["a"].get_yticks()) >= 80 and list(axes["a"].get_yticks()) == list(axes["b"].get_yticks())
+    plt.close(fig)
