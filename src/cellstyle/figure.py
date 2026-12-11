@@ -165,8 +165,8 @@ def plot(data, x, y, *, hue=None, pair=None, palette=None, highlight=None, compa
     median (categorical dtype keeps its order); long or many group names put the groups on the y axis.
     highlight: levels (of hue, else of x) drawn in colour against grey, to show the comparison that matters.
     compare: True, a reference level or a list of (a, b) pairs: brackets with exact Holm-adjusted P and n per
-    group (cs.compare). unit: the column naming the independent replicate (donor, mouse); one mean per unit is
-    drawn and tested. fit: "linear" (R², P, n) or "dose-response" (EC50); corr: "spearman" or "pearson".
+    group (cs.compare), only once unit= or pair= states the independent replicate. unit: the column naming the
+    independent replicate (donor, mouse); one mean per unit is drawn and tested; unit="row": each row is one. fit: "linear" (R², P, n) or "dose-response" (EC50); corr: "spearman" or "pearson".
     cs.caption(ax.figure) returns the legend sentence for whatever was tested.
     """
     from .project import EXPLICIT, INSIDE_PLOT
@@ -231,7 +231,7 @@ def _draw(data, x, y, *, hue, pair, palette, highlight, compare, unit, test, fit
         elif destination is not None:
             _save_figure(ax.figure, destination)
         return ax
-    if unit is not None:
+    if unit is not None and not stats._per_row(data, unit):
         # Draw what is tested: one mean per independent replicate, not its sub-samples.
         data = data.groupby(list(dict.fromkeys(column for column in (x, hue, pair, unit) if column is not None)), observed=True)[y].mean().reset_index()
     if compare is not None:

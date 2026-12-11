@@ -21,6 +21,7 @@ _RAINBOW = {'jet', 'rainbow', 'hsv', 'gist_rainbow', 'nipy_spectral', 'gist_ncar
 def check_plot(plot):
     """Inspect a rendered figure and return a JSON-ready report: status PASS, WARN or PARTIAL, and diagnostics
     that each carry a code and a message saying how to fix it. Nothing is changed. Also available as cs.check.
+    PARTIAL means something could not be verified, such as theme colours listed in unverified_colours.
 
     PASS means only that the listed checks found no issue. It is not scientific,
     accessibility, exported-font, or journal acceptance. Drawing can run the
@@ -148,9 +149,16 @@ def check_plot(plot):
             warn('TEXT_TOO_SMALL', None, f'"{text.get_text()[:30]}" is {text.get_fontsize():.1f} pt; print needs at least 5 pt. '
                  'Enlarge the figure or shorten the text.')
             break
-    for index, label, drawn, expected in conflicts(figure):
+    found, unverified = conflicts(figure)
+    for index, label, drawn, expected in found:
         warn('THEME_COLOUR_CONFLICT', index, f'"{label}" is drawn in {drawn} but the project theme (cellstyle.json) '
              f'gives it {expected}. Call cs.restyle(fig), or pass the theme colour when plotting.')
+    # A theme colour the checker cannot read is never reported as matching: the status is at best PARTIAL.
+    report['unverified_colours'] = [{'axes': index, 'label': label} for index, label in unverified]
+    if unverified:
+        unsupported = True
+        report['coverage']['limitations'].append('Theme colours not verified (marks unreadable or legend entries without '
+            'their marks): ' + ', '.join(f'"{label}" in axes {index}' for index, label in unverified) + '.')
     report['coverage']['checked'].extend(['Legend colour count, rainbow colormaps, bar baselines, annotation tracks, '
                                           'shared-quantity y ranges, minimum text size, overlap between upright or vertical texts','Bars with error bars but no observations',
         'Visible rectilinear major tick-label overlap',

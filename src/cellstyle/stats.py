@@ -50,12 +50,19 @@ def _listed(values):
     return values[0] if len(values) == 1 else ", ".join(values[:-1]) + " and " + values[-1]
 
 
+def _per_row(data, unit):
+    return unit == "row" and "row" not in data.columns
+
+
 def compare(ax, data, x, y, *, pairs=True, unit=None, pair=None, test=None):
     """Test groups of x on ax and draw brackets with exact adjusted P, and n under each group.
 
     pairs: True (every pair; above four pairs, each group against the first), a reference level, or a
     list of (a, b). unit: the column naming the independent replicate (donor, mouse, culture); the test
-    then uses one mean per unit. pair: the column matching observations across groups (paired test).
+    then uses one mean per unit; unit="row" states that every row is one. pair: the column matching
+    observations across groups (paired test). Without unit or pair nothing is tested: cellstyle cannot tell
+    cells from donors. Naming the unit does not make a test right for the design (nested or repeated
+    measures, very few replicates: with 3 against 3 an exact Mann-Whitney P cannot fall below 0.1).
     test: "welch" (default), "mann-whitney", "paired-t" (default with pair) or "wilcoxon"; always two-sided,
     Holm-adjusted over the brackets drawn, on log values when the axis is logarithmic.
     Returns the table of results, also kept as ax.cellstyle_stats; cs.caption(fig) writes the legend sentence.
@@ -63,8 +70,15 @@ def compare(ax, data, x, y, *, pairs=True, unit=None, pair=None, test=None):
     test = test or ("paired-t" if pair is not None else "welch")
     if test not in TESTS or (pair is None) != (test in ("welch", "mann-whitney")):
         raise ValueError(f"test must be one of {list(TESTS)}, and paired tests need pair=")
-    by = pair if pair is not None else unit
-    if pair is not None and unit is not None and data[unit].nunique() < data[pair].nunique():
+    if unit is None and pair is None:
+        warnings.warn(f"No P values drawn: the independent replicate of {x} is not stated. Pass unit= (the donor, mouse "
+                      'or culture column; unit="row" when every row is one) or pair= for matched samples. Cells, wells '
+                      "or spots of one donor are not independent, and cellstyle cannot tell from the data.",
+                      UserWarning, stacklevel=2)
+        return None
+    per_row = _per_row(data, unit)
+    by = pair if pair is not None else None if per_row else unit
+    if pair is not None and unit is not None and not per_row and data[unit].nunique() < data[pair].nunique():
         by = unit  # matched measurements nested in fewer independent units: pair the unit means
     data = data.dropna(subset=[y])
     if by is not None:
@@ -83,8 +97,8 @@ def compare(ax, data, x, y, *, pairs=True, unit=None, pair=None, test=None):
     counts = {level: len(values[level]) for level in levels}
     if by is None and max(counts.values()) > MAX_REPLICATES:
         warnings.warn(f"No P values drawn: groups of {x} have up to {max(counts.values()):,} observations, which are "
-                      "rarely independent replicates. Pass unit= (the donor, mouse or culture column) to test one "
-                      "mean per replicate.", UserWarning, stacklevel=2)
+                      'rarely independent replicates, although unit="row" says each row is one. Pass unit= (the donor, '
+                      "mouse or culture column) to test one mean per replicate.", UserWarning, stacklevel=2)
         return None
     if pairs is True:
         pairs = list(combinations(levels, 2))
@@ -151,8 +165,8 @@ def compare(ax, data, x, y, *, pairs=True, unit=None, pair=None, test=None):
     replicate = by if by is not None else None
     parts = [f"Two-sided {TESTS[test][0]}" + (" on log values" if log else "")
              + (f" with Holm adjustment for {len(table)} comparisons" if len(table) > 1 else "")] if len(table) else []
-    parts.append(f"n = {_listed(counts.values())}" + (f" ({replicate}; tested on the mean of each)" if unit is not None
-                                                      else f" ({replicate})" if replicate is not None else "")
+    parts.append(f"n = {_listed(counts.values())}" + (f" ({replicate}; tested on the mean of each)" if unit is not None and not per_row
+                                                      else " (rows, stated as independent replicates)" if per_row and pair is None else f" ({replicate})" if replicate is not None else "")
                  + f" for {_listed(levels)}")
     if pair is not None and any(row.n_a < counts[row.group_a] or row.n_a < counts[row.group_b] for row in table.itertuples()):
         # Unmatched replicates are drawn but not tested: say how many pairs each test used.

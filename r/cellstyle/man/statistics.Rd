@@ -21,10 +21,10 @@ annotated_heatmap(matrix, col_annot = NULL, row_annot = NULL, split = NULL,
 \item{plot}{A ggplot with the groups of \code{x} on a discrete x axis.}
 \item{data, x, y}{Data frame and the names of its group and measurement columns. For \code{pca_plot}, \code{data} is a samples by features matrix.}
 \item{pairs}{\code{TRUE} (every pair; above four pairs, each group against the first), a reference level, or a list of two-level vectors.}
-\item{unit}{Column naming the independent replicate (donor, mouse, culture); one mean per unit is tested.}
+\item{unit}{Column naming the independent replicate (donor, mouse, culture); one mean per unit is tested. \code{"row"} states that every row is one. Without \code{unit} or \code{pair} nothing is tested, with a warning. Naming the unit does not make the test right for nested or repeated designs, and with 3 against 3 an exact Mann-Whitney P cannot fall below 0.1.}
 \item{pair}{Column matching observations across groups, for a paired test.}
 \item{test}{"welch" (default), "mann-whitney", "paired-t" (default with \code{pair}) or "wilcoxon". Always two-sided.}
-\item{max_replicates}{Above this many observations per group and without \code{unit}, no P value is drawn.}
+\item{max_replicates}{Above this many observations per group with \code{unit = "row"}, no P value is drawn.}
 \item{meta, colour, shape, label}{Sample table and its columns for colour and shape; \code{label = TRUE} names every sample (default: at most 20 samples).}
 \item{components, scale}{Components shown and unit-variance scaling.}
 \item{table, term, p, size, group}{Enrichment table and its term, adjusted P, gene count and cluster columns.}

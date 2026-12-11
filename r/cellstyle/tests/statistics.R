@@ -5,7 +5,7 @@ library(ggplot2)
 set.seed(1)
 d <- data.frame(arm = factor(rep(c("Vehicle", "Low", "High"), each = 6), c("Vehicle", "Low", "High")),
                 value = c(rnorm(6, 10, 2), rnorm(6, 13, 2), rnorm(6, 20, 2)))
-p <- compare_groups(replicate_distribution(d, "arm", "value"), d, "arm", "value")
+p <- compare_groups(replicate_distribution(d, "arm", "value"), d, "arm", "value", unit = "row")
 s <- attr(p, "cellstyle_stats")
 welch <- t.test(d$value[d$arm == "Vehicle"], d$value[d$arm == "Low"])$p.value
 stopifnot(nrow(s) == 3L, isTRUE(all.equal(s$p[1], welch)), isTRUE(all.equal(s$p_adjusted, p.adjust(s$p, "holm"))),
@@ -17,7 +17,15 @@ cells <- data.frame(condition = rep(c("Control", "Treated"), each = 600), donor 
 cells$donor <- paste0(substr(cells$condition, 1, 1), cells$donor)
 base <- box_distribution(cells, "condition", "score")
 refused <- tryCatch(compare_groups(base, cells, "condition", "score"), warning = function(w) conditionMessage(w))
-stopifnot(is.character(refused), grepl("independent replicates", refused))
+stopifnot(is.character(refused), grepl("replicate of condition is not stated", refused))
+# 3 donors x 10 cells per arm: few enough rows to look like replicates, still no test without unit.
+few <- do.call(rbind, lapply(split(cells, cells$donor), head, 10))
+few <- few[substr(few$donor, 2, 2) != "d", ]
+refused <- tryCatch(compare_groups(box_distribution(few, "condition", "score"), few, "condition", "score"),
+                    warning = function(w) conditionMessage(w))
+stopifnot(is.character(refused), grepl("not stated", refused))
+stated <- tryCatch(compare_groups(base, cells, "condition", "score", unit = "row"), warning = function(w) conditionMessage(w))
+stopifnot(is.character(stated), grepl("although unit", stated))
 per_donor <- aggregate(score ~ condition + donor, cells, mean)
 tested <- compare_groups(replicate_distribution(per_donor, "condition", "score"), cells, "condition", "score", unit = "donor")
 stopifnot(attr(tested, "cellstyle_stats")$n_a == 4L, grepl("donor", figure_caption(tested)))
@@ -51,15 +59,15 @@ if (requireNamespace("ComplexHeatmap", quietly = TRUE) && requireNamespace("circ
 ordered <- data.frame(group = rep(c("b", "a"), each = 5), value = c(1:5, 11:15))
 shown <- ggplot2::ggplot(ordered, ggplot2::aes(group, value)) + ggplot2::geom_point() +
   ggplot2::scale_x_discrete(limits = c("a", "b"))
-compared <- compare_groups(shown, ordered, "group", "value")
+compared <- compare_groups(shown, ordered, "group", "value", unit = "row")
 stopifnot(identical(ggplot2::layer_scales(compared)$x$get_limits(), c("a", "b")))
 
 flat <- data.frame(group = rep(c("a", "b"), each = 3), value = 0)
 base <- ggplot2::ggplot(flat, ggplot2::aes(group, value)) + ggplot2::geom_point()
-skipped <- tryCatch(compare_groups(base, flat, "group", "value"), warning = function(w) conditionMessage(w))
+skipped <- tryCatch(compare_groups(base, flat, "group", "value", unit = "row"), warning = function(w) conditionMessage(w))
 stopifnot(grepl("do not vary", skipped))
 gaps <- data.frame(group = rep(c("a", "b"), each = 4), value = c(1, 2, 3, NA, 4, 5, 6, NA))
-counted <- compare_groups(ggplot2::ggplot(gaps, ggplot2::aes(group, value)) + ggplot2::geom_point(), gaps, "group", "value")
+counted <- compare_groups(ggplot2::ggplot(gaps, ggplot2::aes(group, value)) + ggplot2::geom_point(), gaps, "group", "value", unit = "row")
 stopifnot(all(attr(counted, "cellstyle_stats")[c("n_a", "n_b")] == 3))
 two <- suppressWarnings(quantitative_scatter(data.frame(x = c(1, 2), y = c(1, 3)), "x", "y", fit = TRUE))
 stopifnot(inherits(two, "ggplot"))
@@ -82,7 +90,7 @@ stopifnot(attr(part, "cellstyle_stats")$n_a == 3, grepl("complete pairs tested: 
 
 three <- data.frame(arm = rep(c("A", "B", "C"), each = 4), value = c(1, 2, 3, 4, 5, 6, 7, 8, 2, 3, 4, 5))
 limited <- replicate_distribution(three, "arm", "value") + ggplot2::scale_x_discrete(limits = c("A", "B"))
-shown <- suppressWarnings(compare_groups(limited, three, "arm", "value"))
+shown <- suppressWarnings(compare_groups(limited, three, "arm", "value", unit = "row"))
 stopifnot(nrow(attr(shown, "cellstyle_stats")) == 1, identical(ggplot2::layer_scales(shown)$x$get_limits(), c("A", "B")))
 
 local({
