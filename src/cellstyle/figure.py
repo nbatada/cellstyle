@@ -129,6 +129,8 @@ def plot(data, x, y, *, hue=None, pair=None, ax=None, output=None):
     from .styling import _destination, _save_figure, style_plot
     grouped = not pd.api.types.is_numeric_dtype(data[x]) or data[x].nunique() <= 8
     if not grouped:
+        if not np.isfinite(data[[x, y]].to_numpy(dtype=float)).all():
+            raise ValueError(f"{x} and {y} must contain only finite measurements")
         if hue is not None and data[hue].isna().any():
             raise ValueError(f"{hue} has missing values; resolve them so no observation is silently dropped")
         if hue is not None and len(data) > 5000:

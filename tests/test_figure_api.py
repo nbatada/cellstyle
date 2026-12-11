@@ -40,6 +40,8 @@ def test_plot_chooses_display_from_group_size():
     assert len(cs.plot(large, "g", "v").collections) > 2
     dense = pd.DataFrame({"x": rng.normal(size=6000), "y": rng.normal(size=6000)})
     assert len(cs.plot(dense, "x", "y").figure.axes) == 2
+    with pytest.raises(ValueError, match="finite"):
+        cs.plot(dense.assign(y=np.r_[np.nan, dense.y[1:]]), "x", "y")
     plt.close("all")
 
 
