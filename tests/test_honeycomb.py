@@ -82,3 +82,10 @@ def test_honeycomb_numeric_outline_and_empty_facet():
     axes = cs.pl.honeycomb(cells, "g", "t", facet="t", balance=None, top=1, label=0)
     assert len(axes[1].collections[0].get_offsets()) == 0
     plt.close("all")
+
+
+def test_honeycomb_numeric_facets_are_not_balanced():
+    cells = pd.DataFrame({"g": ["A"] * 110, "v": np.arange(110.), "t": ["x"] * 100 + ["y"] * 10})
+    axes = cs.pl.honeycomb(cells, "g", "v", facet="t", label=0)
+    assert [len(ax.collections[0].get_offsets()) for ax in axes] == [100, 10]
+    plt.close("all")

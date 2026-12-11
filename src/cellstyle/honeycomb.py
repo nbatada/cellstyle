@@ -128,7 +128,7 @@ def honeycomb(data, group, color, *, replicate=None, outline=None, facet=None, a
     raw = [_count(part, group, by, levels) for part in parts]
     rng = np.random.default_rng(seed)
     depth = min(_totals(table).min() for table in raw)
-    tables, depths = zip(*(_balance(table, balance, rng, depth) for table in raw))
+    tables, depths = zip(*(_balance(table, None if numeric else balance, rng, depth) for table in raw))
     totals = _totals(pd.concat(raw).fillna(0).astype(int))
     levels = [level for level in levels if totals.get(level, 0)]
     pooled = pd.concat(tables).fillna(0).groupby(level=0, observed=True).sum()
