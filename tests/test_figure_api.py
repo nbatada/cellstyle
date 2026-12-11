@@ -42,6 +42,8 @@ def test_plot_chooses_display_from_group_size():
     assert len(cs.plot(dense, "x", "y").figure.axes) == 2
     with pytest.raises(ValueError, match="finite"):
         cs.plot(dense.assign(y=np.r_[np.nan, dense.y[1:]]), "x", "y")
+    with pytest.raises(ValueError, match="pair and hue"):
+        cs.plot(small.assign(d=np.tile(range(10), 2), h="x"), "g", "v", pair="d", hue="h")
     plt.close("all")
 
 
@@ -71,6 +73,9 @@ def test_resized_legend_keeps_errorbar_symbol():
     legend = ax.get_legend()
     assert legend.get_texts()[0].get_fontsize() == 7.5
     assert isinstance(ax.get_legend_handles_labels()[0][0], ErrorbarContainer) and len(legend.legend_handles) == 1
+    ax.legend(fontsize=12).set_visible(False)
+    cs.style_plot(ax)
+    assert not ax.get_legend().get_visible()
     with pytest.raises(ValueError, match="missing"):
         cs.plot(pd.DataFrame({"x": np.arange(20.), "y": np.arange(20.), "g": [None] * 20}), "x", "y", hue="g")
     plt.close("all")

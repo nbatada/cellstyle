@@ -163,6 +163,8 @@ def plot(data, x, y, *, hue=None, pair=None, ax=None, output=None):
             _save_figure(ax.figure, destination)
         return ax
     if pair is not None:
+        if hue is not None:
+            raise ValueError("pair and hue cannot be combined")
         return pl.paired(data, pair, x, y, ax=ax, output=output)
     largest = data.groupby([x] if hue is None else [x, hue], observed=True).size().max()
     if largest <= 30:
