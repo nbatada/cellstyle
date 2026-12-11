@@ -75,7 +75,7 @@ def _share_limits(figure):
     for ax in figure.axes:
         label, spec = ax.yaxis.label.get_text(), ax.get_subplotspec()
         if label and spec is not None and ax.yaxis.get_visible() and isinstance(ax.yaxis.get_major_formatter(), (ScalarFormatter, LogFormatter)):
-            rows.setdefault((label, ax.get_yscale(), spec.rowspan.start, spec.rowspan.stop), []).append(ax)
+            rows.setdefault((label, ax.get_yscale(), spec.get_gridspec(), spec.rowspan.start, spec.rowspan.stop), []).append(ax)
     for axes in rows.values():
         if len(axes) < 2:
             continue
@@ -103,7 +103,7 @@ def _share_columns(figure):
     for ax in figure.axes:
         label, spec = ax.xaxis.label.get_text(), ax.get_subplotspec()
         if label and spec is not None and ax.xaxis.get_visible() and isinstance(ax.xaxis.get_major_formatter(), (ScalarFormatter, LogFormatter)):
-            columns.setdefault((label, ax.get_xscale(), spec.colspan.start, spec.colspan.stop), []).append(ax)
+            columns.setdefault((label, ax.get_xscale(), spec.get_gridspec(), spec.colspan.start, spec.colspan.stop), []).append(ax)
     for axes in columns.values():
         low, high = min(min(ax.get_xlim()) for ax in axes), max(max(ax.get_xlim()) for ax in axes)
         last = max(axes, key=lambda ax: ax.get_subplotspec().rowspan.start)

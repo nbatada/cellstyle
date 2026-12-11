@@ -552,3 +552,15 @@ def test_rotated_group_labels_keep_their_counts():
     fig.canvas.draw()
     assert all("n = 6" in tick.get_text() for tick in ax.get_xticklabels())
     plt.close(fig)
+
+
+def test_axes_in_separate_nested_grids_keep_their_own_scales():
+    fig = plt.figure()
+    outer = fig.add_gridspec(2, 1)
+    axes = [fig.add_subplot(outer[i].subgridspec(1, 1)[0]) for i in range(2)]
+    for ax, top in zip(axes, (1, 100)):
+        ax.plot([0, 1], [0, top])
+        ax.set_ylabel("Signal")
+    cs.style_plot(fig)
+    assert axes[1].get_ylabel() == "Signal" and axes[0].get_ylim() != axes[1].get_ylim()
+    plt.close(fig)
