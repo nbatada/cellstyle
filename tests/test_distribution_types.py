@@ -16,7 +16,7 @@ def test_paired_draws_every_complete_pair_and_summary_without_data_mutation(tmp_
     ax = paired(data, "donor", "time", "score", order=["before", "after"], output=tmp_path / "paired.png")
     assert data.equals(original)
     assert (tmp_path / "paired.png").exists()
-    assert ax.get_xlabel() == "time" and ax.get_ylabel() == "score"
+    assert ax.get_xlabel() == "Time" and ax.get_ylabel() == "Score"
     assert 2 <= len([tick for tick in ax.get_yticklabels() if tick.get_text()]) <= 4
     assert len(ax.collections) >= 4  # observations plus open median markers
     assert len(ax.lines) == 3  # one connector for each donor
@@ -56,7 +56,7 @@ def test_grouped_swarm_uses_true_swarm_reports_unbalanced_counts_and_summaries()
     with pytest.warns(UserWarning, match="Observed"):
         ax = grouped_swarm(data, "site", "value", "group", order=["s1", "s2"], hue_order=["A", "B"])
     assert data.equals(original)
-    assert ax.get_xlabel() == "site" and ax.get_ylabel() == "value"
+    assert ax.get_xlabel() == "Site" and ax.get_ylabel() == "Value"
     assert len(ax.collections) >= 8  # swarm collections plus one median marker per x-by-hue combination
     assert sum(isinstance(item, LineCollection) for item in ax.collections) == 4  # one IQR for each observed combination
     plt.close(ax.figure)

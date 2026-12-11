@@ -3,6 +3,8 @@ import hashlib
 import json
 from pathlib import Path
 from matplotlib.axes import Axes
+from matplotlib.collections import PathCollection
+from matplotlib.container import BarContainer, ErrorbarContainer
 from matplotlib.figure import Figure
 
 from .group_labels import _GroupLabels
@@ -75,6 +77,12 @@ def check_plot(plot):
             if ax.axison and axis.get_visible() and _labels_overlap(_ticklabels(axis), renderer):
                 report['diagnostics'].append({'code': 'TICK_LABEL_OVERLAP', 'axes': index,
                     'message': f'{axis_name} tick labels overlap; increase size_mm or adjust label placement.'})
+        # Bars of means with error bars hide the distribution and n (Weissgerber et al. 2015, PLoS Biol 13:e1002128).
+        if (any(isinstance(c, BarContainer) for c in ax.containers)
+                and any(isinstance(c, ErrorbarContainer) for c in ax.containers)
+                and not any(isinstance(c, PathCollection) and len(c.get_offsets()) for c in ax.collections)):
+            report['diagnostics'].append({'code': 'BARS_HIDE_OBSERVATIONS', 'axes': index,
+                'message': 'Bars with error bars hide the observations; show every point (cs.plot) or state n per group.'})
         legend = ax.get_legend()
         if legend is not None and legend.get_visible():
             box = legend.get_window_extent(renderer)
@@ -85,7 +93,7 @@ def check_plot(plot):
                 if target.get_visible() and target.name == 'rectilinear' and _legend_covers_data(target, box):
                     report['diagnostics'].append({'code': 'LEGEND_COVERS_DATA', 'axes': index,
                         'message': f'Legend covers supported data marks in axes {target_index}; reserve space outside the panel.'})
-    report['coverage']['checked'].extend([
+    report['coverage']['checked'].extend(['Bars with error bars but no observations',
         'Visible rectilinear major tick-label overlap',
         'Axes legends against labels, scatter centres, lines and patch paths'])
     if figure.legends:

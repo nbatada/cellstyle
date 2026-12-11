@@ -11,6 +11,9 @@ Start with the comparison the reader needs to make. All these helpers return edi
 | Is expression widespread, intense, or both? | `cs.pl.dotplot` | `marker_dotplot` | Two aligned tables, identities by markers. Dot area represents the fraction passing the declared cutoff. Color shows mean expression. Supply fractions in [0,1]. Name the cutoff, denominator, and expression scale in the guides. |
 | Where are the high and low values in a matrix? | `cs.pl.heatmap` | `marker_heatmap` | A labeled numeric table and a scale description. Positive expression uses sequential blue. Set `scale="marker"` for signed scores with a meaningful zero. Row/column order is preserved. |
 | Does a pattern repeat across groups or conditions? | `cs.pl.facet` | `facet_plot` | Row and/or column groups plus x and y. Use shared axes with `kind="swarm"` or `kind="scatter"`. Empty combinations are visible. Panel n counts supplied observations. |
+| Where in the embedding is a gene expressed? | `cs.pl.feature` | — | AnnData with an embedding and a gene in `var_names` (or an `obs` column). Highest values are drawn last so expressing cells are not hidden. Name the measurement with `label`; `vmax` caps the scale and the colorbar gets a pointed end. |
+| Which genes changed, by how much and how surely? | `cs.pl.volcano` | — | One row per gene (index = gene name), a log fold change and an adjusted P column. Thresholds are drawn; Up/Down counts are in the legend; the most significant genes are named. P = 0 is a triangle at the smallest non-zero P. |
+| Does cell-type composition differ between samples? | `cs.pl.proportions` | — | One row per cell (e.g. `adata.obs`) with sample and group columns. Stacked percentages per sample, cell count above each bar, legend in stack order. |
 | How large are the effects, and how uncertain are they? | `cs.pl.forest` | `forest_plot` | A row label, a supplied estimate, two bounds and the interval definition. Choose a reference and log axis explicitly when the estimand calls for them. |
 
 ### Use the public entry points
@@ -25,6 +28,9 @@ ax = cs.pl.dotplot(means, fractions, colour_label="Mean log1p expression",
                    size_label="Cells with expression > 0")
 ax = cs.pl.heatmap(centered_scores, scale="marker", scale_label="Centered marker score")
 fig = cs.pl.facet(samples, "condition", "Signal (a.u.)", col="site")
+ax = cs.pl.feature(adata, "NKG7", label="log1p expression")
+ax = cs.pl.volcano(de_table, "log2_fold_change", "padj")
+ax = cs.pl.proportions(adata.obs, "sample", "cell_type")
 ax = cs.pl.forest(estimates, "Contrast", "Risk ratio", "Lower", "Upper",
                   interval_label="95% CI", reference=1, log_scale=True)
 ```

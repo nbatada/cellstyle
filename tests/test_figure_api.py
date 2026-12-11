@@ -14,7 +14,7 @@ def test_figure_uses_printed_size_and_journal_text():
     np.testing.assert_allclose(fig.get_size_inches() * 25.4, [89, 60])
     ax.set_xlabel("dose_ug_ml", fontsize=12)
     cs.style_plot(fig)
-    assert ax.xaxis.label.get_text() == "dose (µg/mL)" and ax.xaxis.label.get_fontsize() == 7
+    assert ax.xaxis.label.get_text() == "Dose (µg/mL)" and ax.xaxis.label.get_fontsize() == 7
     np.testing.assert_allclose(fig.get_size_inches() * 25.4, [89, 60])
     with pytest.raises(ValueError, match="170"):
         cs.figure("nature-double", 200)
@@ -39,7 +39,7 @@ def test_plot_chooses_display_from_group_size():
     assert not cs.plot(small, "g", "v").patches
     assert len(cs.plot(large, "g", "v").collections) > 2
     dense = pd.DataFrame({"x": rng.normal(size=6000), "y": rng.normal(size=6000)})
-    assert len(cs.plot(dense, "x", "y").figure.axes) == 2
+    assert cs.plot(dense, "x", "y").collections[0].colorbar is not None
     with pytest.raises(ValueError, match="finite"):
         cs.plot(dense.assign(y=np.r_[np.nan, dense.y[1:]]), "x", "y")
     with pytest.raises(ValueError, match="pair and hue"):
@@ -48,8 +48,10 @@ def test_plot_chooses_display_from_group_size():
 
 
 def test_readable_labels():
-    assert [_readable(t) for t in ("il6_pg_ml", "time_h", "n_genes", "Extra sleep (h)", "dose_uM", "length_mm")] == [
-        "il6 (pg/mL)", "time (h)", "n genes", "Extra sleep (h)", "dose (µM)", "length (mm)"]
+    assert [_readable(t) for t in ("il6_pg_ml", "time_h", "n_genes", "Extra sleep (h)", "dose_uM", "length_mm",
+                                   "logfoldchanges", "cd8_frequency_pct", "x")] == [
+        "il6 (pg/mL)", "Time (h)", "Genes detected", "Extra sleep (h)", "Dose (µM)", "Length (mm)",
+        "log$_2$ fold change", "cd8 frequency (%)", "x"]
 
 
 def test_plot_continuous_keeps_hue_and_labels_supplied_axes():
@@ -71,7 +73,7 @@ def test_resized_legend_keeps_errorbar_symbol():
     ax.legend(fontsize=12)
     cs.style_plot(ax)
     legend = ax.get_legend()
-    assert legend.get_texts()[0].get_fontsize() == 7.5
+    assert legend.get_texts()[0].get_fontsize() == 6
     assert isinstance(ax.get_legend_handles_labels()[0][0], ErrorbarContainer) and len(legend.legend_handles) == 1
     ax.legend(fontsize=12).set_visible(False)
     cs.style_plot(ax)

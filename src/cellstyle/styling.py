@@ -1,6 +1,7 @@
 """Apply CellStyle manuscript typography to existing Matplotlib plots."""
 
 import math
+import re
 import hashlib
 import json
 import shutil
@@ -13,6 +14,7 @@ import matplotlib as mpl
 
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
+from matplotlib.ticker import AutoLocator, AutoMinorLocator, MaxNLocator, ScalarFormatter
 
 from .theme import MODES, _journal_sans, theme_context
 from .layout import correct_layout
@@ -28,14 +30,26 @@ _AMOUNTS = {"g", "mg", "ug", "ng", "pg", "mol", "mmol", "umol", "nmol", "cells"}
 _VOLUMES = {"l": "L", "ml": "mL", "ul": "µL"}
 
 
-def _readable(text):
-    """Turn a raw column identifier into words with units: il6_pg_ml -> il6 (pg/mL), time_h -> time (h).
+# Scanpy and AnnData field names (rank_genes_groups_df, calculate_qc_metrics, clustering) in words.
+_FIELDS = {"logfoldchanges": "log$_2$ fold change", "log2fc": "log$_2$ fold change",
+           "log2foldchange": "log$_2$ fold change", "pvals": "P", "pvals_adj": "adjusted P", "padj": "adjusted P",
+           "scores": "Score", "n_genes": "Genes detected", "n_genes_by_counts": "Genes detected",
+           "n_counts": "Total counts", "total_counts": "Total counts", "pct_counts_mt": "Mitochondrial counts (%)",
+           "pct_counts_ribo": "Ribosomal counts (%)", "louvain": "Cluster", "leiden": "Cluster"}
 
-    Written labels (containing spaces or math) are left alone.
+
+def _readable(text):
+    """Turn a raw column identifier into words with units: il6_pg_ml -> Il6 (pg/mL), time_h -> Time (h).
+
+    Known Scanpy fields get their names (logfoldchanges -> log2 fold change). Written labels
+    (containing spaces, capitals or math) are left alone.
     """
-    if "_" not in text or " " in text or "$" in text:
-        return text
+    if text.lower() in _FIELDS:
+        return _FIELDS[text.lower()]
     words = text.split("_")
+    if " " in text or "$" in text or len(text) < 2 or not (words[0].islower() or len(words) > 1):
+        return text
+    words[0] = words[0].capitalize() if words[0].isalpha() and words[0].islower() else words[0]
     if len(words) > 2 and words[-2] in _AMOUNTS and words[-1].lower() in _VOLUMES:
         unit = f"{'µ' + words[-2][1:] if words[-2].startswith('u') else words[-2]}/{_VOLUMES[words[-1].lower()]}"
         words = words[:-2]
@@ -46,13 +60,15 @@ def _readable(text):
     return f"{' '.join(words)} ({unit})"
 
 
-def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False):
+def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, direct_labels=None):
     """Style native axes or a figure, preserving its data and visual encodings.
 
     Text is capped at the figure's role sizes (cs.figure/cs.panels sizes, else
     manuscript), raw column names become words, a legend that covers data or
     labels moves to a free corner or outside, and crowded tick labels wrap or
     rotate. receipt=True (or a recipe) writes a JSON layout receipt beside output.
+    Slide sizes (cs.figure("slide")) set text to slide sizes, thicken marks, keep 3-5 ticks, draw faint
+    gridlines on the value axis and, unless direct_labels=False, name series on the data instead of a legend.
     """
     _validate_recipe(recipe, verify=False)
     if isinstance(plot, Axes):
@@ -79,12 +95,15 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False):
         if len(figure.axes) == 1:
             figure.set_layout_engine("constrained")
     figure.patch.set_facecolor("white")
-    roles = getattr(figure, "_cellstyle_roles", MODES["manuscript"])
+    roles = getattr(figure, "_cellstyle_roles", MODES["manuscript"] | {"scale": 1, "mode": "manuscript"})
+    slide = roles["mode"] == "presentation"
+    scale = roles["scale"]
     family = _journal_sans()
 
     def fit(text, role):
         # Cap at the manuscript role and keep a 5 pt floor; smaller guide text keeps its hierarchy.
-        text.set_fontsize(max(5, min(text.get_fontsize(), roles[role])))
+        # Slides set every text to its role, since plot helpers draw at manuscript sizes.
+        text.set_fontsize(roles[role] if slide else max(5, min(text.get_fontsize(), roles[role])))
         text.set_fontfamily(family)
 
     for ax in figure.axes:
@@ -93,20 +112,48 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False):
         for label in (ax.xaxis.label, ax.yaxis.label):
             label.set_text(_readable(label.get_text()))
             fit(label, "axes.labelsize")
-        ax.tick_params(axis="both", which="major", width=MODES["manuscript"]["xtick.major.width"])
+        ax.grid(False)
+        if scale != 1 and not getattr(ax, "_cellstyle_scaled", False):
+            _thicken(ax, scale)
+        ax.tick_params(axis="both", which="both", direction="in", width=.5 * scale)
+        for axis, other in ((ax.xaxis, ax.yaxis), (ax.yaxis, ax.xaxis)):
+            if getattr(axis, "_cellstyle_grid", False):
+                axis.grid(True, color="#E3E3E3", linewidth=.4 * scale)
+                continue
+            ticks = axis.get_major_ticks()
+            if not ticks or ticks[0].tick1line.get_markersize() == 0:
+                continue
+            axis.set_tick_params(which="major", length=3 * scale)
+            numeric = axis.get_scale() == "linear" and isinstance(axis.get_major_formatter(), ScalarFormatter)
+            if numeric and type(axis.get_major_formatter()) is ScalarFormatter \
+                    and max(abs(value) for value in axis.get_view_interval()) >= 1e4:
+                axis.set_major_formatter(_Thousands())
+            if numeric and not slide:
+                # Minor ticks only on continuous linear axes that show ticks, never between categories or matrix rows.
+                axis.set_minor_locator(AutoMinorLocator())
+                axis.set_tick_params(which="minor", length=MODES["manuscript"]["xtick.minor.size"])
+            elif numeric:
+                # Slides: a few round values, faint gridlines along them, and no axis line to compete with the data.
+                if type(axis.get_major_locator()) is AutoLocator:
+                    axis.set_major_locator(MaxNLocator(nbins=4))
+                axis.grid(True, color="#E3E3E3", linewidth=.4 * scale)
+                axis._cellstyle_grid = True
+                ax.set_axisbelow(True)
+                axis.set_tick_params(which="major", length=0)
+                ax.spines["left" if axis is ax.yaxis else "bottom"].set_visible(False)
         for label in ax.get_xticklabels() + ax.get_yticklabels():
             fit(label, "xtick.labelsize")
         for spine in ax.spines.values():
-            spine.set_linewidth(MODES["manuscript"]["axes.linewidth"])
+            spine.set_linewidth(.5 * scale)
         if "top" in ax.spines and ax.xaxis.get_ticks_position() not in ("top", "both"):
             ax.spines["top"].set_visible(False)
         if "right" in ax.spines and ax.yaxis.get_ticks_position() not in ("right", "both"):
             ax.spines["right"].set_visible(False)
-        ax.grid(False)
         legend = ax.get_legend()
         if legend is not None:
-            size = max(5, min(legend.get_texts()[0].get_fontsize() if legend.get_texts() else roles["legend.fontsize"],
-                              roles["legend.fontsize"]))
+            size = roles["legend.fontsize"] if slide else \
+                max(5, min(legend.get_texts()[0].get_fontsize() if legend.get_texts() else roles["legend.fontsize"],
+                           roles["legend.fontsize"]))
             if size != legend._fontsize and legend.get_visible():
                 # Handle spacing is fixed when a legend is built, so rebuild it at the new size.
                 labels = [t.get_text() for t in legend.get_texts()]
@@ -124,10 +171,44 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False):
             legend.get_title().set_text(_readable(legend.get_title().get_text()))
             fit(legend.get_title(), "legend.title_fontsize")
 
+        if direct_labels if direct_labels is not None else slide:
+            from .emphasis import direct_labels as name_series
+            name_series(ax)
+
     correct_layout(figure)
     if destination is not None:
         _save_figure(figure, destination, recipe=recipe, receipt=receipt)
     return plot
+
+
+class _Thousands(ScalarFormatter):
+    """Matplotlib's own tick text (precision, offsets) with thousands separators: 12000 -> 12,000."""
+
+    def __call__(self, value, position=None):
+        return re.sub(r"(?<![\d.,])\d{5,}", lambda match: f"{int(match.group()):,}", super().__call__(value, position))
+
+
+def _thicken(ax, scale):
+    """Scale marks and lines drawn at manuscript weight to a larger canvas, once per axes."""
+    ax._cellstyle_scaled = True
+    for collection in ax.collections:
+        if hasattr(collection, "get_sizes") and len(collection.get_sizes()):
+            collection.set_sizes(collection.get_sizes() * scale ** 2)
+        collection.set_linewidths(collection.get_linewidths() * scale)
+    for line in ax.lines:
+        line.set_linewidth(line.get_linewidth() * scale)
+        line.set_markersize(line.get_markersize() * scale)
+    for patch in ax.patches:
+        patch.set_linewidth(patch.get_linewidth() * scale)
+    for text in [text for text in ax.texts if not getattr(text, "_cellstyle_final", False)]:
+        text.set_fontsize(text.get_fontsize() * scale)
+    # Legend keys drawn from proxies (e.g. a dot-size guide) must keep matching the data they encode.
+    legend = ax.get_legend()
+    for handle in [] if legend is None else legend.legend_handles:
+        if hasattr(handle, "set_markersize"):
+            handle.set_markersize(handle.get_markersize() * scale)
+        elif hasattr(handle, "get_sizes") and len(handle.get_sizes()):
+            handle.set_sizes(handle.get_sizes() * scale ** 2)
 
 
 def _destination(output):

@@ -1,0 +1,40 @@
+# CellStyle manuscript look for any Matplotlib plot: plt.style.use("cellstyle.manuscript")
+# Thin inward ticks with minor ticks after SciencePlots (github.com/garrettj403/SciencePlots);
+# legends smaller than axis text so the axes and data carry the emphasis. Minor ticks stay off here
+# because Matplotlib would also draw them between categories; cs.style_plot adds them on continuous axes.
+font.family : sans-serif
+font.sans-serif : Arial, Helvetica, Liberation Sans, DejaVu Sans
+mathtext.default : regular
+font.size : 8
+axes.labelsize : 8
+axes.titlesize : 9
+xtick.labelsize : 7
+ytick.labelsize : 7
+legend.fontsize : 6
+legend.title_fontsize : 6
+legend.frameon : False
+text.color : 202020
+axes.edgecolor : 202020
+axes.labelcolor : 202020
+xtick.color : 202020
+ytick.color : 202020
+axes.linewidth : 0.5
+axes.grid : False
+axes.spines.top : False
+axes.spines.right : False
+axes.prop_cycle : cycler('color', ['0072B2', 'D55E00', '009E73', 'E69F00', '56B4E9', 'CC79A7', 'F0E442', '000000'])
+xtick.direction : in
+ytick.direction : in
+xtick.major.size : 3
+ytick.major.size : 3
+xtick.minor.size : 1.5
+ytick.minor.size : 1.5
+xtick.major.width : 0.5
+ytick.major.width : 0.5
+xtick.minor.width : 0.5
+ytick.minor.width : 0.5
+lines.linewidth : 1
+figure.facecolor : white
+axes.facecolor : white
+savefig.dpi : 300
+pdf.fonttype : 42

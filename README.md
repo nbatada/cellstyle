@@ -34,7 +34,26 @@ cs.pl.heatmap(means, scale_label="mean_log_normalized_expression", ax=ax["d"])
 cs.style_plot(fig, output="figure1.pdf")
 ```
 
-Text follows the size's rules (Nature: 5–7 pt, 8 pt bold panel letters). `style_plot` turns column names such as `il6_pg_ml` into "il6 (pg/mL)", moves a legend that covers data to a free corner or outside, wraps or rotates crowded tick labels, and saves raster layers at 300 dpi. `cs.figure("nature-single")` gives one sized axes; `cs.merge_legends(fig)` replaces repeated panel legends with one. The default identity colours are the eight Okabe–Ito colours. Provenance receipts, recipes and semantic contracts are in `cellstyle.audit`.
+Text follows the size's rules (Nature: 5–7 pt, 8 pt bold panel letters). `style_plot` turns column names such as `il6_pg_ml` into "il6 (pg/mL)" and Scanpy fields such as `logfoldchanges` into "log₂ fold change", moves a legend that covers data to a free corner or outside, wraps or rotates crowded tick labels, and saves raster layers at 300 dpi. `cs.figure("nature-single")` gives one sized axes; `cs.merge_legends(fig)` replaces repeated panel legends with one. The default identity colours are the eight Okabe–Ito colours. Provenance receipts, recipes and semantic contracts are in `cellstyle.audit`.
+
+Long names (cell types, GO terms, pathways) are fitted to the printed size: wrapped at word boundaries, then
+abbreviated ("positive regulation of" → "pos. reg. of", collection prefixes and GO/Reactome IDs dropped), then
+shrunk by at most 1.5 pt, and only then shortened with "…". `cs.label_map(fig)` lists every label shown
+differently from its source, for the legend or a supplementary table. `cs.plot` puts long group names on the y axis.
+
+## Same figure for a slide
+
+```python
+fig, ax = cs.figure("slide")                 # 300 x 150 mm on a 16:9 slide; "slide-half" for one column
+cs.plot(cells, "cell_type", "ifn_score", highlight=["Classical monocytes"], ax=ax)
+cs.headline(fig, "Classical monocytes carry the interferon response", note="n = 40 cells per type")
+cs.style_plot(fig, output="slide.png")
+```
+
+Slides get 16–20 pt text, marks 2.5× heavier, a few round ticks, faint gridlines instead of a value-axis line,
+and series named on the data instead of a legend. `highlight=` colours the groups that matter against grey;
+unordered groups are sorted by median. `plt.style.use("cellstyle.manuscript")` or `"cellstyle.presentation"`
+gives any Matplotlib plot the same look. `cs.check_plot` flags bars of means that hide the observations.
 
 ## Keep expression in colour and show a cluster outline
 

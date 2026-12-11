@@ -28,7 +28,7 @@ def test_dotplot_preserves_order_zero_and_missing(summaries):
         assert len(dots.get_offsets()) == 2  # two finite paired summaries; zero is retained
         assert 0 in dots.get_sizes()
         assert len(ax.collections[1].get_offsets()) == 2  # unavailable, visually distinct from zero
-        assert np.allclose(ax.figure.get_size_inches() * 25.4, [135, 80])
+        assert np.allclose(ax.figure.get_size_inches() * 25.4, [95, 60])
         pd.testing.assert_frame_equal(means, means_before)
         pd.testing.assert_frame_equal(fractions, fractions_before)
     finally:
@@ -129,7 +129,7 @@ def test_numeric_labels_and_fraction_guides_are_supported():
     ax = dotplot(means, fractions, colour_label="Mean", size_label="Fraction positive", size_guide_unit="fraction")
     try:
         assert [tick.get_text() for tick in ax.get_yticklabels()] == ["0"]
-        text = {item.get_text() for axis in ax.figure.axes for item in axis.texts}
+        text = {item.get_text() for item in ax.get_legend().get_texts()}
         assert text >= {"0.25", "0.5", "1"}
     finally:
         plt.close(ax.figure)

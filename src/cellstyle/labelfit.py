@@ -1,0 +1,136 @@
+"""Fit long category labels (cell types, GO terms, pathways) to the space the printed figure gives them.
+
+Each axis tries, in order: wrap at word boundaries, abbreviate standard biological wording, shrink the
+text by at most 1.5 pt (never below 5 pt), and finally shorten with an ellipsis. Every label that is
+shown differently from its source is recorded; cs.label_map(fig) lists them for the caption or a table.
+"""
+import math
+import re
+
+import pandas as pd
+from matplotlib.ticker import FuncFormatter, LogFormatter, ScalarFormatter
+
+# Collection prefixes and identifiers (MSigDB, GO, Reactome, KEGG, WikiPathways) and long GO phrasing.
+ABBREVIATIONS = [
+    (r"^(GOBP|GOCC|GOMF|HALLMARK|REACTOME|KEGG|WP|BIOCARTA|PID)_", ""),
+    (r"\s*[\(\[]?\b(GO:\d{7}|R-[A-Z]{3}-\d+|hsa\d{5}|WP\d+)\b[\)\]]?", ""),
+    (r"_", " "),
+    (r"\bpositive regulation of\b", "pos. reg. of"),
+    (r"\bnegative regulation of\b", "neg. reg. of"),
+    (r"\bregulation of\b", "reg. of"),
+    (r"\bcellular response to\b", "cell. response to"),
+    (r"\bsignaling pathway\b", "signaling"),
+    (r"\bbiosynthetic process\b", "biosynthesis"),
+    (r"\bcatabolic process\b", "catabolism"),
+    (r"\bmetabolic process\b", "metabolism"),
+    (r"\binvolved in\b", "in"),
+    (r"\bdifferentiation\b", "diff."),
+    (r"\bproliferation\b", "prolif."),
+    (r"\bdevelopment\b", "dev."),
+    (r"\bmediated by\b", "via"),
+    (r"\s+", " "),
+]
+
+
+def abbreviate(text):
+    """Shorten standard pathway and GO wording: 'positive regulation of T cell activation (GO:0050870)'
+    becomes 'pos. reg. of T cell activation'."""
+    for pattern, replacement in ABBREVIATIONS:
+        text = re.sub(pattern, replacement, text, flags=re.IGNORECASE)
+    return text.strip()
+
+
+def label_map(figure):
+    """Labels CellStyle shortened to fit, as a table of what is shown and the full original."""
+    originals = getattr(figure, "_cellstyle_labels", {})
+    return pd.DataFrame({"shown": list(originals.values()), "original": list(originals)})
+
+
+def _wrap(text, width, measure):
+    lines, line = [], ""
+    for word in text.split():
+        candidate = f"{line} {word}".strip()
+        if line and measure(candidate) > width:
+            lines.append(line)
+            line = word
+        else:
+            line = candidate
+    return lines + [line]
+
+
+def _shorten(line, width, measure):
+    while len(line) > 1 and measure(line + "…") > width:
+        line = line[:-1].rstrip()
+    return line + "…"
+
+
+def _layout(texts, width, max_lines, measure, last):
+    """Wrapped text for every label, abbreviating all of them if any needs it; None if they cannot fit."""
+    for candidates in (texts, [abbreviate(text) for text in texts]):
+        wrapped = [_wrap(text, width, measure) for text in candidates]
+        if all(len(lines) <= max_lines and all(measure(line) <= width for line in lines) for lines in wrapped):
+            return ["\n".join(lines) for lines in wrapped]
+    if not last:
+        return None
+    shown = []
+    for lines in wrapped:
+        kept = lines[:max_lines]
+        if len(lines) > max_lines:
+            kept[-1] = _shorten(kept[-1], width, measure)
+        shown.append("\n".join(_shorten(line, width, measure) if measure(line) > width else line for line in kept))
+    return shown
+
+
+def fit_tick_labels(figure, ax, renderer):
+    """Fit the category tick labels of ax; returns True if any label changed."""
+    changed = False
+    for axis in (ax.xaxis, ax.yaxis):
+        formatter = axis.get_major_formatter()
+        ticks = [tick for tick in axis.get_major_ticks() if tick.label1.get_visible() and tick.label1.get_text()]
+        if isinstance(formatter, (ScalarFormatter, LogFormatter)) or not ticks:
+            continue
+        texts = [tick.label1.get_text() for tick in ticks]
+        if not any(character.isalpha() for text in texts for character in text):
+            continue
+        label = ticks[0].label1
+        size = label.get_fontsize()
+        column = 0 if axis is ax.xaxis else 1
+        positions = sorted(ax.transData.transform([(tick.get_loc(),) * 2 for tick in ticks])[:, column])
+        pixels = min((b - a for a, b in zip(positions, positions[1:])), default=ax.bbox.height)
+        rotated = axis is ax.xaxis and label.get_rotation() % 180 != 0
+        if axis is ax.yaxis:
+            width, line_room = .3 * figure.bbox.width, pixels
+        elif rotated:
+            width, line_room = .3 * figure.bbox.height / abs(math.sin(math.radians(label.get_rotation()))), pixels
+        else:
+            width, line_room = .92 * pixels, .3 * figure.bbox.height
+        floor = max(5, size - 1.5)
+        shown = None
+        for step in range(int((size - floor) * 2) + 1):
+            points = size - step / 2
+            properties = label.get_fontproperties().copy()
+            properties.set_size(points)
+
+            def measure(text, properties=properties):
+                return renderer.get_text_width_height_descent(text, properties, ismath=False)[0]
+
+            height = renderer.points_to_pixels(points) * 1.25
+            max_lines = max(1, min(3, int(line_room // height)))
+            if rotated:
+                max_lines = 1
+            # Upright x labels that cannot fit are left whole for the layout to rotate, then fitted again.
+            shown = _layout(texts, width, max_lines, measure, last=points <= floor and (rotated or axis is ax.yaxis))
+            if shown is not None:
+                break
+        if shown is None or (shown == texts and points == size):
+            continue
+        mapping = dict(zip(texts, shown))
+        records = figure.__dict__.setdefault("_cellstyle_labels", {})
+        for text, new in mapping.items():
+            if new.replace("\n", " ") != text:
+                records[text] = new.replace("\n", " ")
+        axis.set_major_formatter(FuncFormatter(lambda value, position, formatter=formatter, mapping=mapping:
+                                               mapping.get(formatter(value, position), formatter(value, position))))
+        axis.set_tick_params(labelsize=points)
+        changed = True
+    return changed
