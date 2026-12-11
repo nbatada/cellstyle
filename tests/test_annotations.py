@@ -50,7 +50,7 @@ def test_add_comparison_from_dataclass():
     )
 
     assert len(ax.texts) == 1
-    assert "0.02" in ax.texts[0].get_text()
+    assert ax.texts[0].get_text() == "P = 0.016"
 
     plt.close(fig)
 
@@ -94,3 +94,9 @@ def test_invalid_probability_never_leaves_a_partial_annotation():
             add_comparisons(ax, [ComparisonResult("A", "B", p=0), ComparisonResult("A", "B", p_adjusted=p)])
         assert len(ax.lines) == len(ax.texts) == 0
     plt.close(fig)
+
+
+def test_p_label_never_rounds_across_005():
+    from cellstyle.annotations.comparison import _format_p
+    assert [_format_p(p) for p in (0.0496, 0.051, 0.0012, 0.0004)] == [
+        "P = 0.0496", "P = 0.051", "P = 0.0012", "P < 0.001"]

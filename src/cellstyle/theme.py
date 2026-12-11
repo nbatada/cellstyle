@@ -31,10 +31,8 @@ BASE={"font.family":"sans-serif","figure.facecolor":"white","axes.facecolor":"wh
 def _theme_values(mode):
     if mode not in MODES:
         raise ValueError(mode)
-    # Relative native roles must not inherit fixed manuscript sizes when switching intent.
-    roles = ("axes.labelsize", "axes.titlesize", "xtick.labelsize", "ytick.labelsize",
-             "legend.fontsize", "legend.title_fontsize")
-    defaults = {key: mpl.rcParamsDefault[key] for key in roles}
+    # Switching intent must not inherit settings that only another mode defines.
+    defaults = {key: mpl.rcParamsDefault[key] for values in MODES.values() for key in values}
     return BASE | defaults | MODES[mode]
 
 def set_theme(mode="review"):

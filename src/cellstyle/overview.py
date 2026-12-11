@@ -149,7 +149,8 @@ def cell_overview(adata, markers, *, groupby, basis='X_umap', use_raw=None, laye
             if title:
                 fig.text(.05, .95, title, fontsize=12, weight='bold')
             if subtitle:
-                fig.text(.24 if title else .05, .95, subtitle, fontsize=8, color='#555555')
+                title_width = TextPath((0, 0), title, prop=FontProperties(size=12, weight='bold')).get_extents().width * 25.4 / 72 if title else 0
+                fig.text(max(.24, .05 + title_width / width + .015) if title else .05, .95, subtitle, fontsize=8, color='#555555')
             map_ax = fig.add_axes([.055, .28, .285, .53], label='cellstyle.embedding')
             sc.pl.embedding(data, basis=key, color=groupby, palette=palette, ax=map_ax,
                             show=False, title='', size=point_size, alpha=alpha,

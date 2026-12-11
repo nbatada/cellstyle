@@ -104,7 +104,7 @@ def _save_figure(figure, destination, *, recipe=None):
         candidate = Path(temporary) / destination.name
         with theme_context("manuscript"), mpl.rc_context({"savefig.bbox": None, "svg.fonttype": "none"}):
             inspection = check_plot(figure)
-            figure.savefig(candidate, dpi=300 if destination.suffix.lower() == ".png" else None)
+            figure.savefig(candidate, dpi=300)
         artifact = _artifact_dimensions(candidate)
         receipt = {"schema": "cellstyle-save-1", "asset_sha256": hashlib.sha256(candidate.read_bytes()).hexdigest(),
                    "source_provenance": recipe.to_record(destination.parent.resolve()) if recipe is not None else "not supplied",

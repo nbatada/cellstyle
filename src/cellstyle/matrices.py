@@ -164,6 +164,7 @@ def dotplot(
     if low < 0:
         raise ValueError("vmin must be nonnegative for the sequential positive scale")
     _reject_hidden_clipping(values, low, high, allow_clipping)
+    destination = _destination(output)
     owned = ax is None
     with theme_context("manuscript") if owned else nullcontext():
         if owned:
@@ -194,7 +195,6 @@ def dotplot(
                 handles.append(plt.Line2D([], [], marker="x", linestyle="", color="#8c8c8c", label="Missing"))
             ax.legend(handles=handles, markerscale=1, title=size_label, loc="upper center", bbox_to_anchor=(.5, -.28),
                       ncol=4, frameon=False, fontsize=6, title_fontsize=7)
-    destination = _destination(output)
     if owned:
         style_plot(ax, size_mm=(max(135, 72 + 6 * len(means.columns)), max(80, 42 + 5 * len(means.index))),
                  output=destination, recipe=recipe)
@@ -250,6 +250,7 @@ def heatmap(
     _reject_hidden_clipping(values, low, high, allow_clipping)
     selected = (positive_cmap() if scale == "positive" else marker_heatmap_cmap()) if cmap is None else plt.get_cmap(cmap)
     selected = selected.with_extremes(bad="#d9d9d9")
+    destination = _destination(output)
     owned = ax is None
     with theme_context("manuscript") if owned else nullcontext():
         if owned:
@@ -272,7 +273,6 @@ def heatmap(
             missing = np.isnan(values)
             ax.scatter(col[missing], row[missing], marker="x", s=18, c="#202020", linewidth=.8)
             ax.text(1.14, .02, "gray = missing", transform=ax.transAxes, fontsize=6)
-    destination = _destination(output)
     if owned:
         style_plot(ax, size_mm=(max(95, 55 + 6 * len(table.columns)), max(60, 24 + 5 * len(table.index))),
                  output=destination, recipe=recipe)

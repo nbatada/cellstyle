@@ -50,3 +50,13 @@ def test_replicate_points_opaque_and_data_preserved():
     ax = replicate_distribution(data, "group", "value", alpha=.4)
     assert ax.collections[0].get_facecolors()[0, 3] == .4
     plt.close(ax.figure)
+
+
+def test_switching_mode_drops_previous_mode_settings():
+    from cellstyle.theme import _active_mode, set_theme
+    token = _active_mode.set(None)
+    with mpl.rc_context():
+        set_theme("manuscript")
+        set_theme("explore")
+        assert mpl.rcParams["axes.spines.top"] and mpl.rcParams["pdf.fonttype"] == 3
+    _active_mode.reset(token)

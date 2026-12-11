@@ -25,10 +25,10 @@ def _format_p(p: float) -> str:
     if p < 0.001:
         return "P < 0.001"
 
-    if p < 0.01:
-        return f"P = {p:.3f}"
-
-    return f"P = {p:.2f}"
+    digits = 2
+    while (float(f"{p:.{digits}g}") < 0.05) != (p < 0.05):
+        digits += 1
+    return f"P = {p:.{digits}g}"
 
 
 def _group_positions(

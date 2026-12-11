@@ -32,7 +32,9 @@ add_comparisons <- function(plot, comparisons, y_start = NULL, step_fraction = .
     adjusted <- "p_adjusted" %in% names(comparisons) && !is.na(comparisons$p_adjusted[i])
     p <- if (adjusted) comparisons$p_adjusted[i] else if ("p" %in% names(comparisons)) comparisons$p[i] else NA_real_
     if (is.na(p)) stop("Each comparison needs a label or a supplied P value.", call. = FALSE)
-    label <- if (p < .001) "P < 0.001" else if (p < .01) sprintf("P = %.3f", p) else sprintf("P = %.2f", p)
+    digits <- 2L
+    while ((as.numeric(sprintf("%.*g", digits, p)) < .05) != (p < .05)) digits <- digits + 1L
+    label <- if (p < .001) "P < 0.001" else sprintf("P = %.*g", digits, p)
     if (adjusted) paste0(label, " adj.") else label
   }, character(1))
   yrange <- built$layout$panel_params[[1L]]$y.range
