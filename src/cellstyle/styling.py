@@ -197,6 +197,13 @@ def _thicken(ax, scale):
         patch.set_linewidth(patch.get_linewidth() * scale)
     for text in ax.texts:
         text.set_fontsize(text.get_fontsize() * scale)
+    # Legend keys drawn from proxies (e.g. a dot-size guide) must keep matching the data they encode.
+    legend = ax.get_legend()
+    for handle in [] if legend is None else legend.legend_handles:
+        if hasattr(handle, "set_markersize"):
+            handle.set_markersize(handle.get_markersize() * scale)
+        elif hasattr(handle, "get_sizes") and len(handle.get_sizes()):
+            handle.set_sizes(handle.get_sizes() * scale ** 2)
 
 
 def _destination(output):
