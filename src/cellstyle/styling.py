@@ -75,12 +75,12 @@ def _share_limits(figure):
     for axes in rows.values():
         if len(axes) < 2:
             continue
-        low, high = min(ax.get_ylim()[0] for ax in axes), max(ax.get_ylim()[1] for ax in axes)
+        low, high = min(min(ax.get_ylim()) for ax in axes), max(max(ax.get_ylim()) for ax in axes)
         # Axes with comparison brackets end their axis line at the top of the measured range; keep that for all.
         bounded = [ax.get_yticks() for ax in axes if ax.spines["left"].get_bounds() is not None and len(ax.get_yticks()) > 1]
         first = min(axes, key=lambda ax: ax.get_subplotspec().colspan.start)
         for ax in axes:
-            ax.set_ylim(low, high)
+            ax.set_ylim((high, low) if ax.yaxis.get_inverted() else (low, high))
             if bounded:
                 ticks = max(bounded, key=max)
                 if ax.get_yscale() == "linear":

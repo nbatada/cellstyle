@@ -53,3 +53,13 @@ shown <- ggplot2::ggplot(ordered, ggplot2::aes(group, value)) + ggplot2::geom_po
   ggplot2::scale_x_discrete(limits = c("a", "b"))
 compared <- compare_groups(shown, ordered, "group", "value")
 stopifnot(identical(ggplot2::layer_scales(compared)$x$get_limits(), c("a", "b")))
+
+flat <- data.frame(group = rep(c("a", "b"), each = 3), value = 0)
+base <- ggplot2::ggplot(flat, ggplot2::aes(group, value)) + ggplot2::geom_point()
+skipped <- tryCatch(compare_groups(base, flat, "group", "value"), warning = function(w) conditionMessage(w))
+stopifnot(grepl("do not vary", skipped))
+gaps <- data.frame(group = rep(c("a", "b"), each = 4), value = c(1, 2, 3, NA, 4, 5, 6, NA))
+counted <- compare_groups(ggplot2::ggplot(gaps, ggplot2::aes(group, value)) + ggplot2::geom_point(), gaps, "group", "value")
+stopifnot(all(attr(counted, "cellstyle_stats")[c("n_a", "n_b")] == 3))
+two <- suppressWarnings(quantitative_scatter(data.frame(x = c(1, 2), y = c(1, 3)), "x", "y", fit = TRUE))
+stopifnot(inherits(two, "ggplot"))

@@ -207,3 +207,41 @@ def test_shared_log_axes_with_brackets_keep_log_ticks():
     ticks = axes["a"].get_yticks()
     assert np.allclose(np.log10(ticks), np.round(np.log10(ticks)))
     plt.close(fig)
+
+
+def test_fit_and_correlation_notes_take_different_corners():
+    rng = np.random.default_rng(0)
+    x = rng.normal(size=30)
+    fig, ax = plt.subplots()
+    cs.stats.fit(ax, x, x + rng.normal(size=30))
+    cs.stats.correlation(ax, x, x)
+    assert len({text.get_position() for text in ax.texts}) == 2
+    plt.close(fig)
+
+
+def test_enrichment_size_guide_is_valid_for_a_narrow_range():
+    table = pd.DataFrame({"term": list("abc") * 2, "group": np.repeat(["u", "v"], 3), "padj": [.01] * 6,
+                          "ratio": [.123, .124, .125] * 2})
+    ax = cs.pl.enrichment(table, "term", "ratio", p="padj", size="ratio", group="group")
+    assert all(np.isfinite(handle.get_markersize()) for handle in ax.get_legend().legend_handles)
+    plt.close(ax.figure)
+
+
+def test_shared_limits_cover_inverted_axes_and_keep_their_direction():
+    fig, axes = cs.panels("ab")
+    for ax, limits in zip(axes.values(), ((10, 0), (100, 20))):
+        ax.plot([0, 1], limits)
+        ax.set_ylabel("Depth (m)")
+        ax.set_ylim(*limits)
+    cs.style_plot(fig)
+    assert all(ax.get_ylim() == (100, 0) for ax in axes.values())
+    plt.close(fig)
+
+
+def test_compare_counts_only_measured_replicates():
+    data = pd.DataFrame({"g": np.repeat(["a", "b"], 5), "v": [1, 2, 3, 4, np.nan, 5, 6, 7, 8, 9.]})
+    fig, ax = plt.subplots()
+    cs.plot(data.dropna(), "g", "v", ax=ax)
+    table = cs.compare(ax, data, "g", "v")
+    assert {table.n_a[0], table.n_b[0]} == {4, 5} and np.isfinite(table.p[0])
+    plt.close(fig)

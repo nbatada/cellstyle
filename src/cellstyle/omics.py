@@ -279,9 +279,9 @@ def enrichment(table, term, x, *, p=None, size=None, group=None, top=15, ax=None
         ax.tick_params(axis="x", length=0)
         ax.spines["bottom"].set_visible(False)
     if area_by is not None:
-        shown = np.unique([float(f"{v:.2g}") for v in np.linspace(amount.min(), amount.max(), 3)])
+        shown = {f"{float(f'{v:.2g}'):g}": v for v in np.linspace(amount.min(), amount.max(), 3)}
         handles = [Line2D([], [], ls="", marker="o", color="#606060", markeredgewidth=0, ms=np.sqrt(area(v)),
-                          label=f"{v:g}") for v in shown]
+                          label=label) for label, v in shown.items()]
         ax.legend(handles=handles, title=area_by, loc="lower left", bbox_to_anchor=(1.02, 0), borderaxespad=0,
                   labelspacing=.6)
     return _finish(ax, owned, destination)

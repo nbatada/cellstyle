@@ -64,6 +64,7 @@ def compare(ax, data, x, y, *, pairs=True, unit=None, pair=None, test=None):
     if test not in TESTS or (pair is None) != (test in ("welch", "mann-whitney")):
         raise ValueError(f"test must be one of {list(TESTS)}, and paired tests need pair=")
     by = pair if pair is not None else unit
+    data = data.dropna(subset=[y])
     if by is not None:
         data = data.groupby([x, by], observed=True)[y].mean().reset_index()
     positions = {tick.get_text().split("\n")[0]: position for tick, position in zip(ax.get_xticklabels(), ax.get_xticks())
@@ -146,19 +147,20 @@ def compare(ax, data, x, y, *, pairs=True, unit=None, pair=None, test=None):
     return table
 
 
-def _corner(ax, x, y):
+def _corner(ax, x, y, taken=()):
     """The axes corner with the fewest points, as (x, y, ha, va) in axes fractions."""
     points = ax.transAxes.inverted().transform(ax.transData.transform(np.column_stack([x, y])))
     corners = {(.03, .97, "left", "top"): (points[:, 0] < .45) & (points[:, 1] > .7),
                (.97, .03, "right", "bottom"): (points[:, 0] > .55) & (points[:, 1] < .3),
                (.97, .97, "right", "top"): (points[:, 0] > .55) & (points[:, 1] > .7),
                (.03, .03, "left", "bottom"): (points[:, 0] < .45) & (points[:, 1] < .3)}
-    return min(corners, key=lambda corner: corners[corner].sum())
+    return min((corner for corner in corners if corner not in taken), key=lambda corner: corners[corner].sum())
 
 
 def _note(ax, x, y, text, methods, table):
     roles = _roles(ax)
-    px, py, ha, va = _corner(ax, x, y)
+    ax._cellstyle_corners = [*getattr(ax, "_cellstyle_corners", []), _corner(ax, x, y, getattr(ax, "_cellstyle_corners", ()))]
+    px, py, ha, va = ax._cellstyle_corners[-1]
     ax.text(px, py, text, transform=ax.transAxes, ha=ha, va=va, fontsize=roles["legend.fontsize"], color="#202020",
             linespacing=1.3)
     ax.cellstyle_stats = table

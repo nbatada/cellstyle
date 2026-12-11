@@ -28,6 +28,7 @@ compare_groups <- function(plot, data, x, y, pairs = TRUE, unit = NULL, pair = N
   levels <- if (is.factor(data[[x]])) levels(droplevels(data[[x]])) else as.character(unique(data[[x]]))
   shown <- as.character(ggplot2::layer_scales(plot)$x$get_limits())
   levels <- c(intersect(shown, levels), setdiff(levels, shown))
+  data <- data[!is.na(data[[y]]), , drop = FALSE]
   if (!is.null(by)) data <- stats::aggregate(data[y], data[c(x, by)], mean)
   values <- lapply(stats::setNames(levels, levels), function(level) {
     rows <- as.character(data[[x]]) == level
@@ -53,8 +54,13 @@ compare_groups <- function(plot, data, x, y, pairs = TRUE, unit = NULL, pair = N
       warning(ab[1L], " vs ", ab[2L], " not tested: fewer than three replicates.", call. = FALSE)
       return(NULL)
     }
-    result <- switch(test, welch = stats::t.test(a, b), "paired-t" = stats::t.test(a, b, paired = TRUE),
-                     "mann-whitney" = stats::wilcox.test(a, b), wilcoxon = stats::wilcox.test(a, b, paired = TRUE))
+    result <- tryCatch(switch(test, welch = stats::t.test(a, b), "paired-t" = stats::t.test(a, b, paired = TRUE),
+                     "mann-whitney" = stats::wilcox.test(a, b), wilcoxon = stats::wilcox.test(a, b, paired = TRUE)),
+                       error = function(e) NULL)
+    if (is.null(result) || !is.finite(result$p.value)) {
+      warning(ab[1L], " vs ", ab[2L], " not tested: the values do not vary, so the test is undefined.", call. = FALSE)
+      return(NULL)
+    }
     data.frame(group_a = ab[1L], group_b = ab[2L], n_a = length(a), n_b = length(b), test = tests[[test]],
                statistic = unname(result$statistic), p = result$p.value)
   })
@@ -88,7 +94,7 @@ figure_caption <- function(plot) {
   result <- summary(model)
   interval <- stats::confint(model)[2L, ]
   slope <- unname(stats::coef(model)[2L])
-  list(label = sprintf("R\u00b2 = %.2f\n%s\nn = %d", result$r.squared, .format_p(result$coefficients[2L, 4L]), sum(usable)),
+  list(label = sprintf("R\u00b2 = %.2f\n%s\nn = %d", result$r.squared, if (is.finite(result$coefficients[2L, 4L])) .format_p(result$coefficients[2L, 4L]) else "", sum(usable)),
        left = slope >= 0,
        caption = sprintf("Line, least-squares fit with 95%% confidence band; R\u00b2 = %.2f, slope = %.3g (95%% CI %.3g to %.3g), n = %d.",
                          result$r.squared, slope, interval[1L], interval[2L], sum(usable)),

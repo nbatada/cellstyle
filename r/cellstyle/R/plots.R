@@ -59,9 +59,10 @@ quantitative_scatter <- function(data, x, y, color = "#1764AB", alpha = 1, point
     usable <- stats::complete.cases(data[c(x, y)])
     if (sum(usable) < 2L || length(unique(data[[x]][usable])) < 2L) stop("A linear fit requires at least two distinct complete x values.", call. = FALSE)
     note <- .fit_note(data, x, y)
+    fit <- is.finite(note$table$p)
     p <- p + ggplot2::geom_smooth(method = "lm", formula = y ~ x, se = TRUE, level = .95, colour = "#202020", fill = "#202020",
-                                  alpha = .12, linewidth = .5) +
-      ggplot2::annotate("text", x = if (note$left) -Inf else Inf, y = Inf, hjust = if (note$left) -.1 else 1.1, vjust = 1.2,
+                                  alpha = .12, linewidth = .5)
+    if (fit) p <- p + ggplot2::annotate("text", x = if (note$left) -Inf else Inf, y = Inf, hjust = if (note$left) -.1 else 1.1, vjust = 1.2,
                         label = note$label, size = 2.1, lineheight = 1, colour = "#202020")
   }
   attr(p, "cellstyle_size_mm") <- c(width = 90, height = 48)
