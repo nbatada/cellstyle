@@ -58,4 +58,4 @@ include = ["cellstyle*"]
 testpaths = ["tests"]
 
 [tool.setuptools.package-data]
-cellstyle = ["data/*.json"]
+cellstyle = ["data/*.json", "*.mplstyle"]

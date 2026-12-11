@@ -44,7 +44,7 @@ def feature(adata, gene, *, basis="umap", layer=None, label="Expression", vmax=N
     top = vmax if vmax is not None else values.max() if values.max() > low else low + 1
     points = ax.scatter(*coordinates[order].T, c=values[order], cmap=FEATURE_CMAP, vmin=low,
                         vmax=top, s=min(4, 6000 / len(values)), linewidths=0, rasterized=True)
-    ax.set_aspect("equal", "datalim")
+    ax.set_aspect("equal", "box")
     _clean_embedding_axis(ax)
     ax.set_title(_readable(gene) if cells is None else gene, fontstyle="normal" if cells is None else "italic")
     colorbar(points, ax, label, extend="max" if vmax is not None and values.max() > vmax else "neither")
@@ -82,9 +82,9 @@ def volcano(table, lfc, p, *, lfc_threshold=1, alpha=.05, label=10, ax=None, out
     ax.axhline(-np.log10(alpha), color="#909090", lw=.5, ls=(0, (3, 2)), zorder=0)
     handles = [Line2D([], [], ls="", marker="o", ms=3, color=color, label=name) for _, color, name in groups[::-1]]
     if zero.any():
-        handles.append(Line2D([], [], ls="", marker="^", ms=3, color="#606060", label=f"{p} = 0"))
+        handles.append(Line2D([], [], ls="", marker="^", ms=3, color="#606060", label=f"{_readable(p)} = 0"))
     ax.legend(handles=handles, loc="upper left")
-    ax.set(xlabel=lfc, ylabel=f"−log10 {_readable(p)}")
+    ax.set(xlabel=lfc, ylabel=f"−log$_{{10}}$ {_readable(p)}")
     names = table.index.astype(str)
     chosen = np.flatnonzero(up | down)[np.argsort(pvalues[up | down], kind="stable")][:label] \
         if isinstance(label, int) else np.flatnonzero(names.isin([str(name) for name in label]))

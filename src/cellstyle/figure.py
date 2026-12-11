@@ -14,9 +14,10 @@ from .theme import MODES, _journal_sans, theme_context
 
 # Nature final research artwork: 89 or 183 mm wide, at most 170 mm high, 5-7 pt text,
 # 8 pt bold lowercase panel letters (research-figure-guide.nature.com, checked 2026-09-28).
-JOURNALS = {"nature": {"single": 89, "double": 183, "max_height": 170, "text": 7, "small": 6, "letter": 8}}
+JOURNALS = {"nature": {"single": 89, "double": 183, "max_height": 170, "text": 7, "small": 6, "guide": 5.5, "letter": 8}}
 _MANUSCRIPT = {"max_height": None, "text": MODES["manuscript"]["axes.labelsize"],
-               "small": MODES["manuscript"]["xtick.labelsize"], "letter": 9}
+               "small": MODES["manuscript"]["xtick.labelsize"], "guide": MODES["manuscript"]["legend.fontsize"],
+               "letter": 9}
 
 
 def _spec(size, height_mm):
@@ -33,8 +34,8 @@ def _spec(size, height_mm):
     if spec["max_height"] is not None and height > spec["max_height"]:
         raise ValueError(f"{size} artwork must be at most {spec['max_height']} mm high")
     roles = {"axes.titlesize": spec["text"], "axes.labelsize": spec["text"], "xtick.labelsize": spec["small"],
-             "ytick.labelsize": spec["small"], "legend.fontsize": spec["small"],
-             "legend.title_fontsize": spec["small"], "letter": spec["letter"]}
+             "ytick.labelsize": spec["small"], "legend.fontsize": spec["guide"],
+             "legend.title_fontsize": spec["guide"], "letter": spec["letter"]}
     return width, height, roles
 
 
@@ -47,7 +48,7 @@ def _new_figure(size, height_mm):
 
 
 def _prepare(ax, roles):
-    ax.tick_params(labelsize=roles["xtick.labelsize"], width=.6, length=2.5)
+    ax.tick_params(labelsize=roles["xtick.labelsize"])
     ax.xaxis.label.set_fontsize(roles["axes.labelsize"])
     ax.yaxis.label.set_fontsize(roles["axes.labelsize"])
     ax.title.set_fontsize(roles["axes.titlesize"])
@@ -122,9 +123,10 @@ def colorbar(mappable, ax, label, extend="neither"):
     bar.formatter = FuncFormatter(lambda value, _: f"{value:g}")
     bar.update_ticks()
     bar.outline.set_linewidth(.5)
-    bar.ax.tick_params(labelsize=roles["xtick.labelsize"], length=1.5, width=.5, pad=1.5)
+    bar.ax.tick_params(labelsize=roles["legend.fontsize"], direction="out", length=1.5, width=.5, pad=1.5)
+    bar.ax.minorticks_off()
     bar.ax.set_title(textwrap.fill(_readable(label), 14, break_long_words=False), loc="left",
-                     fontsize=roles["xtick.labelsize"], pad=3)
+                     fontsize=roles["legend.fontsize"], pad=3)
     return bar
 
 

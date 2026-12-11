@@ -24,7 +24,7 @@ def test_feature_draws_highest_values_last_with_italic_gene(tmp_path):
     assert (tmp_path / "f.pdf").stat().st_size
     assert np.array_equal(cs.pl.feature(adata, "CD3E", layer="counts").collections[0].get_array(), values)
     ax = cs.pl.feature(adata, "n_genes", label="Genes detected", vmax=500)
-    assert ax.get_title() == "n genes" and ax.title.get_fontstyle() == "normal"
+    assert ax.get_title() == "Genes detected" and ax.title.get_fontstyle() == "normal"
     assert ax.collections[0].colorbar.extend == "max"
     adata.X[:, 1] = 0
     norm = cs.pl.feature(adata, "MS4A1").collections[0].norm
@@ -37,7 +37,7 @@ def test_volcano_counts_thresholds_and_marks_zero_p():
                          index=["A", "B", "C", "D", "E"])
     ax = cs.pl.volcano(table, "lfc", "padj", label=["A"])
     labels = [t.get_text() for t in ax.get_legend().get_texts()]
-    assert labels == ["Up (2)", "Down (1)", "Not significant", "padj = 0"]
+    assert labels == ["Up (2)", "Down (1)", "Not significant", "adjusted P = 0"]
     triangle = [c for c in ax.collections if len(c.get_offsets()) and c.get_offsets()[0][0] == 4][0]
     assert triangle.get_offsets()[0][1] == 10
     assert [t.get_text() for t in ax.texts] == ["A"]

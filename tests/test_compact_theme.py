@@ -14,11 +14,11 @@ def test_manuscript_roles_and_context_restoration():
     with theme_context("manuscript"):
         assert mpl.rcParams["axes.labelsize"] == 8
         assert mpl.rcParams["xtick.labelsize"] == 7
-        assert mpl.rcParams["legend.fontsize"] == 7.5
-        assert mpl.rcParams["legend.title_fontsize"] == 7.5
+        assert mpl.rcParams["legend.fontsize"] == 6
+        assert mpl.rcParams["legend.title_fontsize"] == 6
         assert mpl.rcParams["axes.titlesize"] == 9
-        assert mpl.rcParams["axes.linewidth"] == .7
-        assert mpl.rcParams["xtick.major.width"] == .7
+        assert mpl.rcParams["axes.linewidth"] == .5
+        assert mpl.rcParams["xtick.major.width"] == .5
         assert mpl.rcParams["axes.grid"] is False
     assert {key: mpl.rcParams[key] for key in keys} == before
 
@@ -70,3 +70,12 @@ def test_style_plot_caps_text_without_enlarging_guides():
     style_plot(ax)
     assert ax.title.get_fontsize() == 6 and ax.xaxis.label.get_fontsize() == 8
     plt.close(fig)
+
+
+def test_mplstyle_matches_manuscript_mode():
+    import matplotlib.pyplot as plt
+    from cellstyle.theme import MODES
+    with plt.style.context("cellstyle.manuscript"):
+        for key, value in MODES["manuscript"].items():
+            if key != "font.sans-serif":
+                assert mpl.rcParams[key] == value, key

@@ -13,6 +13,7 @@ import matplotlib as mpl
 
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
+from matplotlib.ticker import AutoMinorLocator, ScalarFormatter
 
 from .theme import MODES, _journal_sans, theme_context
 from .layout import correct_layout
@@ -28,14 +29,26 @@ _AMOUNTS = {"g", "mg", "ug", "ng", "pg", "mol", "mmol", "umol", "nmol", "cells"}
 _VOLUMES = {"l": "L", "ml": "mL", "ul": "µL"}
 
 
-def _readable(text):
-    """Turn a raw column identifier into words with units: il6_pg_ml -> il6 (pg/mL), time_h -> time (h).
+# Scanpy and AnnData field names (rank_genes_groups_df, calculate_qc_metrics, clustering) in words.
+_FIELDS = {"logfoldchanges": "log$_2$ fold change", "log2fc": "log$_2$ fold change",
+           "log2foldchange": "log$_2$ fold change", "pvals": "P", "pvals_adj": "adjusted P", "padj": "adjusted P",
+           "scores": "Score", "n_genes": "Genes detected", "n_genes_by_counts": "Genes detected",
+           "n_counts": "Total counts", "total_counts": "Total counts", "pct_counts_mt": "Mitochondrial counts (%)",
+           "pct_counts_ribo": "Ribosomal counts (%)", "louvain": "Cluster", "leiden": "Cluster"}
 
-    Written labels (containing spaces or math) are left alone.
+
+def _readable(text):
+    """Turn a raw column identifier into words with units: il6_pg_ml -> Il6 (pg/mL), time_h -> Time (h).
+
+    Known Scanpy fields get their names (logfoldchanges -> log2 fold change). Written labels
+    (containing spaces, capitals or math) are left alone.
     """
-    if "_" not in text or " " in text or "$" in text:
-        return text
+    if text.lower() in _FIELDS:
+        return _FIELDS[text.lower()]
     words = text.split("_")
+    if " " in text or "$" in text or len(text) < 2 or not words[0].islower():
+        return text
+    words[0] = words[0].capitalize() if words[0].isalpha() else words[0]
     if len(words) > 2 and words[-2] in _AMOUNTS and words[-1].lower() in _VOLUMES:
         unit = f"{'µ' + words[-2][1:] if words[-2].startswith('u') else words[-2]}/{_VOLUMES[words[-1].lower()]}"
         words = words[:-2]
@@ -93,7 +106,14 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False):
         for label in (ax.xaxis.label, ax.yaxis.label):
             label.set_text(_readable(label.get_text()))
             fit(label, "axes.labelsize")
-        ax.tick_params(axis="both", which="major", width=MODES["manuscript"]["xtick.major.width"])
+        ax.tick_params(axis="both", which="both", direction="in", width=MODES["manuscript"]["xtick.major.width"])
+        for axis in (ax.xaxis, ax.yaxis):
+            ticks = axis.get_major_ticks()
+            # Minor ticks only on continuous linear axes that show ticks, never between categories or matrix rows.
+            if (axis.get_scale() == "linear" and ticks and ticks[0].tick1line.get_markersize() > 0
+                    and isinstance(axis.get_major_formatter(), ScalarFormatter)):
+                axis.set_minor_locator(AutoMinorLocator())
+                axis.set_tick_params(which="minor", length=MODES["manuscript"]["xtick.minor.size"])
         for label in ax.get_xticklabels() + ax.get_yticklabels():
             fit(label, "xtick.labelsize")
         for spine in ax.spines.values():
