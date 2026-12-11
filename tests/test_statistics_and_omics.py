@@ -168,3 +168,16 @@ def test_dotplot_summarises_anndata_with_marker_groups():
     assert ax.get_xticks()[3] - ax.get_xticks()[2] > 1  # gap between marker groups
     assert {"Lymphoid", "Myeloid"} <= {text.get_text() for text in ax.texts}
     plt.close(ax.figure)
+
+
+def test_constant_groups_are_skipped_and_density_plots_keep_requested_statistics():
+    flat = pd.DataFrame({"arm": np.repeat(["A", "B"], 3), "value": 0.0})
+    with pytest.warns(UserWarning, match="do not vary"):
+        ax = cs.plot(flat, "arm", "value", compare=True)
+    assert ax.cellstyle_stats.empty
+    plt.close(ax.figure)
+    rng = np.random.default_rng(6)
+    x = rng.normal(0, 1, 6000)
+    ax = cs.plot(pd.DataFrame({"x": x, "y": x + rng.normal(0, 1, 6000)}), "x", "y", fit="linear")
+    assert ax.cellstyle_stats.n[0] == 6000 and "least-squares" in cs.caption(ax.figure)
+    plt.close(ax.figure)

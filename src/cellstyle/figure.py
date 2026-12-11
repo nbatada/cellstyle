@@ -192,13 +192,13 @@ def plot(data, x, y, *, hue=None, pair=None, highlight=None, compare=None, unit=
                 ax.collections[-1].set_label(None if level is None else str(level))
             if hue is not None:
                 ax.legend(title=hue)
-            if fit is not None:
-                stats.fit(ax, data[x], data[y], fit)
-            if corr is not None:
-                stats.correlation(ax, data[x], data[y], corr)
         else:
             bins = ax.hexbin(data[x], data[y], gridsize=60, mincnt=1, bins="log", cmap=positive_cmap(), linewidths=0)
             colorbar(bins, ax, "Observations per bin")
+        if fit is not None:
+            stats.fit(ax, data[x], data[y], fit)
+        if corr is not None:
+            stats.correlation(ax, data[x], data[y], corr)
         ax.set(xlabel=x, ylabel=y)
         if owned:
             style_plot(ax.figure, output=destination)
