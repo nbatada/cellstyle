@@ -731,6 +731,13 @@ def test_theme_handles_bare_error_bars_and_keeps_explicit_heatmap_keys(tmp_path)
         cs.style_plot(fig)
         assert cs.check(fig)["status"]
         plt.close(fig)
+        fig, axes = cs.panels("ab")
+        for ax in axes.values():
+            ax.plot([0, 1], [0, 1], color="#000000", label="Treated")
+        fig.legend(*axes["a"].get_legend_handles_labels())
+        cs.restyle(fig)
+        assert to_hex(fig.legends[0].legend_handles[0].get_color()) == to_hex(axes["a"].lines[0].get_color()) == "#d55e00"
+        plt.close(fig)
         matrix = pd.DataFrame(np.arange(12.0).reshape(3, 4), index=list("abc"), columns=list("wxyz"))
         arms = pd.DataFrame({"arm": ["Treated", "Control"] * 2}, index=matrix.columns)
         ax = cs.pl.heatmap(matrix, scale_label="Expression", col_annot=arms, palette={"Treated": "#009e73", "Control": "#cc79a7"})
@@ -740,3 +747,16 @@ def test_theme_handles_bare_error_bars_and_keeps_explicit_heatmap_keys(tmp_path)
         plt.close(ax.figure)
     finally:
         cs.use_project(None)
+
+
+def test_shared_log_panels_get_ticks_across_every_decade():
+    rng = np.random.default_rng(2)
+    fig, axes = cs.panels("ab")
+    for ax, scale in zip(axes.values(), (1, 1e4)):
+        data = pd.DataFrame({"arm": np.repeat(["A", "B"], 6), "Titre": scale * np.r_[rng.uniform(1, 5, 6), rng.uniform(20, 90, 6)]})
+        ax.set_yscale("log")
+        cs.plot(data, "arm", "Titre", compare=True, ax=ax)
+    cs.style_plot(fig)
+    ticks = axes["a"].get_yticks()
+    assert list(ticks) == list(axes["b"].get_yticks()) and ticks.min() <= 10 and ticks.max() >= 1e5
+    plt.close(fig)

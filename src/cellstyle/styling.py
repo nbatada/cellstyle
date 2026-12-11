@@ -96,7 +96,9 @@ def _share_limits(figure):
                 if ax.get_yscale() == "linear":
                     step = ticks[1] - ticks[0]
                     ticks = np.arange(np.ceil(low / step) * step, max(ticks) + step / 2, step)
-                    ax.set_yticks(ticks)
+                else:
+                    ticks = 10.0 ** np.arange(np.ceil(np.log10(low)), np.floor(np.log10(max(ticks))) + 1)
+                ax.set_yticks(ticks)
                 ax.spines["left"].set_bounds(low, ticks.max())
             if ax is not first:
                 ax.set_ylabel("")

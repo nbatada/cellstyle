@@ -130,7 +130,7 @@ def apply_colors(figure):
                 for name, patch in zip(names, bars.patches):
                     if name in colors:
                         patch.set_facecolor(colors[name])
-        legend = ax.get_legend()
+    for legend in [*(ax.get_legend() for ax in figure.axes), *figure.legends]:
         if legend is not None and not getattr(legend, "_cellstyle_final", False):
             for handle, text in zip(legend.legend_handles, legend.get_texts()):
                 if text.get_text() in colors and _hex(_look(handle)) != GREY:
