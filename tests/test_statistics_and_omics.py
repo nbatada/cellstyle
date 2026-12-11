@@ -585,7 +585,7 @@ def test_check_reports_overlapping_text_and_notes_avoid_data():
     rng = np.random.default_rng(1)
     x = rng.uniform(0, 1, 400)
     data = pd.DataFrame({"x": x, "y": rng.uniform(0, 1, 400)})
-    fig, axes = cs.panels("ab", size=(80, 40))
+    fig, axes = cs.panels("ab", size=(70, 40))
     for name in "ab":
         cs.plot(data, "x", "y", ax=axes[name], fit="linear")
     cs.style_plot(fig)

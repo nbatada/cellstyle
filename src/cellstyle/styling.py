@@ -210,7 +210,10 @@ def _clear_notes(figure):
                 break
         else:
             above = sum(1 for other in ax.texts if getattr(other, "_cellstyle_above", False))
-            text.set(text=", ".join(text.get_text().split("\n")), position=(0, 1.02 + .09 * above), ha="left", va="bottom")
+            lines = text.get_text()
+            text.set(text=", ".join(lines.split("\n")), position=(0, 1.02 + .09 * above), ha="left", va="bottom")
+            if text.get_window_extent(renderer).width > ax.bbox.width:
+                text.set_text(lines)  # a narrow panel keeps the note on its own lines, within its width
             text._cellstyle_above = True
 
 
