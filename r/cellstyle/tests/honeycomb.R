@@ -1,0 +1,15 @@
+options(device = function(...) grDevices::pdf(NULL))
+library(cellstyle)
+cells <- data.frame(clone = rep(c("A", "B", "C", "D"), c(8, 6, 4, 2)), arm = strsplit("xxxxxxyyyyyyxxyyxyxy", "")[[1]],
+                    donor = rep(c("p", "q"), 10), time = rep(c("d0", "d7"), 10), solo = c(TRUE, rep(FALSE, 19)))
+p <- honeycomb(cells, "clone", "arm", balance = NULL, replicate = "donor", outline = "solo", mark = "shared", label = 2)
+built <- ggplot2::ggplot_build(p)
+stopifnot(length(unique(built$data[[1]]$group)) == 20, length(unique(built$data[[1]]$fill)) == 4,
+          grepl("x 10, y 10", figure_caption(p)), grepl("Shades within a colour: donor p, q", figure_caption(p)))
+scaled <- honeycomb(cells[-(1:4), ], "clone", "arm", label = 0)
+stopifnot(grepl("Scaled to 6 cells each", figure_caption(scaled)))
+bias <- ggplot2::ggplot_build(honeycomb(cells, "clone", "arm", arrange = "bias", balance = NULL, label = 0))$data[[1]]
+stopifnot(mean(bias$x[bias$group <= 8]) < mean(bias$x[bias$group > 14]))
+stopifnot(inherits(try(honeycomb(cells, "clone", "arm", min_size = 100), silent = TRUE), "try-error"))
+faceted <- honeycomb(cells, "clone", "arm", facet = "time", arrange = c(A = "one", B = "two"), label = 0)
+stopifnot(nlevels(ggplot2::ggplot_build(faceted)$data[[1]]$PANEL) == 2)
