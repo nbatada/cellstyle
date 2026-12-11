@@ -118,3 +118,12 @@ def test_slide_dot_size_guide_matches_scaled_dots():
     largest = ax.get_legend().legend_handles[3]
     assert largest.get_markersize() ** 2 == pytest.approx(ax.collections[0].get_sizes()[0])
     plt.close(fig)
+
+
+def test_hollow_markers_are_named_in_their_edge_colour():
+    fig, ax = cs.figure("slide-half")
+    ax.scatter([0, 1], [0, 1], facecolors="none", edgecolors="#D55E00", label="Hollow")
+    ax.legend()
+    cs.style_plot(fig)
+    assert [t.get_text() for t in ax.texts] == ["Hollow"]
+    plt.close(fig)

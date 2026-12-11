@@ -28,9 +28,10 @@ def direct_labels(ax, max_series=6):
         else:
             offsets = np.asarray(handle.get_offsets(), float)
             offsets = offsets[np.isfinite(offsets).all(axis=1)]
-            if not len(offsets):
+            colors = handle.get_facecolor() if len(handle.get_facecolor()) else handle.get_edgecolor()
+            if not len(offsets) or not len(colors):
                 return ax
-            anchor, color, align, clearance = tuple(np.median(offsets, axis=0)), handle.get_facecolor()[0], "center", 0
+            anchor, color, align, clearance = tuple(np.median(offsets, axis=0)), colors[0], "center", 0
         placed.append([ax.transData.transform(anchor)[1], anchor, color, align, label, clearance])
     size = legend.get_texts()[0].get_fontsize()
     family = legend.get_texts()[0].get_fontfamily()
