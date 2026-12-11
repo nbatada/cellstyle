@@ -22,7 +22,7 @@ def direct_labels(ax, max_series=6):
     placed = []
     for handle, label in zip(handles, labels):
         if isinstance(handle, Line2D):
-            x, y = np.asarray(handle.get_xdata(), float), np.asarray(handle.get_ydata(), float)
+            x, y = np.asarray(handle.get_xdata(orig=False), float), np.asarray(handle.get_ydata(orig=False), float)
             finite = np.isfinite(x) & np.isfinite(y)
             anchor, color, align = (x[finite][-1], y[finite][-1]), handle.get_color(), "left"
             clearance = handle.get_markersize() / 2 + handle.get_linewidth() + 2

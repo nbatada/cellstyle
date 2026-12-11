@@ -66,3 +66,25 @@ def test_check_flags_bars_of_means_and_styles_load():
     plt.close(fig)
     with plt.style.context("cellstyle.presentation"):
         assert matplotlib.rcParams["axes.labelsize"] == 18
+
+
+def test_slides_handle_line_collections_and_categorical_lines():
+    fig, ax = cs.figure("slide-half")
+    ax.errorbar([0, 1], [1, 2], yerr=[.1, .2])
+    ax.plot(["before", "after"], [1, 2], label="Treatment")
+    ax.plot(["before", "after"], [2, 3], label="Control")
+    ax.legend()
+    cs.style_plot(fig)
+    assert {t.get_text() for t in ax.texts} == {"Treatment", "Control"}
+    plt.close(fig)
+
+
+def test_label_map_keeps_every_original_when_shortened_labels_collide():
+    names = [f"antigen processing and presentation of exogenous peptide antigen via MHC class {n}" for n in ("I", "II")]
+    fig, ax = cs.figure((40, 15))
+    ax.barh([0, 1], [1, 2])
+    ax.set_yticks([0, 1], names)
+    cs.style_plot(fig)
+    table = cs.label_map(fig)
+    assert set(table["original"]) == set(names) and table["shown"].nunique() == 1
+    plt.close(fig)

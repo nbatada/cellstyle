@@ -179,7 +179,7 @@ def _thicken(ax, scale):
     """Scale marks and lines drawn at manuscript weight to a larger canvas, once per axes."""
     ax._cellstyle_scaled = True
     for collection in ax.collections:
-        if len(collection.get_sizes()):
+        if hasattr(collection, "get_sizes") and len(collection.get_sizes()):
             collection.set_sizes(collection.get_sizes() * scale ** 2)
         collection.set_linewidths(collection.get_linewidths() * scale)
     for line in ax.lines:
