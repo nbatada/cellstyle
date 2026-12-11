@@ -25,6 +25,7 @@ def direct_labels(ax, max_series=6):
                 return ax
             anchor, color, align = (x[finite][-1], y[finite][-1]), handle.get_color(), "left"
             clearance = handle.get_markersize() / 2 + handle.get_linewidth() + 2
+            transform = handle.get_transform()
         else:
             offsets = np.asarray(handle.get_offsets(), float)
             offsets = offsets[np.isfinite(offsets).all(axis=1)]
@@ -32,7 +33,9 @@ def direct_labels(ax, max_series=6):
             if not len(offsets) or not len(colors):
                 return ax
             anchor, color, align, clearance = tuple(np.median(offsets, axis=0)), colors[0], "center", 0
-        placed.append([ax.transData.transform(anchor)[1], anchor, color, align, label, clearance])
+            transform = handle.get_offset_transform()
+        # Lines such as axhline use axes fractions on one axis: place every anchor in the artist's own coordinates.
+        placed.append([transform.transform(anchor)[1], anchor, color, align, label, clearance, transform])
     size = legend.get_texts()[0].get_fontsize()
     family = legend.get_texts()[0].get_fontfamily()
     legend.remove()
@@ -42,9 +45,9 @@ def direct_labels(ax, max_series=6):
     for previous, current in zip(placed, placed[1:]):
         if current[3] == "left" and previous[3] == "left":
             current[0] = max(current[0], previous[0] + gap)
-    for pixel_y, anchor, color, align, label, clearance in placed:
-        shift = (pixel_y - ax.transData.transform(anchor)[1]) * 72 / ax.figure.dpi
-        text = ax.annotate(label, anchor, xytext=(clearance, shift), textcoords="offset points",
+    for pixel_y, anchor, color, align, label, clearance, transform in placed:
+        shift = (pixel_y - transform.transform(anchor)[1]) * 72 / ax.figure.dpi
+        text = ax.annotate(label, anchor, xycoords=transform, xytext=(clearance, shift), textcoords="offset points",
                            ha=align, va="center", color=color, fontsize=size, family=family,
                            fontweight="bold", annotation_clip=False)
         if align == "center":

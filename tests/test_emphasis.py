@@ -127,3 +127,16 @@ def test_hollow_markers_are_named_in_their_edge_colour():
     cs.style_plot(fig)
     assert [t.get_text() for t in ax.texts] == ["Hollow"]
     plt.close(fig)
+
+
+def test_reference_line_label_stays_on_the_axes():
+    fig, ax = cs.figure("slide-half")
+    ax.plot([2020, 2025], [0, 2], label="Trend")
+    ax.axhline(1, label="Threshold")
+    ax.legend()
+    cs.style_plot(fig)
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    threshold = [t for t in ax.texts if t.get_text() == "Threshold"][0]
+    assert fig.bbox.contains(*threshold.get_window_extent(renderer).p0)
+    plt.close(fig)
