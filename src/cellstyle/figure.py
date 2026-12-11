@@ -212,7 +212,7 @@ def plot(data, x, y, *, hue=None, pair=None, highlight=None, compare=None, unit=
         return ax
     if unit is not None:
         # Draw what is tested: one mean per independent replicate, not its sub-samples.
-        data = data.groupby([column for column in (x, hue, unit) if column is not None], observed=True)[y].mean().reset_index()
+        data = data.groupby(list(dict.fromkeys(column for column in (x, hue, pair, unit) if column is not None)), observed=True)[y].mean().reset_index()
     if compare is not None:
         if hue is not None:
             raise ValueError("compare tests the groups of x; facet or subset instead of combining it with hue")

@@ -290,3 +290,21 @@ def test_enrichment_top_ignores_duplicate_index_labels():
     ax = cs.pl.enrichment(table, "term", "ratio", p="padj", top=1)
     assert [tick.get_text() for tick in ax.get_yticklabels()] == ["a"]
     plt.close(ax.figure)
+
+
+def test_two_points_get_no_inference_and_units_keep_their_pairing():
+    fig, ax = plt.subplots()
+    for call in (cs.stats.correlation, cs.stats.fit):
+        with pytest.warns(UserWarning, match="fewer than three"):
+            assert call(ax, [1, 2], [1, 3]) is None
+    plt.close(fig)
+    rng = np.random.default_rng(1)
+    data = pd.DataFrame({"time": np.tile(np.repeat(["pre", "post"], 3), 4), "donor": np.repeat(list("abcd"), 6),
+                         "well": np.tile([1, 2, 3], 8), "v": rng.normal(size=24) + np.tile(np.repeat([0, 2], 3), 4)})
+    ax = cs.plot(data, "time", "v", pair="donor", unit="donor", compare=True)
+    assert ax.cellstyle_stats.n_a[0] == 4
+    plt.close(ax.figure)
+    data["sample"] = data.donor + data.time
+    ax = cs.plot(data, "time", "v", pair="donor", unit="sample", compare=True)
+    assert ax.cellstyle_stats.n_a[0] == 4
+    plt.close(ax.figure)
