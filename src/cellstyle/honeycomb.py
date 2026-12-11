@@ -60,7 +60,7 @@ def _count(cells, group, by, levels):
 
 
 def _totals(counts):
-    return counts.T.groupby(level=0).sum().sum(axis=1)
+    return counts.T.groupby(level=0, observed=True).sum().sum(axis=1)
 
 
 def _balance(counts, how, rng, depth):
@@ -131,7 +131,7 @@ def honeycomb(data, group, color, *, replicate=None, outline=None, facet=None, a
     tables, depths = zip(*(_balance(table, balance, rng, depth) for table in raw))
     totals = _totals(pd.concat(raw).fillna(0).astype(int))
     levels = [level for level in levels if totals.get(level, 0)]
-    pooled = pd.concat(tables).fillna(0).groupby(level=0).sum()
+    pooled = pd.concat(tables).fillna(0).groupby(level=0, observed=True).sum()
     sizes = pooled.sum(axis=1).sort_values(ascending=False, kind="stable")
     shown = sizes.index[sizes.ge(min_size).to_numpy()][:top]
     if per is None:
@@ -152,7 +152,7 @@ def honeycomb(data, group, color, *, replicate=None, outline=None, facet=None, a
     size = roles(axes[0].figure)["annotation"]
     box = axes[0].get_position()
     points = np.array([box.width * axes[0].figure.get_figwidth(), box.height * axes[0].figure.get_figheight()]) * 72 / 1.15
-    shares = pooled.loc[shown].T.groupby(level=0).sum().T.reindex(columns=levels)
+    shares = pooled.loc[shown].T.groupby(level=0, observed=True).sum().T.reindex(columns=levels)
     if isinstance(arrange, str) and arrange == "bias":
         if len(levels) != 2:
             raise ValueError('arrange="bias" needs exactly two colour levels')
@@ -194,12 +194,12 @@ def honeycomb(data, group, color, *, replicate=None, outline=None, facet=None, a
             columns = [column for column in table.columns for _ in range(row[column])]
             faces += [_tint(colors[column[0]], tints[str(column[1])] if replicate else 0) for column in columns] if colors else []
             rings += [bool(column[-1]) if outline else False for column in columns]
-            if numeric:
-                ranked = np.sort(part.loc[part[group] == key, "_value"].to_numpy())
-                shades += [chunk.mean() for chunk in np.array_split(ranked, row.sum())]
+            for column in table.columns[row.to_numpy() > 0] if numeric else []:  # values stay with their replicate and outline
+                match = (part[group] == key) & part[by[1:]].eq(list(column[1:])).all(axis=1)
+                shades += [chunk.mean() for chunk in np.array_split(np.sort(part.loc[match, "_value"].to_numpy()), row[column])]
             if key in ringed:
                 panel.add_patch(Circle(centre, radii[shown.get_loc(key)] - .9, fill=False, lw=.6, color="#000000"))
-        dot = EllipseCollection(.9, .9, 0, units="xy", offsets=np.vstack(offsets), offset_transform=panel.transData,
+        dot = EllipseCollection(.9, .9, 0, units="xy", offsets=np.vstack(offsets or [np.empty((0, 2))]), offset_transform=panel.transData,
                                 edgecolors="#000000", linewidths=[.4 if ring else 0 for ring in rings])
         if numeric:
             dot.set(array=np.array(shades), cmap=FEATURE_CMAP, norm=norm)

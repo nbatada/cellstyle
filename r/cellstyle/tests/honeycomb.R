@@ -13,3 +13,6 @@ stopifnot(mean(bias$x[bias$group <= 8]) < mean(bias$x[bias$group > 14]))
 stopifnot(inherits(try(honeycomb(cells, "clone", "arm", min_size = 100), silent = TRUE), "try-error"))
 faceted <- honeycomb(cells, "clone", "arm", facet = "time", arrange = c(A = "one", B = "two"), label = 0)
 stopifnot(nlevels(ggplot2::ggplot_build(faceted)$data[[1]]$PANEL) == 2)
+numeric <- ggplot2::ggplot_build(honeycomb(data.frame(g = c("A", "A"), v = c(0, 10), o = c(TRUE, FALSE)), "g", "v", outline = "o", min_size = 1))$data[[1]]
+stopifnot(unique(numeric$fill[numeric$linewidth > 0]) == unique(numeric$fill[numeric$group == min(numeric$group[numeric$linewidth > 0])]),
+          length(unique(numeric$fill)) == 2)

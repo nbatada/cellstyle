@@ -152,10 +152,10 @@ honeycomb <- function(data, group, color, replicate = NULL, outline = NULL, face
     g <- block$.group[1]
     points <- sweep(.hc_lattice(sum(block$dots)), 2, centres[g, ], "+")
     cells <- block[rep(seq_len(nrow(block)), block$dots), ]
-    value <- if (numeric) {
-      v <- sort(data[[color]][data$.group == g & data$.panel == block$.panel[1]])
-      vapply(split(v, cut(seq_along(v), nrow(points), labels = FALSE)), mean, numeric(1))
-    } else NA
+    value <- if (numeric) unlist(lapply(seq_len(nrow(block)), function(i) {  # values stay with their replicate and outline
+      v <- sort(data[[color]][data$.group == g & data$.panel == block$.panel[i] & data$.rep == block$.rep[i] & data$.ring == block$.ring[i]])
+      vapply(split(v, ceiling(seq_along(v) * block$dots[i] / length(v))), mean, numeric(1))
+    })) else NA
     data.frame(panel = block$.panel[1], x = points[, 1], y = points[, 2], ring = cells$.ring, value = value,
                fill = if (numeric) NA else mapply(function(l, r) .hc_tint(colours[[l]], tints[match(r, replicates)]), cells$.level, cells$.rep))
   }))

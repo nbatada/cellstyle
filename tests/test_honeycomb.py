@@ -71,3 +71,14 @@ def test_honeycomb_options_replicates_arrangement_outline_facets_marks():
     assert [a.get_title() for a in axes] == ["d0", "d7"]
     assert np.allclose(axes[0].collections[0].get_offsets()[:1], axes[1].collections[0].get_offsets()[:1], atol=3)
     plt.close("all")
+
+
+def test_honeycomb_numeric_outline_and_empty_facet():
+    cells = pd.DataFrame({"g": ["A", "A"] + ["B"] * 100 + ["C"] * 2, "v": [0, 10] + [1] * 102, "o": [True, False] + [False] * 102,
+                          "t": ["x", "x"] + ["x"] * 100 + ["y"] * 2})
+    ax = cs.pl.honeycomb(cells.iloc[:2], "g", "v", outline="o", min_size=1)
+    dots = ax.collections[0]
+    assert list(dots.get_array()[np.asarray(dots.get_linewidths()) > 0]) == [0]
+    axes = cs.pl.honeycomb(cells, "g", "t", facet="t", balance=None, top=1, label=0)
+    assert len(axes[1].collections[0].get_offsets()) == 0
+    plt.close("all")
