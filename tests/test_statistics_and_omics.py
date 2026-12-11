@@ -181,6 +181,12 @@ def test_constant_groups_are_skipped_and_density_plots_keep_requested_statistics
         ax = cs.plot(flat, "arm", "value", compare=True)
     assert ax.cellstyle_stats.empty
     plt.close(ax.figure)
+    same = pd.DataFrame({"arm": np.repeat(["A", "B"], 4), "donor": list("abcd") * 2, "value": [1.0, 2, 3, 4] * 2})
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        ax = cs.plot(same, "arm", "value", compare=True, pair="donor", test="wilcoxon")
+    assert ax.cellstyle_stats.p.ge(.99).all()  # identical pairs: skipped (older SciPy raises) or P = 1, never an error
+    plt.close(ax.figure)
     rng = np.random.default_rng(6)
     x = rng.normal(0, 1, 6000)
     ax = cs.plot(pd.DataFrame({"x": x, "y": x + rng.normal(0, 1, 6000)}), "x", "y", fit="linear")

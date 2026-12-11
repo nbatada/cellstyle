@@ -109,8 +109,11 @@ def compare(ax, data, x, y, *, pairs=True, unit=None, pair=None, test=None):
                           UserWarning, stacklevel=2)
             continue
         first, second = (np.log10(v) if log else np.asarray(v, dtype=float) for v in (first, second))
-        result = TESTS[test][1](first, second)
-        if not np.isfinite(result.pvalue):
+        try:
+            result = TESTS[test][1](first, second)
+        except ValueError:
+            result = None
+        if result is None or not np.isfinite(result.pvalue):
             warnings.warn(f"{a} vs {b} not tested: the values do not vary, so the test is undefined.", UserWarning, stacklevel=2)
             continue
         rows.append({"group_a": a, "group_b": b, "n_a": len(first), "n_b": len(second), "test": TESTS[test][0],
