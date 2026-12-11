@@ -2,9 +2,11 @@
 #' @param plot A ggplot, including a single Seurat ggplot.
 #' @param size_mm Optional width and height in millimetres.
 #' @param output Optional new PDF, SVG or PNG path.
+#' @param group_titles Keep the title of an axis whose ticks are names (cell types, arms, gene sets).
+#'   FALSE hides it: the names say what the axis shows. Numeric axes always keep their title.
 #' @return The styled ggplot, with planned physical size in cellstyle_size_mm.
 #' @export
-style_plot <- function(plot, size_mm = NULL, output = NULL) {
+style_plot <- function(plot, size_mm = NULL, output = NULL, group_titles = FALSE) {
   if (!inherits(plot, "ggplot")) stop("plot must be a ggplot.", call. = FALSE)
   if (inherits(plot, "patchwork")) stop("style_plot requires one native ggplot; style patchwork panels separately.", call. = FALSE)
   if (is.null(size_mm)) size_mm <- attr(plot, "cellstyle_size_mm")
@@ -33,6 +35,13 @@ style_plot <- function(plot, size_mm = NULL, output = NULL) {
     if (extension == "svg") .require_optional("svglite")
   }
   styled <- plot + theme_cellstyle("manuscript")
+  if (!group_titles) {
+    layout <- ggplot2::ggplot_build(plot)$layout
+    named <- c(layout$panel_scales_x[[1]]$is_discrete(), layout$panel_scales_y[[1]]$is_discrete())
+    if (inherits(plot$coordinates, "CoordFlip")) named <- rev(named)
+    if (named[[1]]) styled <- styled + ggplot2::theme(axis.title.x = ggplot2::element_blank())
+    if (named[[2]]) styled <- styled + ggplot2::theme(axis.title.y = ggplot2::element_blank())
+  }
   attr(styled, "cellstyle_size_mm") <- size_mm
   if (!is.null(output)) {
     if (extension == "pdf" && !capabilities("cairo"))

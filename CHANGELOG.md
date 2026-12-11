@@ -6,6 +6,11 @@
 - Python automatic plots assign colors independently of row order and accept named palettes and identity registries. Shared legends validate the visible symbols against the current artists and across panels.
 - Python figure recipes, figure sets and panel export now live in `cellstyle.audit`. Request ordinary save receipts with `receipt=True` or a recipe.
 - Python and R use eight Okabe–Ito colors by default. Supply an existing identity registry to reproduce earlier assignments.
+- `cs.pl.volcano(..., margin=True)` lists the labelled genes in two columns beside the data (down-regulated left,
+  up-regulated right, most significant first, at most 15 per side) with thin leaders behind the points;
+  `cs.label_map(fig)` returns both lists in order.
+- An axis whose ticks are names (cell types, arms, gene sets) no longer shows its title; `group_titles=True` on
+  `cs.style_plot` / R `style_plot`, or `cs.group_titles(True)`, keeps it. Numeric axes keep their title.
 - Project theme: a `cellstyle.json` found from the working directory fixes the colour of each category value,
   group order, axis names, abbreviations and label style for every figure, in Python (`cs.project`,
   `cs.use_project`) and R (`project_theme`, `scale_colour_project`, `scale_fill_project`). Confusable colours warn on load.
@@ -20,11 +25,11 @@
   a label, "short" (default) abbreviates and drops filler ("T cell activation" to "T activation") only when a label
   does not fit, "lineage" writes cell types lineage first with the state in brackets ("CD8 T (exhausted)").
 - Text, ticks and axis lines are black instead of dark grey.
-- Text sizes: the default is sized for day-to-day reading (9 pt axis labels) and `cs.figure()` / `cs.panels()`
+- Text sizes: the default is sized for day-to-day reading (8 pt axis labels) and `cs.figure()` / `cs.panels()`
   default to 89 and 183 mm at those sizes; journal sizes are presets (`"nature-single"`, `"nature-double"`).
   Every preset derives from one base with one hierarchy: panel letter 1.25, title 1.1, axis labels 1, tick
   labels 0.85, legend and colour bar 0.8, annotations (P, n) 0.72, rounded to half points. Default
-  11/10/9/7.5/7/6.5 pt, slides 22.5/20/18/15.5/14.5/13 pt, Nature clamped to 5-7 pt (7/6.5/5.5/5/5, letter 8).
+  10/9/8/7/6.5/6 pt, slides 22.5/20/18/15.5/14.5/13 pt, Nature clamped to 5-7 pt (7/6.5/5.5/5/5, letter 8).
   R `theme_cellstyle("manuscript")` uses the same base and ratios.
 - No overlapping text: P brackets are spaced by the text's printed height, fit and correlation notes move off
   the data (to a free corner, else one line above the panel), gene and sample labels are repelled again once

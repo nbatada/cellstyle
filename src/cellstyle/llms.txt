@@ -7,7 +7,7 @@ Every plotting verb takes (data, x, y, ...), an optional ax=, and output="file.p
 1. Use cs.plot or a cs.pl verb. Do not set fonts, sizes, colours, tick styles or legend positions yourself.
 2. Size is chosen once: cs.figure(width_mm | (width_mm, height_mm) | "nature-single" | "nature-double" | "slide") or
    cs.panels("ab;cd"). Draw with ax=, then cs.style_plot(fig, output=...). A width in mm gives readable default
-   text (9 pt axis labels); the Nature presets give 5-7 pt. Panel widths follow their groups; the same plot
+   text (8 pt axis labels); the Nature presets give 5-7 pt. Panel widths follow their groups; the same plot
    repeated across panels stays identical. widths="equal" keeps equal panels.
 3. Before reporting a figure, run report = cs.check(fig). If report["status"] == "WARN", apply each
    diagnostic's message and check again. Never report a figure with unresolved diagnostics without listing them.

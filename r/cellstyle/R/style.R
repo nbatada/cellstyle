@@ -54,7 +54,7 @@ scale_fill_marker <- function(...) ggplot2::scale_fill_gradientn(colours = .mark
 
 theme_cellstyle <- function(mode = "review", base_size = NULL, base_family = "sans") {
   mode <- match.arg(mode, c("explore", "review", "manuscript", "presentation"))
-  if (is.null(base_size)) base_size <- c(explore = 9, review = 9, manuscript = 9, presentation = 12)[[mode]]
+  if (is.null(base_size)) base_size <- c(explore = 9, review = 9, manuscript = 8, presentation = 12)[[mode]]
   .scalar_number(base_size, "base_size", .Machine$double.eps)
   if (!is.character(base_family) || length(base_family) != 1L || is.na(base_family))
     stop("base_family must be one font family string.", call. = FALSE)

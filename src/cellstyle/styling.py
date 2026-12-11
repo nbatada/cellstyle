@@ -17,11 +17,13 @@ from matplotlib.axes import Axes
 
 from .project import apply_colors, project
 from matplotlib.figure import Figure
-from matplotlib.ticker import AutoLocator, FuncFormatter, LogFormatter, MaxNLocator, ScalarFormatter
+from matplotlib.category import StrCategoryLocator
+from matplotlib.ticker import AutoLocator, FixedLocator, FuncFormatter, LogFormatter, MaxNLocator, ScalarFormatter
 
 from .theme import MODES, _journal_sans, theme_context, roles as _figure_roles
 from .layout import correct_layout
-from .labels import _repel
+from . import labelfit
+from .labels import _margin, _repel
 from .checks import check_plot
 from .provenance import _validate_recipe
 
@@ -236,7 +238,7 @@ def _one_legend(figure):
 
 
 def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, direct_labels=None, share_y=True,
-               share_x=True, labels=None, widths=None):
+               share_x=True, labels=None, widths=None, group_titles=None):
     """Style native axes or a figure, preserving its data and visual encodings.
 
     Text is capped at the figure's role sizes (cs.figure/cs.panels sizes, else
@@ -249,6 +251,8 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, d
     of tick labels (share_y=False keeps each panel's own range); stacked panels with the same x label likewise
     share one x range labelled at the bottom (share_x=False), and panels repeating one legend get a single legend.
     labels: "short", "full" or "lineage" for this figure (see cs.label_style).
+    group_titles: an axis whose ticks are names (cell types, arms, gene sets) says what it shows, so its title is
+    hidden; True keeps it (cs.group_titles(True) for every figure). Numeric axes always keep their title.
     widths: "content" (default) sizes each column of panels to its number of groups, so panels with the same
     groups stay identical and the rest take the freed space; "equal" keeps the grid as laid out.
     """
@@ -373,10 +377,20 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, d
         _share_limits(figure)
     if share_x:
         _share_columns(figure)
+    if group_titles is not None:
+        figure._cellstyle_group_titles = group_titles
+    for ax in figure.axes:
+        for axis in (ax.xaxis, ax.yaxis):
+            names = [label.get_text().split("\n")[0] for label in axis.get_ticklabels() if label.get_text()]
+            if isinstance(axis.get_major_locator(), (FixedLocator, StrCategoryLocator)) and names \
+                    and not any(re.fullmatch(r"[-−+]?[\d.,]+ ?%?", name) for name in names):
+                axis.label.set_visible(getattr(figure, "_cellstyle_group_titles", labelfit.GROUP_TITLES))
     correct_layout(figure)
     for ax in figure.axes:
         if hasattr(ax, "_cellstyle_repel"):
             _repel(ax)
+        if hasattr(ax, "_cellstyle_margin"):
+            _margin(ax)
     _clear_notes(figure)
     if destination is not None:
         _save_figure(figure, destination, recipe=recipe, receipt=receipt)

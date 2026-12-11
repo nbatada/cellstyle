@@ -73,7 +73,7 @@ def test_resized_legend_keeps_errorbar_symbol():
     ax.legend(fontsize=12)
     cs.style_plot(ax)
     legend = ax.get_legend()
-    assert legend.get_texts()[0].get_fontsize() == 7
+    assert legend.get_texts()[0].get_fontsize() == 6.5
     assert isinstance(ax.get_legend_handles_labels()[0][0], ErrorbarContainer) and len(legend.legend_handles) == 1
     ax.legend(fontsize=12).set_visible(False)
     cs.style_plot(ax)

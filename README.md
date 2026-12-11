@@ -99,7 +99,7 @@ cs.pl.heatmap(means, ax=ax["d"])
 cs.style_plot(fig, output="figure1.pdf")
 ```
 
-Text follows the size: 9 pt axis labels by default, Nature's 5–7 pt with `"nature-single"` / `"nature-double"`, and one hierarchy everywhere (letter > title > axis labels > ticks > legend > annotations). Panels are as wide as their groups need (`widths="equal"` keeps them equal). `style_plot` turns column names such as `il6_pg_ml` into "il6 (pg/mL)", moves a legend that covers data to a free corner or outside, and wraps or rotates crowded tick labels. Panels in the same row that show the same quantity get one y range and one set of tick labels, because they will be compared (`share_y=False` to opt out). `cs.figure("slide")` gives slide sizes. The default colours are the eight Okabe–Ito colours. Provenance receipts, recipes and semantic contracts are in `cellstyle.audit`.
+Text follows the size: 8 pt axis labels by default, Nature's 5–7 pt with `"nature-single"` / `"nature-double"`, and one hierarchy everywhere (letter > title > axis labels > ticks > legend > annotations). Panels are as wide as their groups need (`widths="equal"` keeps them equal). `style_plot` turns column names such as `il6_pg_ml` into "il6 (pg/mL)", moves a legend that covers data to a free corner or outside, and wraps or rotates crowded tick labels. Panels in the same row that show the same quantity get one y range and one set of tick labels, because they will be compared (`share_y=False` to opt out). `cs.figure("slide")` gives slide sizes. The default colours are the eight Okabe–Ito colours. Provenance receipts, recipes and semantic contracts are in `cellstyle.audit`.
 
 ### Migrate figures from tagged v0.4.0
 

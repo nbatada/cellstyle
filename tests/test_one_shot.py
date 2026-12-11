@@ -18,12 +18,12 @@ def test_helpers_style_first_call_without_global_leak():
     ax = quantitative_scatter(x, y)
     assert ax.get_xlabel() == "Dose" and ax.get_ylabel() == "Response"
     assert np.allclose(ax.figure.get_size_inches() * 25.4, [90, 48])
-    assert ax.xaxis.label.get_fontsize() == 9
+    assert ax.xaxis.label.get_fontsize() == 8
     plt.close(ax.figure)
     data = pd.DataFrame({"group": ["a", "a", "b"], "value": [1, 2, 3]})
     ax = replicate_distribution(data, "group", "value")
     assert np.allclose(ax.figure.get_size_inches() * 25.4, [49, 60])
-    assert ax.xaxis.label.get_fontsize() == 9
+    assert ax.xaxis.label.get_fontsize() == 8
     assert mpl.colors.to_hex(ax.collections[0].get_facecolors()[0]).upper() == "#0072B2"
     plt.close(ax.figure)
     assert mpl.rcParams == before
@@ -42,7 +42,7 @@ def test_helpers_preserve_explicit_theme_and_restore_nested_context():
             plt.close(ax.figure)
         with theme_context("manuscript"):
             ax = quantitative_scatter([1], [2])
-            assert ax.xaxis.label.get_fontsize() == 9
+            assert ax.xaxis.label.get_fontsize() == 8
             plt.close(ax.figure)
         ax = quantitative_scatter([1], [2])
         assert ax.xaxis.label.get_fontsize() == 12
@@ -100,7 +100,7 @@ def test_native_boxplot_one_call_export_and_no_overwrite(tmp_path):
     assert abs(float(page.mediabox.width) - 49 / 25.4 * 72) < 1
     assert abs(float(page.mediabox.height) - 60 / 25.4 * 72) < 1
     assert np.allclose(fig.get_size_inches() * 25.4, [49, 60])
-    assert ax.title.get_fontsize() == 10 and ax._left_title.get_fontsize() == 10
+    assert ax.title.get_fontsize() == 9 and ax._left_title.get_fontsize() == 9
     assert ax.get_ylim() == before_limits
     assert [line.get_color() for line in ax.lines] == original_lines
     with pytest.raises(FileExistsError):

@@ -23,7 +23,7 @@ _NATURE = {"max_height": 170, "sizes": text_sizes(6.5, 5, 7) | {"letter": 8}, "s
 _SLIDE = {"max_height": 190, "sizes": text_sizes(18), "scale": 2.5, "mode": "presentation"}
 SIZES = {"nature-single": (89, _NATURE), "nature-double": (183, _NATURE),
          "slide": (300, _SLIDE | {"height": 150}), "slide-half": (150, _SLIDE | {"height": 150})}
-# Any (width, height): sizes that read comfortably on screen and in a notebook (9 pt axis labels).
+# Any (width, height): sizes that read comfortably on screen and in a notebook (8 pt axis labels).
 _MANUSCRIPT = {"max_height": None, "sizes": text_sizes(), "scale": 1, "mode": "manuscript"}
 
 
@@ -67,7 +67,7 @@ def _prepare(ax, roles):
 def figure(size=89, height_mm=None, *, nrows=1, ncols=1, **subplot_kw):
     """Create a figure at its printed size: a width or (width, height) in mm, or a preset.
 
-    A width in mm gives text that reads well day to day (9 pt axis labels). "nature-single" and "nature-double"
+    A width in mm gives text that reads well day to day (8 pt axis labels). "nature-single" and "nature-double"
     apply Nature's 5-7 pt artwork sizes, "slide" and "slide-half" slide sizes. Every size keeps one hierarchy:
     panel letter > title > axis labels > tick labels > legend and colour bar > annotations (cs.theme.RATIOS). Plot natively or with cs.pl, then call
     cs.style_plot(fig, output=...) to place guides, clean labels and save.

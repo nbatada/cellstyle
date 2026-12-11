@@ -83,6 +83,16 @@ def label_style(style):
     STYLE = style
 
 
+GROUP_TITLES = False
+
+
+def group_titles(show):
+    """Whether an axis whose ticks are names (cell types, arms, gene sets) keeps its title. Default False:
+    the names say what the axis shows. cs.style_plot(fig, group_titles=True) sets it for one figure."""
+    global GROUP_TITLES
+    GROUP_TITLES = bool(show)
+
+
 def lineage(text):
     """A cell-type name as lineage then state: 'exhausted CD8 T cells' -> 'CD8 T (exhausted)'."""
     head, *rest = text.split("\n", 1)
@@ -109,9 +119,11 @@ def condense(texts):
 
 
 def label_map(figure):
-    """Labels CellStyle shortened to fit, as a table of what is shown and the full original."""
+    """Labels CellStyle shortened to fit (shown, original), and margin label lists in reading order (side, rank)."""
     originals = getattr(figure, "_cellstyle_labels", {})
-    return pd.DataFrame({"shown": list(originals.values()), "original": list(originals)})
+    lists = getattr(figure, "_cellstyle_lists", [])
+    table = pd.DataFrame({"shown": list(originals.values()), "original": list(originals)})
+    return pd.concat([table, pd.DataFrame(lists)], ignore_index=True) if lists else table
 
 
 def _wrap(text, width, measure):

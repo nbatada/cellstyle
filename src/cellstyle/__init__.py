@@ -16,7 +16,7 @@ from .figure import colorbar, figure, merge_legends, panels, plot
 from .group_labels import label_groups
 from .project import project, use_project
 from .styling import restyle
-from .labelfit import abbreviate, abbreviations, label_map, label_style
+from .labelfit import abbreviate, abbreviations, group_titles, label_map, label_style
 from .labels import repel_labels
 from .outlines import cluster_outline, cluster_outlines
 from .plots import quantitative_scatter, replicate_distribution
@@ -31,6 +31,6 @@ __version__ = _distribution_version("cellstyle")
 # stay importable; record keeping lives in cellstyle.audit.
 __all__ = [
     "__version__", "plot", "pl", "figure", "panels", "style_plot", "compare", "caption", "check", "stats",
-    "headline", "direct_labels", "label_map", "abbreviations", "label_style", "project", "use_project", "restyle", "merge_legends", "colorbar", "label_groups", "cluster_outline",
+    "headline", "direct_labels", "label_map", "abbreviations", "label_style", "group_titles", "project", "use_project", "restyle", "merge_legends", "colorbar", "label_groups", "cluster_outline",
     "save_for_paper_and_slides", "OKABE_ITO", "audit",
 ]

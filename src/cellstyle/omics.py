@@ -7,7 +7,7 @@ from matplotlib.lines import Line2D
 from .colors import context_color, dot_cmap, editorial_vivid
 from .embedding import _clean_embedding_axis, _embedding_coordinates
 from .figure import _palette, colorbar, figure
-from .labels import repel_labels
+from .labels import margin_labels, repel_labels
 from .plots import _category_order
 from .theme import roles
 from .styling import _destination, _readable, _save_figure, style_plot
@@ -52,11 +52,14 @@ def feature(adata, gene, *, basis="umap", layer=None, label="Expression", vmax=N
     return _finish(ax, owned, destination)
 
 
-def volcano(table, lfc, p, *, lfc_threshold=1, alpha=.05, label=10, ax=None, output=None):
+def volcano(table, lfc, p, *, lfc_threshold=1, alpha=.05, label=10, margin=False, ax=None, output=None):
     """Log fold change against -log10 P, one point per gene (table index).
 
     Genes with P < alpha and |lfc| >= lfc_threshold are coloured; pass adjusted P as p.
     label: the n most significant coloured genes, or a list of genes to name.
+    margin=True lists the labels in two columns beside the data instead: down-regulated genes on the left and
+    up-regulated on the right, most significant first, each joined to its point by a thin leader. label then
+    counts per side (at most 15, fewer if the panel is short); cs.label_map(ax.figure) returns both lists in order.
     P = 0 (below floating-point range) is drawn as a triangle at the smallest non-zero P.
     """
     destination = _destination(output)
@@ -72,7 +75,7 @@ def volcano(table, lfc, p, *, lfc_threshold=1, alpha=.05, label=10, ax=None, out
     down = (pvalues < alpha) & (x <= -lfc_threshold)
     owned = ax is None
     if owned:
-        _, ax = figure((75, 65))
+        _, ax = figure((110 if margin else 75, 65))
     groups = [(~(up | down), context_color(), "Not significant"),
               (down, "#0072B2", f"Down ({down.sum()})"), (up, "#D55E00", f"Up ({up.sum()})")]
     for mask, color, name in groups:
@@ -80,15 +83,22 @@ def volcano(table, lfc, p, *, lfc_threshold=1, alpha=.05, label=10, ax=None, out
             ax.scatter(x[part], y[part], s=6, marker=marker, color=color, linewidths=0, rasterized=True)
     for value in (-lfc_threshold, lfc_threshold):
         ax.axvline(value, color="#909090", lw=.5, ls=(0, (3, 2)), zorder=0)
-    ax.axhline(-np.log10(alpha), color="#909090", lw=.5, ls=(0, (3, 2)), zorder=0)
+    rule = ax.axhline(-np.log10(alpha), color="#909090", lw=.5, ls=(0, (3, 2)), zorder=0)
     handles = [Line2D([], [], ls="", marker="o", ms=3, color=color, label=name) for _, color, name in groups[::-1]]
     if zero.any():
         handles.append(Line2D([], [], ls="", marker="^", ms=3, color="#606060", label=f"{_readable(p)} = 0"))
     ax.legend(handles=handles, loc="upper left", bbox_to_anchor=(1.01, 1), borderaxespad=0)  # beside the data: gene labels need the corners
     ax.set(xlabel=lfc, ylabel=f"−log$_{{10}}$ {_readable(p)}")
     names = table.index.astype(str)
-    chosen = np.flatnonzero(up | down)[np.argsort(pvalues[up | down], kind="stable")][:label] \
-        if isinstance(label, int) else np.flatnonzero(names.isin([str(name) for name in label]))
+    ranked = np.argsort(pvalues, kind="stable")
+    listed = np.isin(names, [str(name) for name in label]) if not isinstance(label, int) else None
+    if margin:
+        sides = {side: [(names[i], x[i], y[i]) for i in ranked if (mask[i] if listed is None else listed[i] and sign * x[i] > 0)]
+                 for side, mask, sign in (("down", down, -1), ("up", up, 1))}
+        pad = .04 * np.ptp(x)
+        margin_labels(ax, {side: genes[:label] if listed is None else genes for side, genes in sides.items()}, (x.min() - pad, x.max() + pad), rule)
+        return _finish(ax, owned, destination)
+    chosen = ranked[(up | down)[ranked]][:label] if listed is None else np.flatnonzero(listed)
     if len(chosen):
         texts = [ax.text(x[i], y[i], names[i], fontsize=roles(ax.figure)["annotation"], fontstyle="italic", color="#000000") for i in chosen]
         repel_labels(texts, ax)

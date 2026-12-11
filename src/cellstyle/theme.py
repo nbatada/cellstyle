@@ -8,7 +8,7 @@ _active_mode = ContextVar("cellstyle_active_mode", default=None)
 # One hierarchy for every size preset, as multiples of the axis label size, rounded to half points.
 RATIOS = {"letter": 1.25, "axes.titlesize": 1.1, "axes.labelsize": 1, "xtick.labelsize": .85, "ytick.labelsize": .85,
           "legend.fontsize": .8, "legend.title_fontsize": .8, "annotation": .72}
-BASE_SIZE = 9
+BASE_SIZE = 8
 
 
 def text_sizes(base=BASE_SIZE, low=0, high=float("inf")):

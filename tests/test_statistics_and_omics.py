@@ -536,8 +536,8 @@ def test_panels_are_sized_by_their_groups_and_repeated_panels_match():
 
 def test_text_sizes_keep_one_hierarchy_in_every_preset():
     from cellstyle.theme import text_sizes
-    assert text_sizes() == {"letter": 11, "axes.titlesize": 10, "axes.labelsize": 9, "xtick.labelsize": 7.5, "ytick.labelsize": 7.5,
-                            "legend.fontsize": 7, "legend.title_fontsize": 7, "annotation": 6.5}
+    assert text_sizes() == {"letter": 10, "axes.titlesize": 9, "axes.labelsize": 8, "xtick.labelsize": 7, "ytick.labelsize": 7,
+                            "legend.fontsize": 6.5, "legend.title_fontsize": 6.5, "annotation": 6}
     for size in (89, "nature-single", "slide"):
         fig, ax = cs.figure(size)
         roles = fig._cellstyle_roles
@@ -655,3 +655,35 @@ def test_shared_ticks_reach_the_tallest_panel_and_nested_pairs_use_unit_means():
     table = cs.compare(ax, wells, "time", "v", unit="donor", pair="well")
     assert table.n_a[0] == 3
     plt.close(fig)
+
+
+def test_volcano_margin_lists_are_ordered_and_clear_of_the_data():
+    names = [f"G{i}" for i in range(60)]
+    lfc = np.r_[np.linspace(-4, -1.5, 20), np.linspace(1.5, 4, 20), np.linspace(-.5, .5, 20)]
+    table = pd.DataFrame({"lfc": lfc, "padj": np.r_[np.logspace(-30, -3, 20), np.logspace(-3, -30, 20), np.full(20, .5)]}, index=names)
+    ax = cs.pl.volcano(table, "lfc", "padj", label=12, margin=True)
+    lists = cs.label_map(ax.figure)
+    assert list(lists.loc[lists.side == "down", "shown"]) == names[:12] and list(lists.loc[lists.side == "up", "shown"]) == names[39:27:-1]
+    assert list(lists["rank"]) == [*range(1, 13)] * 2
+    ax.figure.canvas.draw()
+    texts = {text.get_text(): text.get_window_extent() for text in ax.texts}
+    points = ax.transData.transform(np.c_[lfc, -np.log10(table.padj)])
+    assert max(texts[name].x1 for name in names[:12]) < points[:, 0].min() and min(texts[name].x0 for name in names[28:40]) > points[:, 0].max()
+    assert texts["G0"].y0 > texts["G11"].y1 and min(box.x0 for box in texts.values()) > ax.bbox.x0
+    assert not [d for d in cs.check(ax.figure)["diagnostics"] if d["code"] == "TEXT_OVERLAP"]
+    plt.close(ax.figure)
+    ax = cs.pl.volcano(table, "lfc", "padj", label=["G0", "G39", "G50"], margin=True)
+    assert list(cs.label_map(ax.figure)["shown"]) == ["G0", "G39", "G50"]
+    plt.close(ax.figure)
+
+
+def test_group_axis_titles_are_hidden_unless_asked_for():
+    data = pd.DataFrame({"arm": np.repeat(["Vehicle", "Drug"], 5), "visit": np.tile([1, 2, 3, 4, 5], 2), "IL-6 (pg/mL)": np.arange(10.0)})
+    ax = cs.plot(data, "arm", "IL-6 (pg/mL)")
+    assert not ax.xaxis.label.get_visible() and ax.yaxis.label.get_visible()
+    cs.style_plot(ax, group_titles=True)
+    assert ax.xaxis.label.get_visible()
+    plt.close(ax.figure)
+    ax = cs.plot(data, "visit", "IL-6 (pg/mL)")
+    assert ax.xaxis.label.get_visible()  # numbered groups still need their title
+    plt.close(ax.figure)
