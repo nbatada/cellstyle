@@ -1,6 +1,6 @@
 # Check consistency across a Python figure set
 
-`cs.FigureSet` records explicit links between Matplotlib artists and their meanings. Pass an identity color registry and name only the quantities whose scales should be compared. Call `add_identity(panel_id, identity_id, artist)` for each identity artist and `add_quantity(panel_id, quantity_id, artist, unit="a.u.")` for each scalar mappable. `check()` reads the artists' current colors and scales. It returns `status`, `diagnostics`, observed identities and quantities, and coverage.
+`cs.audit.FigureSet` records explicit links between Matplotlib artists and their meanings. Pass an identity color registry and name only the quantities whose scales should be compared. Call `add_identity(panel_id, identity_id, artist)` for each identity artist and `add_quantity(panel_id, quantity_id, artist, unit="a.u.")` for each scalar mappable. `check()` reads the artists' current colors and scales. It returns `status`, `diagnostics`, observed identities and quantities, and coverage.
 
 Run the synthetic example from the repository root with a new output directory:
 
@@ -15,7 +15,7 @@ Register a quantity as comparable only when its panels share a meaningful measur
 ## Minimal use
 
 ```python
-checks = cs.FigureSet(identity_colors=colors,
+checks = cs.audit.FigureSet(identity_colors=colors,
                       comparable_quantities={"marker_signal"})
 checks.add_identity("embedding", "Group A", group_a_points)
 checks.add_identity("donors", "Group A", group_a_donor_points)

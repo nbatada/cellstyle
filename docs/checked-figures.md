@@ -12,7 +12,7 @@ report = cs.check_plot(fig)
 print(report["status"], report["diagnostics"])
 ```
 
-Saving also writes `figure.pdf.cellstyle.json`. This receipt records the layout check and identifies source provenance as unknown unless supplied through a separate scientific workflow. It does not infer inputs from artists or filenames. Use the existing semantic contract APIs when factual labels and their provenance need validation; a layout receipt does not replace those checks.
+Pass `receipt=True` to `style_plot` (or a `FigureRecipe`) to also write `figure.pdf.cellstyle.json`. This receipt records the layout check and identifies source provenance as unknown unless supplied through a separate scientific workflow. It does not infer inputs from artists or filenames. Use the existing semantic contract APIs when factual labels and their provenance need validation; a layout receipt does not replace those checks.
 
 Run the complete synthetic example from the repository root:
 
@@ -24,7 +24,7 @@ The output directory must be new. The example writes four input CSVs, a reusable
 
 This first workflow is Python-only. The existing R plotting and semantic APIs remain separate, as does the frozen 0.4 preview scope. Unsupported layout surfaces are reported as limitations rather than silently treated as checked.
 
-Check a saved report later with `cs.check_saved_plot("figure.pdf")`. This verifies
+Check a saved report later with `cs.audit.check_saved_plot("figure.pdf")` (receipt required). This verifies
 the current file hash before returning the receipt; edited bytes make the report
 stale. It does not authenticate the report or establish source-data provenance.
 Both output and companion paths must be unused. Save failures do not leave a new

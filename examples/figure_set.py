@@ -53,7 +53,7 @@ def make_inputs(output_dir):
 def draw_set(cells, markers, donors, registry):
     figure, axes = plt.subplots(2, 2, figsize=(10, 7), layout="constrained")
     embedding_ax, before_ax, after_ax, donor_ax = axes.flat
-    checked = cs.FigureSet(identity_colors=registry, comparable_quantities={"marker_signal"})
+    checked = cs.audit.FigureSet(identity_colors=registry, comparable_quantities={"marker_signal"})
     identity_artists = {}
     for identity, group in cells.groupby("identity", sort=False):
         artist = embedding_ax.scatter(group.x, group.y, s=14, color=registry.color(identity), label=identity)

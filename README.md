@@ -21,6 +21,21 @@ remotes::install_github("nbatada/cellstyle", ref = "main", subdir = "r/cellstyle
 
 Current source version: **0.4.0**. [Tagged releases and downloadable archives](https://github.com/nbatada/cellstyle/releases).
 
+## Choose the printed size; CellStyle handles the rest
+
+```python
+import cellstyle as cs
+
+fig, ax = cs.panels("ab;cd", size="nature-double", height_mm=110)
+cs.plot(sleep, "Drug", "Extra sleep (h)", pair="Participant", ax=ax["a"])
+cs.plot(cytokines, "treatment_group", "il6_pg_ml", ax=ax["b"])   # swarm, box or violin by group size
+cs.plot(cells, "cell_type", "n_genes_by_counts", ax=ax["c"])
+cs.pl.heatmap(means, scale_label="mean_log_normalized_expression", ax=ax["d"])
+cs.style_plot(fig, output="figure1.pdf")
+```
+
+Text follows the size's rules (Nature: 5–7 pt, 8 pt bold panel letters). `style_plot` turns column names such as `il6_pg_ml` into "il6 (pg/mL)", moves a legend that covers data to a free corner or outside, wraps or rotates crowded tick labels, and saves raster layers at 300 dpi. `cs.figure("nature-single")` gives one sized axes; `cs.merge_legends(fig)` replaces repeated panel legends with one. The default identity colours are the eight Okabe–Ito colours. Provenance receipts, recipes and semantic contracts are in `cellstyle.audit`.
+
 ## Keep expression in colour and show a cluster outline
 
 ```python

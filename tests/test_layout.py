@@ -3,6 +3,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import numpy as np
 
+from cellstyle.layout import _legend_covers_data
 from cellstyle.styling import style_plot
 
 
@@ -18,21 +19,23 @@ def test_crowded_ticks_are_separated_without_changing_data():
     boxes = [label.get_window_extent(renderer) for label in ax.get_xticklabels()]
     assert all(not a.overlaps(b) for a, b in zip(boxes, boxes[1:]))
     assert all(box.y1 < ax.get_window_extent(renderer).y0 for box in boxes)
-    assert [label.get_text() for label in ax.get_xticklabels()] == labels
+    assert [label.get_text().replace('\n', ' ') for label in ax.get_xticklabels()] == labels
     np.testing.assert_array_equal(points.get_offsets(), offsets)
     assert (ax.get_xlim(), ax.get_ylim()) == limits
     np.testing.assert_allclose(fig.get_size_inches() * 25.4, [90, 60])
     plt.close(fig)
 
 
-def test_legend_covering_points_moves_outside_axes():
+def test_legend_covering_points_moves_to_a_free_corner():
     fig, ax = plt.subplots()
     ax.scatter([0.15, .98], [.90, .02], label='Measured observations')
     ax.set(xlim=(0, 1), ylim=(0, 1))
     legend = ax.legend(loc='upper left')
     style_plot(ax, size_mm=(130, 70))
+    legend = ax.get_legend()
     renderer = fig.canvas.get_renderer()
-    assert not legend.get_window_extent(renderer).overlaps(ax.get_window_extent(renderer))
+    assert not _legend_covers_data(ax, legend.get_window_extent(renderer))
+    assert ax.get_window_extent(renderer).fully_contains(*legend.get_window_extent(renderer).p0)
     assert [t.get_text() for t in legend.get_texts()] == ['Measured observations']
     plt.close(fig)
 
@@ -76,9 +79,10 @@ def test_grid_legend_reserves_space_without_covering_adjacent_panel():
     legend = axes[0, 0].legend(loc='upper left')
     limits = [(ax.get_xlim(), ax.get_ylim()) for ax in axes.flat]
     style_plot(fig)
+    legend = axes[0, 0].get_legend()
     renderer = fig.canvas.get_renderer()
     box = legend.get_window_extent(renderer)
-    assert all(not box.overlaps(ax.get_window_extent(renderer)) for ax in axes.flat)
+    assert not any(_legend_covers_data(ax, box) for ax in axes.flat)
     assert fig.bbox.contains(box.x0, box.y0) and fig.bbox.contains(box.x1, box.y1)
     assert limits == [(ax.get_xlim(), ax.get_ylim()) for ax in axes.flat]
     np.testing.assert_allclose(fig.get_size_inches() * 25.4, [183, 120])

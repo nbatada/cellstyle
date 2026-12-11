@@ -17,9 +17,9 @@ case("1 named identities, native theme and facets compose", {
   stopifnot(inherits(p, "ggplot"), identical(theme_get(), old_theme),
     identical(b$data[[1]]$colour, unname(colors[d$identity])),
     nrow(b$layout$layout) == 2L,
-    identical(editorial_vivid(), c("#1764AB", "#00A2A5", "#E6A700", "#D43F3A", "#8A4FA3")))
+    identical(editorial_vivid(), c("#0072B2", "#D55E00", "#009E73", "#E69F00", "#56B4E9")))
   expect_error(scale_fill_cellstyle(unname(colors)), "named")
-  expect_error(editorial_vivid(6), "finite number")
+  expect_error(editorial_vivid(9), "finite number")
   missing <- data.frame(x = 1:2, y = 1:2, identity = c("A", "unmapped"))
   expect_error(ggplot_build(ggplot(missing, aes(x, y, colour = identity)) + geom_point() +
     scale_colour_cellstyle(colors)), "unmapped|missing|Missing|identit")

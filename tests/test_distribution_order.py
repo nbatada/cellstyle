@@ -77,8 +77,8 @@ def test_swarm_rejects_hidden_or_missing_observations_and_unregistered_large_pal
         cs.pl.swarm(data, "group", "value", order=["A"])
     with pytest.raises(ValueError, match="complete"):
         cs.pl.swarm(data.assign(value=[1., np.nan, 100., 200.]), "group", "value")
-    large = pd.DataFrame({"group": list("ABCDEF"), "value": range(6)})
-    with pytest.raises(ValueError, match="at most five"):
+    large = pd.DataFrame({"group": list("ABCDEFGHI"), "value": range(9)})
+    with pytest.raises(ValueError, match="at most eight"):
         cs.pl.swarm(large, "group", "value")
 
 

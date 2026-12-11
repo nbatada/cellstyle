@@ -8,11 +8,11 @@ import cellstyle as cs
 
 script = Path(__file__)
 data_file = Path("measurements.csv")
-recipe = cs.FigureRecipe(script, inputs=[data_file], asset_id="study.figure1",
+recipe = cs.audit.FigureRecipe(script, inputs=[data_file], asset_id="study.figure1",
                          revision=1, command=["python3", str(script), "results-new"])
 # Read measurements.csv and construct your Matplotlib figure here.
 cs.style_plot(fig, output="results-new/figure.pdf", recipe=recipe)
-print(cs.check_saved_plot("results-new/figure.pdf")["freshness"])
+print(cs.audit.check_saved_plot("results-new/figure.pdf")["freshness"])
 ```
 
 `cs.pl.scatter(..., output=path, recipe=recipe)` and `cs.pl.swarm(..., output=path, recipe=recipe)` accept the same recipe. The save checks the tracked files again and refuses to export if one changed during rendering. The companion receipt records the asset ID, revision, source hashes, package versions, an explicitly supplied command list, and file paths relative to the output location. The command is a record for a person to review; CellStyle never runs it.

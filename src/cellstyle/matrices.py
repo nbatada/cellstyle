@@ -17,8 +17,9 @@ import numpy as np
 import pandas as pd
 
 from .colors import marker_heatmap_cmap, positive_cmap
+from .figure import colorbar
 from .provenance import _validate_recipe
-from .styling import _destination, _save_figure, style_plot
+from .styling import _destination, _readable, _save_figure, style_plot
 from .theme import theme_context
 
 
@@ -71,7 +72,7 @@ def _limits(values, vmin, vmax):
 def _label(value, name):
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f"{name} must be a non-empty string")
-    return value
+    return _readable(value)
 
 
 def _reject_hidden_clipping(values, low, high, allow_clipping):
@@ -142,8 +143,8 @@ def dotplot(
     as a gray x so it is not silently confused with zero.
     """
     _validate_recipe(recipe, verify=False)
-    _label(colour_label, "colour_label")
-    _label(size_label, "size_label")
+    colour_label = _label(colour_label, "colour_label")
+    size_label = _label(size_label, "size_label")
     if size_guide_unit not in {"percent", "fraction"}:
         raise ValueError("size_guide_unit must be 'percent' or 'fraction'")
     means = _ordered(_table(mean_expression, "mean_expression"), row_order, column_order)
@@ -164,6 +165,7 @@ def dotplot(
     if low < 0:
         raise ValueError("vmin must be nonnegative for the sequential positive scale")
     _reject_hidden_clipping(values, low, high, allow_clipping)
+    destination = _destination(output)
     owned = ax is None
     with theme_context("manuscript") if owned else nullcontext():
         if owned:
@@ -194,7 +196,6 @@ def dotplot(
                 handles.append(plt.Line2D([], [], marker="x", linestyle="", color="#8c8c8c", label="Missing"))
             ax.legend(handles=handles, markerscale=1, title=size_label, loc="upper center", bbox_to_anchor=(.5, -.28),
                       ncol=4, frameon=False, fontsize=6, title_fontsize=7)
-    destination = _destination(output)
     if owned:
         style_plot(ax, size_mm=(max(135, 72 + 6 * len(means.columns)), max(80, 42 + 5 * len(means.index))),
                  output=destination, recipe=recipe)
@@ -227,7 +228,7 @@ def heatmap(
     use neutral gray and finite zero remains a mapped value.
     """
     _validate_recipe(recipe, verify=False)
-    _label(scale_label, "scale_label")
+    scale_label = _label(scale_label, "scale_label")
     table = _ordered(_table(matrix, "matrix"), row_order, column_order)
     values = table.to_numpy(dtype=float)
     if not np.isfinite(values).any():
@@ -250,6 +251,7 @@ def heatmap(
     _reject_hidden_clipping(values, low, high, allow_clipping)
     selected = (positive_cmap() if scale == "positive" else marker_heatmap_cmap()) if cmap is None else plt.get_cmap(cmap)
     selected = selected.with_extremes(bad="#d9d9d9")
+    destination = _destination(output)
     owned = ax is None
     with theme_context("manuscript") if owned else nullcontext():
         if owned:
@@ -258,21 +260,18 @@ def heatmap(
             ax, colour_ax = figure.add_subplot(grid[:, 0]), figure.add_subplot(grid[1, 1])
         image = ax.imshow(np.ma.masked_invalid(values), aspect="auto", cmap=selected, vmin=low, vmax=high)
         _clean_matrix_axis(ax, table)
-        colourbar = ax.figure.colorbar(image, cax=colour_ax) if owned else ax.figure.colorbar(image, ax=ax, fraction=.045, pad=.025)
-        colourbar.locator = MaxNLocator(nbins=4)
-        colourbar.update_ticks()
-        colourbar.ax.tick_params(labelsize=6, length=2)
         if owned:
+            colourbar = ax.figure.colorbar(image, cax=colour_ax)
+            colourbar.locator = MaxNLocator(nbins=4)
+            colourbar.update_ticks()
+            colourbar.ax.tick_params(labelsize=6, length=2)
             colourbar.ax.set_box_aspect(5)
-            colourbar.ax.set_title(textwrap.fill(scale_label, width=14), fontsize=7, loc="center", pad=4)
+            colourbar.ax.set_title(textwrap.fill(scale_label, width=14, break_long_words=False), fontsize=7, loc="center", pad=4)
         else:
-            colourbar.set_label(scale_label, fontsize=7)
+            colourbar = colorbar(image, ax, scale_label)
         if np.isnan(values).any():
-            row, col = np.indices(values.shape)
-            missing = np.isnan(values)
-            ax.scatter(col[missing], row[missing], marker="x", s=18, c="#202020", linewidth=.8)
-            ax.text(1.14, .02, "gray = missing", transform=ax.transAxes, fontsize=6)
-    destination = _destination(output)
+            colourbar.ax.text(0, -.04, "Gray cells: missing", transform=colourbar.ax.transAxes,
+                              va="top", fontsize=6)
     if owned:
         style_plot(ax, size_mm=(max(95, 55 + 6 * len(table.columns)), max(60, 24 + 5 * len(table.index))),
                  output=destination, recipe=recipe)

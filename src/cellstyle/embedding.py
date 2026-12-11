@@ -27,7 +27,7 @@ def _ordered_categories(adata, groupby: str, order: Sequence[str] | None):
         return list(order)
     series = adata.obs[groupby]
     if hasattr(series.dtype, "categories"):
-        return list(series.cat.categories)
+        return list(series.cat.remove_unused_categories().cat.categories)
     return list(dict.fromkeys(series.tolist()))
 
 
@@ -107,8 +107,7 @@ def categorical_embedding(
     from anndata import AnnData
     key = basis if basis in adata.obsm else f"X_{basis}"
     plot_obs = adata.obs[[groupby]].copy()
-    if not isinstance(plot_obs[groupby].dtype, pd.CategoricalDtype):
-        plot_obs[groupby] = pd.Categorical(plot_obs[groupby], categories=order)
+    plot_obs[groupby] = pd.Categorical(plot_obs[groupby], categories=order)
     plot_data = AnnData(X=np.empty((len(adata.obs), 0)), obs=plot_obs,
                         obsm={key: coords.copy()})
     sc.pl.embedding(
@@ -142,7 +141,7 @@ def categorical_embedding(
                     np.median(coords[mask, 0]),
                     np.median(coords[mask, 1]),
                     _display(category, labels),
-                    color=palette_map[category],
+                    color="#202020",
                     fontsize=label_fontsize,
                     fontweight=label_fontweight,
                     ha="center",
@@ -232,7 +231,7 @@ def focus_embedding(
                     np.median(coords[mask, 0]),
                     np.median(coords[mask, 1]),
                     _display(category, labels),
-                    color=palette_map[category],
+                    color="#202020",
                     fontsize=label_fontsize,
                     fontweight=label_fontweight,
                     ha="center",

@@ -72,7 +72,7 @@ def test_facets_keep_design_and_shared_scales(tmp_path, kind):
     assert [t.get_text() for t in b.texts][:2] == ["No observations","n = 0"]
     for ax in fig.axes:
         assert ax.get_xlim() == a.get_xlim() and ax.get_ylim() == a.get_ylim()
-    assert (tmp_path / "facet.pdf.cellstyle.json").exists()
+    assert not (tmp_path / "facet.pdf.cellstyle.json").exists()
     plt.close(fig)
 
 

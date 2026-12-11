@@ -132,7 +132,7 @@ def save_for_paper_and_slides(plot, directory, *, slide_box_mm=(250, 145), min_s
         raw_svg = output / ".raw.svg"
         slide = output / "slide.svg"
         with mpl.rc_context({"pdf.fonttype": 42, "pdf.use14corefonts": False,
-                             "svg.fonttype": "none", "savefig.bbox": None}):
+                             "svg.fonttype": "none", "savefig.bbox": None, "savefig.dpi": 300}):
             created.append(manuscript)
             figure.savefig(manuscript, format="pdf", bbox_inches=None)
             created.append(raw_svg)

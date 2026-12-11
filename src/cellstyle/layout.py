@@ -1,5 +1,6 @@
 """Bounded layout correction for single axes and constrained-layout Matplotlib grids."""
 
+import textwrap
 import warnings
 from copy import copy
 from matplotlib.path import Path
@@ -8,6 +9,7 @@ from matplotlib.transforms import Affine2D
 import numpy as np
 from matplotlib.collections import PathCollection
 from matplotlib.layout_engine import ConstrainedLayoutEngine
+from matplotlib.ticker import FuncFormatter
 
 
 def _ticklabels(axis):
@@ -92,14 +94,37 @@ def _correct_axes_layout(figure, ax):
     if legend is not None and legend.get_visible():
         box = legend.get_window_extent(renderer)
         if _legend_covers_data(ax, box) or _legend_covers_labels(ax, box, renderer):
-            # Keep the existing handles, title and labels; only move the legend.
-            legend.set_bbox_to_anchor((1.02, 1), transform=ax.transAxes)
-            legend._loc = 2  # Upper left; set_loc is unavailable on Matplotlib 3.7.
-            figure.canvas.draw()
-            renderer = figure.canvas.get_renderer()
+            # Keep the existing handles, title and labels; only move the legend: first to a
+            # free inside corner (upper right, upper left, lower left, lower right), else outside.
+            # _loc is set directly because set_loc is unavailable on Matplotlib 3.7.
+            for code in (1, 2, 3, 4):
+                legend.set_bbox_to_anchor(None)
+                legend._loc = code
+                figure.canvas.draw()
+                renderer = figure.canvas.get_renderer()
+                box = legend.get_window_extent(renderer).padded(renderer.points_to_pixels(3))
+                if not (_legend_covers_data(ax, box) or _legend_covers_labels(ax, box, renderer)):
+                    break
+            else:
+                legend.set_bbox_to_anchor((1.02, 1), transform=ax.transAxes)
+                legend._loc = 2
+                figure.canvas.draw()
+                renderer = figure.canvas.get_renderer()
 
     labels = _ticklabels(ax.xaxis)
     if _overlap(_text_boxes(labels, renderer)) and all(label.get_rotation() == 0 for label in labels):
+        # Wrap multiword categories onto two lines before rotating them.
+        formatter = ax.xaxis.get_major_formatter()
+        ax.xaxis.set_major_formatter(FuncFormatter(lambda value, position: textwrap.fill(
+            formatter(value, position), max(6, (len(formatter(value, position)) + 1) // 2), break_long_words=False)))
+        figure.canvas.draw()
+        renderer = figure.canvas.get_renderer()
+        labels = _ticklabels(ax.xaxis)
+        if not _overlap(_text_boxes(labels, renderer)):
+            return _warn_if_clipped(figure, ax, renderer)
+        ax.xaxis.set_major_formatter(formatter)
+        figure.canvas.draw()
+        renderer = figure.canvas.get_renderer()
         for angle in (45, 90):
             for label in labels:
                 label.set_rotation(angle)
@@ -111,6 +136,11 @@ def _correct_axes_layout(figure, ax):
             if not _overlap(_text_boxes(labels, renderer)):
                 break
 
+    _warn_if_clipped(figure, ax, renderer)
+
+
+def _warn_if_clipped(figure, ax, renderer):
+    legend = ax.get_legend()
     boxes = _text_boxes(_ticklabels(ax.xaxis) + _ticklabels(ax.yaxis) +
                         [ax.xaxis.label, ax.yaxis.label, ax.title,
                          ax._left_title, ax._right_title], renderer)

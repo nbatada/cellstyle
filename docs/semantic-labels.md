@@ -5,7 +5,7 @@ CellStyle can now resolve explicitly sourced scientific metadata and check the t
 Use one callback to create a native plot from resolved declarations:
 
 ```python
-result = cellstyle.prepare_semantic_plot(
+result = cellstyle.audit.prepare_semantic_plot(
     draw_native, context_contract,
     mode="MANUSCRIPT_FINAL", visual_intent="manuscript", base_dir=project_root)
 plot = result["plot"]  # original native callback return object

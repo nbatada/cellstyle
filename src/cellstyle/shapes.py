@@ -78,8 +78,13 @@ def _observed_distribution(kind, data, x, y, hue, palette, ax, output, recipe):
                 edge = body.get_edgecolor()[0]
                 body.set_facecolor((*face[:3], .25))
                 body.set_edgecolor((*edge[:3], 1))
-        sns.swarmplot(**grouping, size=4.25, edgecolor="none", linewidth=0,
-                      zorder=4, legend=hue is not None)
+        if data.groupby(keys, observed=True).size().max() <= 200:
+            sns.swarmplot(**grouping, size=4.25, edgecolor="none", linewidth=0,
+                          zorder=4, legend=hue is not None)
+        else:
+            # A beeswarm cannot place hundreds of points per group; jitter small marks instead.
+            sns.stripplot(**grouping, size=1.5, alpha=.35, jitter=.25, edgecolor="none", linewidth=0,
+                          zorder=4, legend=hue is not None)
         if owned and hue is not None:
             ax.legend(title=hue, frameon=False, handlelength=1, handletextpad=.35,
                       loc="upper left", bbox_to_anchor=(1.02, 1), borderaxespad=0)
@@ -96,7 +101,7 @@ def boxplot(data, x, y, *, hue=None, palette=None, ax=None, output=None, recipe=
     """Draw median, quartiles and 1.5-IQR whiskers with every observation once.
 
     Supply one row per observation. Optional hue dodges subgroups at each x level.
-    A named palette can extend the five default colors.
+    A named palette can extend the eight default colors.
     """
     return _observed_distribution("box", data, x, y, hue, palette, ax, output, recipe)
 

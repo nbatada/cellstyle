@@ -106,7 +106,7 @@ def test_heatmap_constant_marker_midpoint_clipping_and_one_call_pdf(tmp_path):
     ax = heatmap(pd.DataFrame([[1., 2.]], index=["A"], columns=["G1", "G2"]),
                  scale_label="Mean log1p expression", output=output)
     try:
-        assert output.exists() and (tmp_path / "matrix.pdf.cellstyle.json").exists()
+        assert output.exists() and not (tmp_path / "matrix.pdf.cellstyle.json").exists()
     finally:
         plt.close(ax.figure)
 

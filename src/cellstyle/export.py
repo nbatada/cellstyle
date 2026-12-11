@@ -161,7 +161,7 @@ def export_panel(fig, layout, panel_id, path, *, source_path, font_family,
     with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
         candidate = Path(tmp) / path.name
         with mpl.rc_context({'pdf.fonttype': 42, 'pdf.use14corefonts': False,
-                             'svg.fonttype': 'none', 'savefig.bbox': None}):
+                             'svg.fonttype': 'none', 'savefig.bbox': None, 'savefig.dpi': 300}):
             work.savefig(candidate, format=path.suffix[1:].lower(), bbox_inches=None)
         measured = measure_panel(candidate)
         _check_size(measured, slot)

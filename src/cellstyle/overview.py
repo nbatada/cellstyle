@@ -3,7 +3,6 @@ from collections.abc import Mapping, Sequence
 import math
 import warnings
 
-import matplotlib as mpl
 import matplotlib.pyplot as plt
 from matplotlib.colors import to_rgba
 from matplotlib.font_manager import FontProperties
@@ -139,7 +138,7 @@ def cell_overview(adata, markers, *, groupby, basis='X_umap', use_raw=None, laye
         if not allow_clipping:
             raise ValueError('supplied vmin/vmax would clip mean expression; set allow_clipping=True to acknowledge it')
         warnings.warn('mean expression is clipped by the supplied colour limits', UserWarning, stacklevel=2)
-    with theme_context('manuscript'), mpl.rc_context({'font.family': 'DejaVu Sans'}):
+    with theme_context('manuscript'):
         label_width = max(TextPath((0, 0), name, prop=FontProperties(size=7)).get_extents().width for name in names) * 25.4 / 72
         left = max(.56, .34 + label_width / width + .035)
         if .965 - left < .20:
@@ -149,7 +148,8 @@ def cell_overview(adata, markers, *, groupby, basis='X_umap', use_raw=None, laye
             if title:
                 fig.text(.05, .95, title, fontsize=12, weight='bold')
             if subtitle:
-                fig.text(.24 if title else .05, .95, subtitle, fontsize=8, color='#555555')
+                title_width = TextPath((0, 0), title, prop=FontProperties(size=12, weight='bold')).get_extents().width * 25.4 / 72 if title else 0
+                fig.text(max(.24, .05 + title_width / width + .015) if title else .05, .95, subtitle, fontsize=8, color='#555555')
             map_ax = fig.add_axes([.055, .28, .285, .53], label='cellstyle.embedding')
             sc.pl.embedding(data, basis=key, color=groupby, palette=palette, ax=map_ax,
                             show=False, title='', size=point_size, alpha=alpha,

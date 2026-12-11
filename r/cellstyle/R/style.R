@@ -1,5 +1,6 @@
 # Color anchors preserve the repository's visual grammar.
-.editorial <- c("#1764AB", "#00A2A5", "#E6A700", "#D43F3A", "#8A4FA3")
+# Okabe-Ito colour-blind-safe set (Wong 2011, Nat Methods 8:441), ordered for print on white.
+.editorial <- c("#0072B2", "#D55E00", "#009E73", "#E69F00", "#56B4E9", "#CC79A7", "#F0E442", "#000000")
 .blues <- c("#F7FBFF", "#DEEBF7", "#C6DBEF", "#9ECAE1", "#6BAED6", "#4292C6", "#2171B5", "#08519C", "#08306B")
 .marker <- c("#2166AC", "#171717", "#F4D03F")
 
@@ -9,7 +10,7 @@
 }
 
 editorial_vivid <- function(n = 5) {
-  .scalar_number(n, "n", 0, 5)
+  .scalar_number(n, "n", 0, 8)
   if (n != as.integer(n)) stop("n must be an integer.", call. = FALSE)
   .editorial[seq_len(n)]
 }

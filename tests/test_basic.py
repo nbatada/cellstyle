@@ -1,7 +1,7 @@
 import matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt, pandas as pd
 import cellstyle as cs
-def test_palette(): assert cs.editorial_vivid(5)[0]=="#1764AB"
+def test_palette(): assert cs.editorial_vivid(8)[0]=="#0072B2"
 def test_registry(tmp_path):
  r=cs.ColorRegistry(); r.register("A","#123456"); p=tmp_path/"r.tsv"; r.to_tsv(p); assert cs.ColorRegistry.from_tsv(p).color("A")=="#123456"
 def test_distribution():

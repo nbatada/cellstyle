@@ -88,3 +88,13 @@ def test_delivery_supports_non_agg_caller_canvas(tmp_path):
     receipt = save_for_paper_and_slides(fig, tmp_path / "svg-canvas", min_slide_text_pt=5)
     assert receipt["status"] == "PASS"
     plt.close(fig)
+
+
+def test_rasterized_marks_are_exported_at_300_dpi(tmp_path):
+    pypdf = pytest.importorskip("pypdf")
+    fig, ax = plt.subplots(figsize=(4, 3))
+    ax.set_position([0, 0, 1, 1])
+    ax.scatter(np.random.rand(500), np.random.rand(500), rasterized=True)
+    save_for_paper_and_slides(fig, tmp_path / "delivery")
+    image = pypdf.PdfReader(tmp_path / "delivery" / "manuscript.pdf").pages[0].images[0].image
+    assert image.size[0] >= 4 * 250

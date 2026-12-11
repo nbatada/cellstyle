@@ -25,7 +25,7 @@ def test_check_reports_specific_clipped_text_without_changing_data():
 
 def test_save_writes_hash_bound_report_and_refuses_orphan_receipt(tmp_path):
     out = tmp_path / 'plot.png'
-    ax = cs.pl.scatter([1, 2], [3, 4], output=out)
+    ax = cs.style_plot(cs.pl.scatter([1, 2], [3, 4]), output=out, receipt=True)
     receipt = json.loads((tmp_path / 'plot.png.cellstyle.json').read_text())
     assert receipt['asset_sha256'] == hashlib.sha256(out.read_bytes()).hexdigest()
     assert receipt['inspection']['status'] == 'PASS'
@@ -61,11 +61,11 @@ def test_polar_check_reports_partial_coverage():
 
 def test_saved_report_rejects_changed_artifact(tmp_path):
     out = tmp_path / 'plot.svg'
-    ax = cs.pl.scatter([1, 2], [2, 3], output=out)
-    assert cs.check_saved_plot(out)['schema'] == 'cellstyle-save-1'
+    ax = cs.style_plot(cs.pl.scatter([1, 2], [2, 3]), output=out, receipt=True)
+    assert cs.audit.check_saved_plot(out)['schema'] == 'cellstyle-save-1'
     out.write_text(out.read_text() + '\n')
     with pytest.raises(ValueError, match='changed'):
-        cs.check_saved_plot(out)
+        cs.audit.check_saved_plot(out)
     plt.close(ax.figure)
 
 
