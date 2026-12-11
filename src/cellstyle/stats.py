@@ -182,6 +182,8 @@ def fit(ax, x, y, kind="linear"):
     if kind == "dose-response":
         if (x <= 0).any():
             raise ValueError("dose-response fits need positive doses; plot the zero-dose control separately")
+        if n < 5:
+            raise ValueError("dose-response fits need at least five observations to estimate four parameters and an interval")
         ax.set_xscale("log")
         logistic = lambda lx, bottom, top, ec50, slope: bottom + (top - bottom) / (1 + 10 ** ((ec50 - lx) * slope))
         lx = np.log10(x)

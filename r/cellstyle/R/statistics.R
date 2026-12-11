@@ -206,6 +206,7 @@ annotated_heatmap <- function(matrix, col_annot = NULL, row_annot = NULL, split 
   diverging <- !is.null(zscore) || any(values < 0, na.rm = TRUE)
   limit <- max(abs(values), na.rm = TRUE)
   if (!is.null(zscore)) limit <- min(limit, max(2, ceiling(2 * stats::quantile(abs(values), .98, na.rm = TRUE)) / 2))
+  if (limit == 0) limit <- 1
   .require_optional("circlize")
   colours <- if (diverging) circlize::colorRamp2(c(-limit, 0, limit), c("#2166AC", "#F7F7F7", "#B2182B"))
              else circlize::colorRamp2(seq(0, limit, length.out = length(.blues)), .blues)

@@ -351,3 +351,10 @@ def test_label_styles_full_short_and_lineage():
     cs.label_style("short")
     assert {tick.get_text().replace("\n", " ") for tick in ax.get_yticklabels()} == set(names)
     plt.close(ax.figure)
+
+
+def test_dose_response_needs_residual_degrees_of_freedom():
+    fig, ax = plt.subplots()
+    with pytest.raises(ValueError, match="at least five"):
+        cs.stats.fit(ax, [1, 10, 100, 1000], [0, 1, 3, 4], "dose-response")
+    plt.close(fig)
