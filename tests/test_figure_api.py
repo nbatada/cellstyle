@@ -74,3 +74,23 @@ def test_resized_legend_keeps_errorbar_symbol():
     with pytest.raises(ValueError, match="missing"):
         cs.plot(pd.DataFrame({"x": np.arange(20.), "y": np.arange(20.), "g": [None] * 20}), "x", "y", hue="g")
     plt.close("all")
+
+
+def test_resized_anchored_legend_stays_put_and_merge_keeps_errorbars():
+    from matplotlib.container import ErrorbarContainer
+    fig, ax = plt.subplots()
+    ax.plot([0, 1], [0, 1], label="Observed")
+    ax.legend(fontsize=12, loc="upper left", bbox_to_anchor=(1.02, 1))
+    cs.style_plot(ax)
+    box = ax.get_legend().get_window_extent(fig.canvas.get_renderer())
+    assert fig.bbox.contains(box.x0, box.y0) and box.x0 > ax.get_window_extent().x1
+    fig, axes = cs.panels("ab")
+    for panel in axes.values():
+        panel.errorbar([0, 1], [1, 2], yerr=.1, fmt="o", label="Mean ± SD")
+        panel.legend()
+    cs.merge_legends(fig)
+    from matplotlib.collections import LineCollection
+    from matplotlib.lines import Line2D
+    box = fig.legends[0]._legend_handle_box
+    assert box.findobj(LineCollection) and any(line.get_marker() == "o" for line in box.findobj(Line2D))
+    plt.close("all")

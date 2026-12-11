@@ -84,18 +84,23 @@ def panels(layout, size="nature-double", height_mm=None):
 
 def merge_legends(fig, title=None):
     """Replace identical per-panel legends with one figure legend outside the panels."""
-    handles, seen = [], {}
+    seen, handler_map = {}, {}
     for ax in fig.axes:
         legend = ax.get_legend()
         if legend is None:
             continue
         title = title or legend.get_title().get_text()
-        for handle, text in zip(legend.legend_handles, legend.get_texts()):
-            seen.setdefault(text.get_text(), handle)
+        labels = [text.get_text() for text in legend.get_texts()]
+        original, original_labels = ax.get_legend_handles_labels()
+        # Original artists keep composite symbols such as error bars; proxies are the fallback.
+        for handle, label in zip(original if original_labels == labels else legend.legend_handles, labels):
+            seen.setdefault(label, handle)
+        handler_map.update(legend._custom_handler_map or {})
         legend.remove()
     if seen:
         roles = getattr(fig, "_cellstyle_roles", _spec((90, 60), None)[2])
         fig.legend(list(seen.values()), list(seen), title=title or None, loc="outside right upper", frameon=False,
+                   handler_map=handler_map,
                    fontsize=roles["legend.fontsize"], title_fontsize=roles["legend.title_fontsize"],
                    handlelength=1, handletextpad=.4)
     return fig

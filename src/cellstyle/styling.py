@@ -112,9 +112,11 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False):
                 labels = [t.get_text() for t in legend.get_texts()]
                 original, original_labels = ax.get_legend_handles_labels()
                 handles = original if original_labels == labels else legend.legend_handles
+                anchor = legend._bbox_to_anchor  # stored in display units; rebuild from its own coordinates
                 legend = ax.legend(handles, labels, handler_map=legend._custom_handler_map,
                                    title=legend.get_title().get_text() or None, loc=legend._loc,
-                                   bbox_to_anchor=legend._bbox_to_anchor, ncols=legend._ncols,
+                                   bbox_to_anchor=None if anchor is None else anchor._bbox,
+                                   bbox_transform=None if anchor is None else anchor._transform, ncols=legend._ncols,
                                    fontsize=size, handlelength=1, handletextpad=.4, borderaxespad=.3)
             legend.set_frame_on(False)
             for label in legend.get_texts():
