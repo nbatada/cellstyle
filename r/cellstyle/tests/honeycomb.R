@@ -16,3 +16,7 @@ stopifnot(nlevels(ggplot2::ggplot_build(faceted)$data[[1]]$PANEL) == 2)
 numeric <- ggplot2::ggplot_build(honeycomb(data.frame(g = c("A", "A"), v = c(0, 10), o = c(TRUE, FALSE)), "g", "v", outline = "o", min_size = 1))$data[[1]]
 stopifnot(unique(numeric$fill[numeric$linewidth > 0]) == unique(numeric$fill[numeric$group == min(numeric$group[numeric$linewidth > 0])]),
           length(unique(numeric$fill)) == 2)
+single <- honeycomb(data.frame(g = c("A", "A", "B", "B", "B", "B"), arm = c("x", "y", "y", "y", "y", "y")), "g", "arm",
+                    balance = "downsample", min_size = 1, label = 0)
+stopifnot(grepl("Downsampled \\(seed 0\\) to 1 cells each", figure_caption(single)),
+          length(unique(ggplot2::ggplot_build(single)$data[[1]]$group)) == 2)

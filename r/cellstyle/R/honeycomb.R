@@ -92,7 +92,7 @@ honeycomb <- function(data, group, color, replicate = NULL, outline = NULL, face
     set.seed(seed)
     for (block in split(seq_len(nrow(counts)), list(counts$.panel, counts$.level), drop = TRUE)) {
       cells <- rep(block, counts$n[block])
-      counts$n[block] <- tabulate(match(sample(cells, depth), block), length(block))
+      counts$n[block] <- tabulate(match(cells[sample.int(length(cells), depth)], block), length(block))
     }
   } else if (balanced) stop('balance must be "scale", "downsample" or NULL.', call. = FALSE)
   sizes <- sort(tapply(counts$n, counts$.group, sum), decreasing = TRUE)

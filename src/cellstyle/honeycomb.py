@@ -123,7 +123,7 @@ def honeycomb(data, group, color, *, replicate=None, outline=None, facet=None, a
     else:
         levels = _category_order(cells.astype({color: "category"}), color, order)
     by = ["_cells" if numeric else color] + [key for key in (replicate, outline) if key is not None]
-    names = [None] if facet is None else _category_order(cells.astype({facet: "category"}), facet, None)
+    names = [None] if facet is None else [name for name in _category_order(cells.astype({facet: "category"}), facet, None) if (cells[facet] == name).any()]
     parts = [cells if name is None else cells[cells[facet] == name] for name in names]
     raw = [_count(part, group, by, levels) for part in parts]
     rng = np.random.default_rng(seed)

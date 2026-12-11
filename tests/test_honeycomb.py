@@ -89,3 +89,9 @@ def test_honeycomb_numeric_facets_are_not_balanced():
     axes = cs.pl.honeycomb(cells, "g", "v", facet="t", label=0)
     assert [len(ax.collections[0].get_offsets()) for ax in axes] == [100, 10]
     plt.close("all")
+
+
+def test_honeycomb_drops_unused_facet_categories():
+    cells = pd.DataFrame({"g": ["A"] * 6, "arm": list("xxyyxy"), "t": pd.Categorical(["d7"] * 6, ["d0", "d7"])})
+    assert [ax.get_title() for ax in cs.pl.honeycomb(cells, "g", "arm", facet="t", label=0)] == ["d7"]
+    plt.close("all")
