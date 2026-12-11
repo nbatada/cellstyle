@@ -1,6 +1,7 @@
 """Apply CellStyle manuscript typography to existing Matplotlib plots."""
 
 import math
+import re
 import hashlib
 import json
 import shutil
@@ -13,7 +14,7 @@ import matplotlib as mpl
 
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
-from matplotlib.ticker import AutoLocator, AutoMinorLocator, FuncFormatter, MaxNLocator, ScalarFormatter
+from matplotlib.ticker import AutoLocator, AutoMinorLocator, MaxNLocator, ScalarFormatter
 
 from .theme import MODES, _journal_sans, theme_context
 from .layout import correct_layout
@@ -121,9 +122,9 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, d
                 continue
             axis.set_tick_params(which="major", length=3 * scale)
             numeric = axis.get_scale() == "linear" and isinstance(axis.get_major_formatter(), ScalarFormatter)
-            if numeric and max(abs(value) for value in axis.get_view_interval()) >= 1e4:
-                axis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:,.0f}" if value == int(value)
-                                                       else f"{value:,g}"))
+            if numeric and type(axis.get_major_formatter()) is ScalarFormatter \
+                    and max(abs(value) for value in axis.get_view_interval()) >= 1e4:
+                axis.set_major_formatter(_Thousands())
             if numeric and not slide:
                 # Minor ticks only on continuous linear axes that show ticks, never between categories or matrix rows.
                 axis.set_minor_locator(AutoMinorLocator())
@@ -173,6 +174,13 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, d
     if destination is not None:
         _save_figure(figure, destination, recipe=recipe, receipt=receipt)
     return plot
+
+
+class _Thousands(ScalarFormatter):
+    """Matplotlib's own tick text (precision, offsets) with thousands separators: 12000 -> 12,000."""
+
+    def __call__(self, value, position=None):
+        return re.sub(r"(?<![\d.,])\d{5,}", lambda match: f"{int(match.group()):,}", super().__call__(value, position))
 
 
 def _thicken(ax, scale):

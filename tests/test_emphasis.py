@@ -88,3 +88,24 @@ def test_label_map_keeps_every_original_when_shortened_labels_collide():
     table = cs.label_map(fig)
     assert set(table["original"]) == set(names) and table["shown"].nunique() == 1
     plt.close(fig)
+
+
+def test_empty_series_keeps_legend_and_large_ticks_keep_precision():
+    fig, ax = cs.figure("slide-half")
+    ax.plot([], [], label="Treatment")
+    ax.legend()
+    cs.style_plot(fig)
+    assert ax.get_legend() is not None
+    plt.close(fig)
+    fig, ax = plt.subplots()
+    ax.plot([10000.002, 10000.006], [0, 1])
+    cs.style_plot(fig)
+    fig.canvas.draw()
+    labels = [t.get_text() for t in ax.get_xticklabels() if t.get_text()]
+    assert len(set(labels)) == len(labels)
+    fig, ax = plt.subplots()
+    ax.plot([0, 50000], [0, 1])
+    cs.style_plot(fig)
+    fig.canvas.draw()
+    assert "50,000" in [t.get_text() for t in ax.get_xticklabels()]
+    plt.close("all")

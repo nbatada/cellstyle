@@ -16,20 +16,25 @@ def direct_labels(ax, max_series=6):
             [text.get_text() for text in legend.get_texts()] != labels or \
             not all(isinstance(handle, (Line2D, PathCollection)) for handle in handles):
         return ax
-    size = legend.get_texts()[0].get_fontsize()
-    family = legend.get_texts()[0].get_fontfamily()
-    legend.remove()
     placed = []
     for handle, label in zip(handles, labels):
         if isinstance(handle, Line2D):
             x, y = np.asarray(handle.get_xdata(orig=False), float), np.asarray(handle.get_ydata(orig=False), float)
             finite = np.isfinite(x) & np.isfinite(y)
+            if not finite.any():
+                return ax
             anchor, color, align = (x[finite][-1], y[finite][-1]), handle.get_color(), "left"
             clearance = handle.get_markersize() / 2 + handle.get_linewidth() + 2
         else:
-            offsets = handle.get_offsets()
+            offsets = np.asarray(handle.get_offsets(), float)
+            offsets = offsets[np.isfinite(offsets).all(axis=1)]
+            if not len(offsets):
+                return ax
             anchor, color, align, clearance = tuple(np.median(offsets, axis=0)), handle.get_facecolor()[0], "center", 0
         placed.append([ax.transData.transform(anchor)[1], anchor, color, align, label, clearance])
+    size = legend.get_texts()[0].get_fontsize()
+    family = legend.get_texts()[0].get_fontfamily()
+    legend.remove()
     # Keep line-end labels at least one text line apart, in their vertical order.
     placed.sort(key=lambda item: item[0])
     gap = ax.figure.dpi * size / 72 * 1.15
