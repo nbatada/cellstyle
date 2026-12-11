@@ -1,10 +1,25 @@
 # CellStyle
 
-Label a cell map, outline clusters while colour shows gene expression, and export the same scientific figure for a paper and a PowerPoint slide. CellStyle works with native Matplotlib and ggplot2 plots.
+One call gives a figure a careful reviewer would not send back: sized for print, the right test with adjusted exact P and n on the plot, and the legend sentence that reports it. The same verbs and defaults in Python (Matplotlib) and R (ggplot2).
 
-![Leiden assignments, ggforce hulls and CellStyle territories across 622,791 NSCLC T/NK cells](docs/showcase/nsclc-all-clusters.png)
+![Bar chart with default styling beside the cellstyle version with points, brackets, exact P and n](docs/showcase/comparisons-before-after.png)
 
-## Install the current Python or R source
+```python
+import cellstyle as cs
+
+ax = cs.plot(df, "treatment", "il6_pg_ml", compare=True, output="il6.pdf")
+cs.caption(ax.figure)
+# "Two-sided Welch's t-test with Holm adjustment for 3 comparisons; n = 8, 8 and 8 for Vehicle, Low dose and High dose."
+cs.check(ax.figure)["status"]   # "PASS", or diagnostics that each say how to fix the figure
+```
+
+```r
+library(cellstyle)
+p <- compare_groups(replicate_distribution(df, "treatment", "il6_pg_ml"), df, "treatment", "il6_pg_ml")
+figure_caption(p)
+```
+
+## Install
 
 Python 3.10 or newer:
 
@@ -20,40 +35,52 @@ remotes::install_github("nbatada/cellstyle", ref = "main", subdir = "r/cellstyle
 ```
 
 Current source version: **0.4.0**. [Tagged releases and downloadable archives](https://github.com/nbatada/cellstyle/releases).
+Only want the look? `plt.style.use("cellstyle.manuscript")` in Python, `+ theme_cellstyle("manuscript")` in R.
+
+## Statistics that are right by default
+
+| You write | You get |
+|---|---|
+| `cs.plot(df, x, y, compare=True)` | Two-sided Welch t-test, Holm-adjusted exact P on brackets, n under each group. `compare="Vehicle"` tests against a reference; `pair="mouse"` gives a paired test; `test="mann-whitney"` on request. |
+| `cs.plot(cells, x, y, compare=True, unit="donor")` | One mean per donor is drawn and tested. Without `unit`, groups of more than 100 observations get no P value and a warning: cells are not replicates. |
+| `cs.plot(df, x, y, fit="linear")` | Line, 95% band, R², P and n in the emptiest corner; slope with its interval in `cs.caption`. `fit="dose-response"` gives a 4PL curve and EC50 with its interval; `corr="spearman"` gives ρ without a line. |
+| `cs.pl.pca(matrix, meta=meta, color="condition", shape="batch")` | `PC1 (42% of variance)` on the axes, equal scaling so distances are honest, samples named when there are 20 or fewer. |
+
+Fewer than three replicates are never tested. Tests run on log values when the axis is logarithmic. `ax.cellstyle_stats` holds the full table.
+
+## Heatmaps and dot plots that fit the first time
+
+![Default clustered heatmap with five colour tracks beside the cellstyle version with splits and rationed colour](docs/showcase/heatmap-before-after.png)
+
+```python
+cs.pl.heatmap(expression, zscore="rows", cluster=True,
+              col_annot=samples, split="subtype",      # the main grouping becomes gaps with titles, not a colour track
+              row_annot=genes, row_split="module",
+              label_rows=["TP53", "MKI67"])            # above 50 rows, only these are named, with leader lines
+cs.pl.dotplot(adata, {"T cell": ["CD3E", "IL7R"], "NK": ["NKG7", "GNLY"]}, groupby="cell_type")
+cs.pl.enrichment(go, "Description", "GeneRatio", p="p.adjust", size="Count")   # clusterProfiler, gseapy, g:Profiler tables
+```
+
+Annotation tracks ration colour: yes/no tracks are black marks, numbers are grey bars, ordered categories one grey ramp, and only unordered categories take colours, from one shared palette. Long GO terms and cell-type names are wrapped, then abbreviated consistently, then shortened; `cs.label_map(fig)` lists what changed. In R: `annotated_heatmap()` (ComplexHeatmap with the same rules) and `enrichment_dotplot()`.
+
+![Enrichment dot plot with clipped labels beside the cellstyle version with fitted GO terms](docs/showcase/enrichment-before-after.png)
+
+## For analysis agents
+
+Few verbs with one signature, deterministic output (no random jitter, a bundled font with Arial's metrics, fixed physical sizes), and a checker an agent can loop on. `cs.check(fig)` returns JSON diagnostics such as `LEGEND_COVERS_DATA`, `RAINBOW_COLORMAP`, `BAR_NOT_FROM_ZERO`, `SAME_QUANTITY_DIFFERENT_LIMITS`, `TEXT_TOO_SMALL` and `TOO_MANY_TRACKS`, each with the fix. Give your agent [llms.txt](src/cellstyle/llms.txt).
 
 ## Choose the printed size; CellStyle handles the rest
 
 ```python
-import cellstyle as cs
-
 fig, ax = cs.panels("ab;cd", size="nature-double", height_mm=110)
-cs.plot(sleep, "Drug", "Extra sleep (h)", pair="Participant", ax=ax["a"])
+cs.plot(sleep, "Drug", "Extra sleep (h)", pair="Participant", compare=True, ax=ax["a"])
 cs.plot(cytokines, "treatment_group", "il6_pg_ml", ax=ax["b"])   # swarm, box or violin by group size
 cs.plot(cells, "cell_type", "n_genes_by_counts", ax=ax["c"])
-cs.pl.heatmap(means, scale_label="mean_log_normalized_expression", ax=ax["d"])
+cs.pl.heatmap(means, ax=ax["d"])
 cs.style_plot(fig, output="figure1.pdf")
 ```
 
-Text follows the size's rules (Nature: 5–7 pt, 8 pt bold panel letters). `style_plot` turns column names such as `il6_pg_ml` into "il6 (pg/mL)" and Scanpy fields such as `logfoldchanges` into "log₂ fold change", moves a legend that covers data to a free corner or outside, wraps or rotates crowded tick labels, and saves raster layers at 300 dpi. `cs.figure("nature-single")` gives one sized axes; `cs.merge_legends(fig)` replaces repeated panel legends with one. The default identity colours are the eight Okabe–Ito colours. Provenance receipts, recipes and semantic contracts are in `cellstyle.audit`.
-
-Long names (cell types, GO terms, pathways) are fitted to the printed size: wrapped at word boundaries, then
-abbreviated ("positive regulation of" → "pos. reg. of", collection prefixes and GO/Reactome IDs dropped), then
-shrunk by at most 1.5 pt, and only then shortened with "…". `cs.label_map(fig)` lists every label shown
-differently from its source, for the legend or a supplementary table. `cs.plot` puts long group names on the y axis.
-
-## Same figure for a slide
-
-```python
-fig, ax = cs.figure("slide")                 # 300 x 150 mm on a 16:9 slide; "slide-half" for one column
-cs.plot(cells, "cell_type", "ifn_score", highlight=["Classical monocytes"], ax=ax)
-cs.headline(fig, "Classical monocytes carry the interferon response", note="n = 40 cells per type")
-cs.style_plot(fig, output="slide.png")
-```
-
-Slides get 16–20 pt text, marks 2.5× heavier, a few round ticks, faint gridlines instead of a value-axis line,
-and series named on the data instead of a legend. `highlight=` colours the groups that matter against grey;
-unordered groups are sorted by median. `plt.style.use("cellstyle.manuscript")` or `"cellstyle.presentation"`
-gives any Matplotlib plot the same look. `cs.check_plot` flags bars of means that hide the observations.
+Text follows the size's rules (Nature: 5–7 pt, 8 pt bold panel letters). `style_plot` turns column names such as `il6_pg_ml` into "il6 (pg/mL)", moves a legend that covers data to a free corner or outside, and wraps or rotates crowded tick labels. Panels in the same row that show the same quantity get one y range and one set of tick labels, because they will be compared (`share_y=False` to opt out). `cs.figure("slide")` gives slide sizes. The default colours are the eight Okabe–Ito colours. Provenance receipts, recipes and semantic contracts are in `cellstyle.audit`.
 
 ## Keep expression in colour and show a cluster outline
 

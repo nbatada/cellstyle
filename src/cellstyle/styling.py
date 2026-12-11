@@ -24,7 +24,7 @@ from .provenance import _validate_recipe
 
 # Case-sensitive: mM is a concentration, mm a length.
 _UNITS = {"h": "h", "min": "min", "s": "s", "ms": "ms", "days": "days", "mm": "mm", "um": "µm",
-          "nm": "nm", "au": "a.u.", "pct": "%", "percent": "%", "um2": "µm²", "mm2": "mm²",
+          "nm": "nm", "au": "a.u.", "pct": "%", "percent": "%", "um2": "µm²", "mm2": "mm²", "mm3": "mm³", "cm3": "cm³",
           "M": "M", "mM": "mM", "uM": "µM", "nM": "nM", "pM": "pM"}
 _AMOUNTS = {"g", "mg", "ug", "ng", "pg", "mol", "mmol", "umol", "nmol", "cells"}
 _VOLUMES = {"l": "L", "ml": "mL", "ul": "µL"}

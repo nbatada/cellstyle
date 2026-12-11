@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- Statistics on plots: `cs.plot(compare=, unit=, test=, fit=, corr=)`, `cs.compare`, `cs.caption`; R `compare_groups`, `figure_caption`.
+  Welch or paired t-test by default, Holm-adjusted exact P, n under each group, no P for non-replicates without `unit=`.
+- `cs.pl.pca`, `cs.pl.enrichment`, `cs.pl.dotplot(adata, markers, groupby=)`; R `pca_plot`, `enrichment_dotplot`.
+- `cs.pl.heatmap`: `col_annot`, `row_annot`, `split`, `row_split`, `cluster`, `zscore`, `label_rows`; `scale_label` is optional;
+  signed values use a diverging scale automatically; clipped limits warn and mark the colorbar instead of raising.
+  R `annotated_heatmap` (ComplexHeatmap).
+- Panels in a row with the same y label share their y range (`style_plot(share_y=False)` to opt out).
+- `cs.check` (alias of `check_plot`) adds RAINBOW_COLORMAP, BAR_NOT_FROM_ZERO, TOO_MANY_COLOURS, TOO_MANY_TRACKS,
+  SAME_QUANTITY_DIFFERENT_LIMITS and TEXT_TOO_SMALL.
+- Outward ticks; minor ticks only on log axes. Smaller median marker on swarms.
+- Liberation Sans (SIL OFL) is bundled, so layout is the same with or without Arial. scipy is now a dependency.
+- `cellstyle.__all__` lists the everyday surface only; older names remain importable. `llms.txt` guides agents.
+
 ## 0.4.0 — GitHub development source
 
 - Add paired observations, grouped swarms, boxes, violins, marker matrices, facets and forest plots for Python and R.

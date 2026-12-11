@@ -195,6 +195,7 @@ def pca(data, *, meta=None, color=None, shape=None, label=None, components=(1, 2
         ax.legend(handles=handles, title=color, loc="upper left", bbox_to_anchor=(1.02, 1), borderaxespad=0)
     if label or (label is None and len(x) <= 20):
         repel_labels([ax.text(px, py, str(name), fontsize=5.5, color="#404040") for px, py, name in zip(x, y, names)], ax)
+    ax.margins(.1)
     ax.set_aspect("equal", adjustable="datalim")
     ax.set(xlabel=f"PC{first + 1} ({ratio[first]:.0%} of variance)", ylabel=f"PC{second + 1} ({ratio[second]:.0%} of variance)")
     ax.locator_params(nbins=4)
