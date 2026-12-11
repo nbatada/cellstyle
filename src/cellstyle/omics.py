@@ -286,6 +286,7 @@ def enrichment(table, term, x, *, p=None, size=None, group=None, top=15, ax=None
         shown = {f"{float(f'{v:.2g}'):g}": v for v in np.linspace(amount.min(), amount.max(), 3)}
         handles = [Line2D([], [], ls="", marker="o", color="#606060", markeredgewidth=0, ms=np.sqrt(area(v)),
                           label=label) for label, v in shown.items()]
-        ax.legend(handles=handles, title=area_by, loc="lower left", bbox_to_anchor=(1.02, 0), borderaxespad=0,
+        # Below the colour bar, which keeps to the top 45% of the panel, so the two guides cannot meet.
+        ax.legend(handles=handles, title=area_by, loc="upper left", bbox_to_anchor=(1.02, .42), borderaxespad=0,
                   labelspacing=.6)
     return _finish(ax, owned, destination)
