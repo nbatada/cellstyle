@@ -50,3 +50,24 @@ def test_honeycomb_numeric_colour_and_dots_per_cells():
     assert "1 dot = 5 cells" in [t.get_text() for t in ax.texts] and "A" in [t.get_text() for t in ax.texts]
     assert cs.check(ax.figure)["status"] == "PASS"
     plt.close("all")
+
+
+def test_honeycomb_options_replicates_arrangement_outline_facets_marks():
+    cells = pd.DataFrame({"clone": list("AAAAAAAABBBBBBCCCCDD"), "arm": list("xxxxxxyyyyyyxxyyxyxy"),
+                          "donor": list("pqpqpqpqpqpqpqpqpqpq"), "time": ["d0", "d7"] * 10,
+                          "cdr3": list("aaaaaaaabbbbbbccccdd"), "solo": [True] + [False] * 19})
+    ax = cs.pl.honeycomb(cells, "clone", "arm", replicate="donor", outline="solo", balance=None, label_by="cdr3", mark={"Known": ["B"]})
+    assert [t.get_text() for t in ax.get_legend().get_texts()] == ["x (10)", "y (10)", "p", "q", "Solo", "Known"]
+    dots = ax.collections[0]
+    assert len({tuple(c) for c in dots.get_facecolor()}) == 4 and sorted(dots.get_linewidths())[-2:] == [0, .4]
+    assert {"a", "b"} <= {t.get_text() for t in ax.texts} and len(ax.patches) == 1
+    assert "Shades within a colour: Donor p, q" in cs.caption(ax.figure)
+    by = cs.pl.honeycomb(cells, "clone", "arm", arrange="bias", label=0, balance=None).collections[0].get_offsets()
+    assert by[:8, 0].mean() < by[14:20, 0].mean()
+    with pytest.raises(ValueError, match="two colour"):
+        cs.pl.honeycomb(cells.assign(arm=list("xyz" * 6 + "xy")), "clone", "arm", arrange="bias")
+    assert cs.pl.honeycomb(cells, "clone", "arm", arrange={"A": "one", "B": "two"}, label=0)
+    axes = cs.pl.honeycomb(cells, "clone", "arm", facet="time", label=0)
+    assert [a.get_title() for a in axes] == ["d0", "d7"]
+    assert np.allclose(axes[0].collections[0].get_offsets()[:1], axes[1].collections[0].get_offsets()[:1], atol=3)
+    plt.close("all")
