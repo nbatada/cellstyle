@@ -11,6 +11,8 @@ from matplotlib.collections import PathCollection
 from matplotlib.layout_engine import ConstrainedLayoutEngine
 from matplotlib.ticker import FuncFormatter
 
+from .labelfit import fit_tick_labels
+
 
 def _ticklabels(axis):
     low, high = sorted(axis.get_view_interval())
@@ -82,7 +84,10 @@ def correct_layout(figure):
         return
     if len(figure.axes) > 1 and not isinstance(figure.get_layout_engine(), ConstrainedLayoutEngine):
         return
-    figure.canvas.draw()
+    with warnings.catch_warnings():
+        # Unfitted long labels can leave no room for the axes until they are fitted below.
+        warnings.filterwarnings("ignore", "constrained_layout not applied")
+        figure.canvas.draw()
     for ax in figure.axes:
         if ax.get_visible() and ax.name == 'rectilinear' and getattr(ax, '_colorbar', None) is None:
             _correct_axes_layout(figure, ax)
@@ -111,6 +116,9 @@ def _correct_axes_layout(figure, ax):
                 figure.canvas.draw()
                 renderer = figure.canvas.get_renderer()
 
+    if fit_tick_labels(figure, ax, renderer):
+        figure.canvas.draw()
+        renderer = figure.canvas.get_renderer()
     labels = _ticklabels(ax.xaxis)
     if _overlap(_text_boxes(labels, renderer)) and all(label.get_rotation() == 0 for label in labels):
         # Wrap multiword categories onto two lines before rotating them.
@@ -135,6 +143,9 @@ def _correct_axes_layout(figure, ax):
             renderer = figure.canvas.get_renderer()
             if not _overlap(_text_boxes(labels, renderer)):
                 break
+        if fit_tick_labels(figure, ax, renderer):
+            figure.canvas.draw()
+            renderer = figure.canvas.get_renderer()
 
     _warn_if_clipped(figure, ax, renderer)
 

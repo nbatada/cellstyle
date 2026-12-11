@@ -1,0 +1,68 @@
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import pytest
+
+import cellstyle as cs
+
+TERMS = ["positive regulation of T cell activation (GO:0050870)",
+         "antigen processing and presentation of exogenous peptide antigen via MHC class II (GO:0019886)",
+         "HALLMARK_TNFA_SIGNALING_VIA_NFKB", "neutrophil degranulation (R-HSA-6798695)"]
+
+
+def test_abbreviate_go_and_msigdb_names():
+    assert cs.abbreviate(TERMS[0]) == "pos. reg. of T cell activation"
+    assert cs.abbreviate(TERMS[2]) == "TNFA SIGNALING VIA NFKB"
+    assert cs.abbreviate("negative regulation of intrinsic apoptotic signaling pathway") == \
+        "neg. reg. of intrinsic apoptotic signaling"
+
+
+def test_long_category_labels_fit_and_are_listed():
+    fig, ax = cs.figure("nature-single", 60)
+    ax.barh(range(len(TERMS)), [3, 5, 2, 4])
+    ax.set_yticks(range(len(TERMS)), TERMS)
+    cs.style_plot(fig)
+    renderer = fig.canvas.get_renderer()
+    assert all(label.get_window_extent(renderer).x0 >= 0 for label in ax.get_yticklabels())
+    table = cs.label_map(fig)
+    assert set(table["original"]) <= set(TERMS) and len(table)
+    assert all(label.get_text().count("\n") <= 2 for label in ax.get_yticklabels())
+    plt.close(fig)
+
+
+def test_plot_orders_by_value_flips_long_names_and_highlights():
+    data = pd.DataFrame({"cell": np.repeat(["Plasmacytoid dendritic cells", "Classical monocytes", "B"], 40),
+                         "score": np.repeat([0., 2., 1.], 40) + np.random.default_rng(0).normal(0, .1, 120)})
+    ax = cs.plot(data, "cell", "score", highlight=["Classical monocytes"])
+    labels = [t.get_text().replace("\n", " ") for t in ax.get_yticklabels()]
+    assert labels == ["Classical monocytes", "B", "Plasmacytoid dendritic cells"]
+    colours = {tuple(np.round(c.get_facecolor()[0][:3], 2)) for c in ax.collections if len(c.get_offsets())}
+    assert (.74, .74, .74) in colours and len(colours) == 2
+    with pytest.raises(ValueError, match="highlight"):
+        cs.plot(data, "cell", "score", highlight=["T cells"])
+    plt.close("all")
+
+
+def test_slide_sizes_thicken_marks_name_lines_and_headline():
+    fig, ax = cs.figure("slide-half")
+    for name in ("Donor 1", "Donor 2"):
+        ax.plot([0, 1, 2], np.arange(3) + len(ax.lines), marker="o", label=name)
+    ax.legend()
+    cs.headline(fig, "Response rises with dose", note="n = 2 donors")
+    cs.style_plot(fig)
+    assert ax.get_legend() is None and [t.get_text() for t in ax.texts] == ["Donor 1", "Donor 2"]
+    assert ax.lines[0].get_linewidth() == pytest.approx(2.5 * matplotlib.rcParamsDefault["lines.linewidth"])
+    assert ax.xaxis.label.get_fontsize() == 18 and not ax.spines["left"].get_visible()
+    assert fig._suptitle.get_text() == "Response rises with dose"
+    plt.close(fig)
+
+
+def test_check_flags_bars_of_means_and_styles_load():
+    fig, ax = plt.subplots()
+    ax.bar(["A", "B"], [1, 2], yerr=[.1, .2])
+    assert "BARS_HIDE_OBSERVATIONS" in {d["code"] for d in cs.check_plot(fig)["diagnostics"]}
+    plt.close(fig)
+    with plt.style.context("cellstyle.presentation"):
+        assert matplotlib.rcParams["axes.labelsize"] == 18

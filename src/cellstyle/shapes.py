@@ -30,7 +30,7 @@ def _readable_linear_ticks(values):
     return np.arange(first, last + step * .1, step)
 
 
-def _observed_distribution(kind, data, x, y, hue, palette, ax, output, recipe):
+def _observed_distribution(kind, data, x, y, hue, palette, ax, output, recipe, order=None, horizontal=False):
     _validate_recipe(recipe, verify=False)
     destination = _destination(output)
     keys = [x] if hue is None else [x, hue]
@@ -42,7 +42,7 @@ def _observed_distribution(kind, data, x, y, hue, palette, ax, output, recipe):
         raise ValueError("Supply a finite numeric measurement for each observation")
 
     color_by = x if hue is None else hue
-    groups = _category_order(data, x, None)
+    groups = _category_order(data, x, order)
     identities = _category_order(data, color_by, None)
     if palette is None:
         palette = dict(zip(identities, editorial_vivid(len(identities))))
@@ -53,8 +53,10 @@ def _observed_distribution(kind, data, x, y, hue, palette, ax, output, recipe):
     with theme_context("manuscript") if owned else nullcontext():
         if owned:
             _, ax = plt.subplots(layout="constrained")
-        grouping = dict(data=data, x=x, y=y, order=groups, hue=color_by,
-                        hue_order=identities, palette=palette, dodge=hue is not None, ax=ax)
+        # Long or many group names read better down the y axis than squeezed along x.
+        grouping = dict(data=data, x=y if horizontal else x, y=x if horizontal else y, order=groups, hue=color_by,
+                        hue_order=identities, palette=palette, dodge=hue is not None, ax=ax,
+                        orient="y" if horizontal else "x")
         # Swarm dodging uses a categorical width of 0.8. Keep summary centers aligned.
         if kind == "box":
             # Keep Seaborn's .8 dodge centers while matching R's .65/n boxes.
@@ -89,27 +91,27 @@ def _observed_distribution(kind, data, x, y, hue, palette, ax, output, recipe):
             ax.legend(title=hue, frameon=False, handlelength=1, handletextpad=.35,
                       loc="upper left", bbox_to_anchor=(1.02, 1), borderaxespad=0)
         if owned:
-            ax.set_yticks(_readable_linear_ticks(data[y]))
-            style_plot(ax, size_mm=(90, 60),
+            (ax.set_xticks if horizontal else ax.set_yticks)(_readable_linear_ticks(data[y]))
+            style_plot(ax, size_mm=(90, max(45, 15 + 7 * len(groups))) if horizontal else (90, 60),
                        output=destination, recipe=recipe)
         elif destination is not None:
             _save_figure(ax.figure, destination, recipe=recipe)
     return ax
 
 
-def boxplot(data, x, y, *, hue=None, palette=None, ax=None, output=None, recipe=None):
+def boxplot(data, x, y, *, hue=None, palette=None, order=None, horizontal=False, ax=None, output=None, recipe=None):
     """Draw median, quartiles and 1.5-IQR whiskers with every observation once.
 
     Supply one row per observation. Optional hue dodges subgroups at each x level.
     A named palette can extend the eight default colors.
     """
-    return _observed_distribution("box", data, x, y, hue, palette, ax, output, recipe)
+    return _observed_distribution("box", data, x, y, hue, palette, ax, output, recipe, order, horizontal)
 
 
-def violin(data, x, y, *, hue=None, palette=None, ax=None, output=None, recipe=None):
+def violin(data, x, y, *, hue=None, palette=None, order=None, horizontal=False, ax=None, output=None, recipe=None):
     """Draw equal-width KDEs bounded to each observed range and raw points.
 
     Width describes distribution shape within a group. Constant or singleton
     groups retain their observations where a density cannot be estimated.
     """
-    return _observed_distribution("violin", data, x, y, hue, palette, ax, output, recipe)
+    return _observed_distribution("violin", data, x, y, hue, palette, ax, output, recipe, order, horizontal)

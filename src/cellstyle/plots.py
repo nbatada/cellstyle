@@ -33,7 +33,8 @@ def _category_order(data, x, order):
     return categories
 
 
-def replicate_distribution(data, x, y, order=None, palette=None, ax=None, alpha=1, point_size=3.0, output=None, *, recipe=None):
+def replicate_distribution(data, x, y, order=None, palette=None, ax=None, alpha=1, point_size=3.0, output=None, *, recipe=None,
+                           horizontal=False):
     _validate_recipe(recipe, verify=False)
     destination = _destination(output)
     if not isinstance(data, pd.DataFrame) or x not in data or y not in data:
@@ -57,17 +58,20 @@ def replicate_distribution(data, x, y, order=None, palette=None, ax=None, alpha=
     with theme_context(mode) if owned else nullcontext():
         if owned:
             _, ax = plt.subplots()
-        sns.swarmplot(data=data, x=x, y=y, order=cats, hue=x, hue_order=cats, palette=palette,
-                      legend=False, size=point_size, alpha=alpha, linewidth=0, ax=ax)
+        sns.swarmplot(data=data, x=y if horizontal else x, y=x if horizontal else y, order=cats, hue=x, hue_order=cats,
+                      palette=palette, legend=False, size=point_size, alpha=alpha, linewidth=0, ax=ax,
+                      orient="y" if horizontal else "x")
         for category, label in zip(cats, pd.Index(cats).astype(str)):
             values = data.loc[data[x] == category, y].to_numpy(dtype=float)
             if len(values):
-                position = ax.convert_xunits(label)
+                position = (ax.convert_yunits if horizontal else ax.convert_xunits)(label)
                 q1, median, q3 = np.quantile(values, (.25, .5, .75))
-                ax.vlines(position, q1, q3, color="#202020", lw=1.6, zorder=10)
-                ax.scatter(position, median, s=36, facecolor="white", edgecolor="#202020", lw=1.1, zorder=11)
+                (ax.hlines if horizontal else ax.vlines)(position, q1, q3, color="#202020", lw=1.6, zorder=10)
+                ax.scatter(*((median, position) if horizontal else (position, median)), s=36, facecolor="white",
+                           edgecolor="#202020", lw=1.1, zorder=11)
     if owned and mode == "manuscript":
-        style_plot(ax, size_mm=(max(90, 90 + 15 * (len(cats) - 3)), 60), output=destination, recipe=recipe)
+        style_plot(ax, size_mm=(90, max(45, 15 + 7 * len(cats))) if horizontal else
+                   (max(90, 90 + 15 * (len(cats) - 3)), 60), output=destination, recipe=recipe)
     elif destination is not None:
         _save_figure(ax.figure, destination, recipe=recipe)
     return ax
