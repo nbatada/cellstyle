@@ -26,3 +26,6 @@ stopifnot(length(ggplot2::ggplot_build(confounded)$plot$scales$get_scales("fill"
 stopifnot(inherits(try(honeycomb(cells, "clone", "arm", order = "x"), silent = TRUE), "try-error"),
           inherits(try(honeycomb(cells, "clone", "arm", palette = c(x = "#000000")), silent = TRUE), "try-error"),
           inherits(try(honeycomb(data.frame(g = "A", arm = letters[1:9]), "g", "arm", min_size = 1), silent = TRUE), "try-error"))
+empty <- honeycomb(data.frame(g = rep(c("A", "B"), c(100, 2)), arm = "x", t = rep(c("x", "y"), c(100, 2))), "g", "arm",
+                   facet = "t", balance = NULL, top = 1, label = 0)
+stopifnot(nrow(ggplot2::ggplot_build(empty)$layout$layout) == 2)

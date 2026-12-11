@@ -224,7 +224,7 @@ honeycomb <- function(data, group, color, replicate = NULL, outline = NULL, face
              if (per > 1) sprintf("1 dot = %s cells", format(per, big.mark = ",")),
              if (hidden) sprintf("%s smaller groups not shown", format(hidden, big.mark = ",")),
              if (identical(arrange, "bias")) sprintf("\u2190 %s-enriched   %s-enriched \u2192", levels[1], levels[2]))
-  if (!is.null(facet)) p <- p + ggplot2::facet_wrap(ggplot2::vars(.data$panel), nrow = 1)
+  if (!is.null(facet)) p <- p + ggplot2::facet_wrap(ggplot2::vars(.data$panel), nrow = 1, drop = FALSE)
   p <- p + ggplot2::labs(x = NULL, y = NULL, caption = if (length(notes)) paste(notes, collapse = "\n")) +
     theme_cellstyle("manuscript")
   attr(p, "cellstyle_theme") <- ggplot2::theme(legend.key.size = ggplot2::unit(2.5, "mm"), axis.line = ggplot2::element_blank(), axis.text = ggplot2::element_blank(), axis.ticks = ggplot2::element_blank(),
