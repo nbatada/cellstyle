@@ -199,7 +199,7 @@ def _thicken(ax, scale):
         line.set_markersize(line.get_markersize() * scale)
     for patch in ax.patches:
         patch.set_linewidth(patch.get_linewidth() * scale)
-    for text in ax.texts:
+    for text in [text for text in ax.texts if not getattr(text, "_cellstyle_final", False)]:
         text.set_fontsize(text.get_fontsize() * scale)
     # Legend keys drawn from proxies (e.g. a dot-size guide) must keep matching the data they encode.
     legend = ax.get_legend()

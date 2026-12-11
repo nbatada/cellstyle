@@ -88,7 +88,7 @@ def panels(layout, size="nature-double", height_mm=None):
         _prepare(ax, roles)
         ax.annotate(letter, (0, 1), xycoords=lambda renderer, ax=ax: ax.get_tightbbox(renderer, bbox_extra_artists=[]),
                     ha="right", va="bottom", fontsize=roles["letter"], fontweight="bold", family=family,
-                    annotation_clip=False)
+                    annotation_clip=False)._cellstyle_final = True
     return fig, axes
 
 
@@ -127,7 +127,8 @@ def colorbar(mappable, ax, label, extend="neither"):
     bar = ax.figure.colorbar(mappable, cax=ax.inset_axes([2 * scale, -height, 1.5 * scale, height], transform=corner), extend=extend)
     if type(mappable.norm) is Normalize:
         bar.locator = MaxNLocator(nbins=3)
-    bar.formatter = FuncFormatter(lambda value, _: f"{value:g}")
+    else:
+        bar.formatter = FuncFormatter(lambda value, _: f"{value:g}")
     bar.update_ticks()
     bar.outline.set_linewidth(.5 * scale)
     bar.ax.tick_params(labelsize=roles["legend.fontsize"], direction="out", length=1.5 * scale, width=.5 * scale,

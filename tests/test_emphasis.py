@@ -149,3 +149,15 @@ def test_restyling_a_slide_keeps_its_gridlines():
     cs.style_plot(fig)
     assert any(line.get_visible() for line in ax.yaxis.get_gridlines())
     plt.close(fig)
+
+
+def test_slide_panel_letters_keep_their_size_and_colorbars_keep_precision():
+    fig, axes = cs.panels("ab", size="slide")
+    image = axes["a"].imshow([[10000.001, 10000.003]])
+    bar = cs.colorbar(image, axes["a"], "Score")
+    cs.style_plot(fig)
+    assert [t.get_fontsize() for t in axes["a"].texts] == [fig._cellstyle_roles["letter"]]
+    fig.canvas.draw()
+    labels = [t.get_text() for t in bar.ax.get_yticklabels()]
+    assert len(set(labels)) == len(labels)
+    plt.close(fig)
