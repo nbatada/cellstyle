@@ -168,7 +168,7 @@ def plot(data, x, y, *, hue=None, pair=None, highlight=None, compare=None, unit=
     from . import stats
     from . import pl
     from .styling import _destination, _save_figure, style_plot
-    grouped = not pd.api.types.is_numeric_dtype(data[x]) or data[x].nunique() <= 8
+    grouped = not pd.api.types.is_numeric_dtype(data[x]) or (data[x].nunique() <= 8 and fit is None and corr is None)
     if not grouped:
         if not np.isfinite(data[[x, y]].to_numpy(dtype=float)).all():
             raise ValueError(f"{x} and {y} must contain only finite measurements")

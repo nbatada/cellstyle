@@ -1,0 +1,49 @@
+options(device = function(...) grDevices::pdf(NULL))
+library(cellstyle)
+library(ggplot2)
+
+set.seed(1)
+d <- data.frame(arm = factor(rep(c("Vehicle", "Low", "High"), each = 6), c("Vehicle", "Low", "High")),
+                value = c(rnorm(6, 10, 2), rnorm(6, 13, 2), rnorm(6, 20, 2)))
+p <- compare_groups(replicate_distribution(d, "arm", "value"), d, "arm", "value")
+s <- attr(p, "cellstyle_stats")
+welch <- t.test(d$value[d$arm == "Vehicle"], d$value[d$arm == "Low"])$p.value
+stopifnot(nrow(s) == 3L, isTRUE(all.equal(s$p[1], welch)), isTRUE(all.equal(s$p_adjusted, p.adjust(s$p, "holm"))),
+          grepl("^Two-sided Welch's t-test with Holm adjustment for 3 comparisons; n = 6, 6 and 6", figure_caption(p)))
+built <- ggplot_build(p)
+stopifnot(identical(as.vector(built$layout$panel_scales_x[[1]]$get_labels()), c("Vehicle\nn = 6", "Low\nn = 6", "High\nn = 6")))
+
+cells <- data.frame(condition = rep(c("Control", "Treated"), each = 600), donor = rep(rep(letters[1:4], each = 150), 2), score = rnorm(1200))
+cells$donor <- paste0(substr(cells$condition, 1, 1), cells$donor)
+base <- box_distribution(cells, "condition", "score")
+refused <- tryCatch(compare_groups(base, cells, "condition", "score"), warning = function(w) conditionMessage(w))
+stopifnot(is.character(refused), grepl("independent replicates", refused))
+per_donor <- aggregate(score ~ condition + donor, cells, mean)
+tested <- compare_groups(replicate_distribution(per_donor, "condition", "score"), cells, "condition", "score", unit = "donor")
+stopifnot(attr(tested, "cellstyle_stats")$n_a == 4L, grepl("donor", figure_caption(tested)))
+
+x <- runif(25, 0, 10)
+f <- quantitative_scatter(data.frame(time = x, signal = 3 * x + rnorm(25, 0, 2)), "time", "signal", fit = TRUE)
+stopifnot(attr(f, "cellstyle_stats")$r_squared > .8, grepl("slope", figure_caption(f)))
+
+m <- matrix(rnorm(400), 10, 40, dimnames = list(paste0("S", 1:10), paste0("g", 1:40)))
+m[1:5, 1:10] <- m[1:5, 1:10] + 4
+meta <- data.frame(condition = rep(c("A", "B"), each = 5), row.names = rownames(m))
+pc <- pca_plot(m, meta, colour = "condition")
+ratio <- attr(pc, "cellstyle_pca")$variance_ratio
+stopifnot(identical(pc$labels$x, sprintf("PC1 (%.0f%% of variance)", 100 * ratio[1])), inherits(pc$coordinates, "CoordFixed"))
+
+terms <- c("positive regulation of T cell activation (GO:0050870)", "ribosome biogenesis (GO:0042254)",
+           "antigen processing and presentation of exogenous peptide antigen via MHC class II (GO:0019886)")
+e <- data.frame(Description = terms, GeneRatio = c("12/200", "30/200", "8/200"), p.adjust = c(1e-6, 1e-3, 1e-9), Count = c(12, 30, 8))
+dot <- enrichment_dotplot(e, "Description", "GeneRatio", p = "p.adjust", size = "Count")
+labels <- ggplot_build(dot)$layout$panel_scales_y[[1]]$get_labels()
+stopifnot(length(labels) == 3L, all(lengths(strsplit(labels, "\n")) <= 2L), any(grepl("pos. reg. of", labels)))
+
+if (requireNamespace("ComplexHeatmap", quietly = TRUE) && requireNamespace("circlize", quietly = TRUE)) {
+  h <- matrix(rnorm(180), 20, 9, dimnames = list(paste0("G", 1:20), paste0("S", 1:9)))
+  a <- data.frame(subtype = rep(c("X", "Y", "Z"), each = 3), mutant = rep(c(TRUE, FALSE, TRUE), 3), age = 31:39,
+                  sex = rep(c("F", "M", "F"), 3), row.names = colnames(h))
+  heat <- annotated_heatmap(h, col_annot = a, split = "subtype", zscore = "rows", cluster = TRUE, label_rows = c("G3", "G9"))
+  stopifnot(inherits(heat, "Heatmap"), identical(names(heat@top_annotation@anno_list), c("mutant", "age", "sex")))
+}

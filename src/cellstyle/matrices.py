@@ -274,7 +274,7 @@ def _tracks(ax, annotation, centres, side, colours, palette, size):
             track.texts[0].set_text(f"{_readable(str(name))} ({low:g}–{high:g})")
         else:
             ordered = isinstance(values.dtype, pd.CategoricalDtype) and values.cat.ordered
-            levels = list(values.cat.categories) if isinstance(values.dtype, pd.CategoricalDtype) else list(pd.unique(values.dropna()))
+            levels = list(values.cat.categories) if isinstance(values.dtype, pd.CategoricalDtype) else sorted(pd.unique(values.dropna()), key=str)
             if ordered:
                 shades = dict(zip(levels, plt.get_cmap("Greys")(np.linspace(.25, .9, len(levels)))))
             else:

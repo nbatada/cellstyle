@@ -1,0 +1,170 @@
+import warnings
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import pytest
+from scipy import stats as st
+
+import cellstyle as cs
+from cellstyle.stats import format_p, holm
+
+
+@pytest.fixture
+def groups():
+    rng = np.random.default_rng(0)
+    data = pd.DataFrame({"arm": np.repeat(["Vehicle", "Low", "High"], 6),
+                         "value": np.concatenate([rng.normal(10, 2, 6), rng.normal(13, 2, 6), rng.normal(20, 2, 6)])})
+    data["arm"] = pd.Categorical(data["arm"], ["Vehicle", "Low", "High"])
+    return data
+
+
+def test_exact_p_and_holm():
+    assert format_p(.0123) == "P = 0.012"
+    assert format_p(.0499) == "P = 0.0499"
+    assert format_p(3.2e-5) == "P = 3 × 10$^{-5}$"
+    assert np.allclose(holm([.01, .04, .03]), [.03, .06, .06])
+
+
+def test_compare_draws_adjusted_welch_tests_and_n(groups):
+    ax = cs.plot(groups, "arm", "value", compare=True)
+    table = ax.cellstyle_stats
+    a, b = (groups.loc[groups.arm == level, "value"] for level in ("Vehicle", "Low"))
+    assert np.isclose(table.p[0], st.ttest_ind(a, b, equal_var=False).pvalue)
+    assert np.allclose(table.p_adjusted, holm(table.p))
+    assert [tick.get_text() for tick in ax.get_xticklabels()] == ["Vehicle\nn = 6", "Low\nn = 6", "High\nn = 6"]
+    assert sum(text.get_text().startswith("P") for text in ax.texts) == 3
+    assert cs.caption(ax.figure).startswith("Two-sided Welch's t-test with Holm adjustment for 3 comparisons; n = 6, 6 and 6")
+    assert cs.check(ax.figure)["status"] == "PASS"
+    plt.close(ax.figure)
+
+
+def test_reference_comparisons_and_paired_test(groups):
+    ax = cs.plot(groups, "arm", "value", compare="Vehicle")
+    assert list(ax.cellstyle_stats.group_b) == ["Low", "High"]
+    plt.close(ax.figure)
+    paired = groups.assign(mouse=np.tile(np.arange(6), 3)).query("arm != 'Low'")
+    paired["arm"] = paired["arm"].cat.remove_unused_categories()
+    ax = cs.plot(paired, "arm", "value", pair="mouse", compare=True)
+    wide = paired.pivot(index="mouse", columns="arm", values="value")
+    assert np.isclose(ax.cellstyle_stats.p[0], st.ttest_rel(wide["Vehicle"], wide["High"]).pvalue)
+    plt.close(ax.figure)
+
+
+def test_cells_are_not_replicates_without_unit():
+    rng = np.random.default_rng(1)
+    cells = pd.DataFrame({"condition": np.repeat(["Control", "Treated"], 600), "donor": np.tile(np.repeat(list("abcd"), 150), 2),
+                          "score": rng.normal(0, 1, 1200)})
+    cells["donor"] = cells["condition"].str[0] + cells["donor"]
+    with pytest.warns(UserWarning, match="independent replicates"):
+        ax = cs.plot(cells, "condition", "score", compare=True)
+    assert not any(text.get_text().startswith("P") for text in ax.texts)
+    plt.close(ax.figure)
+    ax = cs.plot(cells, "condition", "score", compare=True, unit="donor")
+    assert list(ax.cellstyle_stats[["n_a", "n_b"]].iloc[0]) == [4, 4]
+    assert len(ax.collections[0].get_offsets()) == 4  # one point per donor, not per cell
+    assert "donor" in cs.caption(ax.figure)
+    plt.close(ax.figure)
+
+
+def test_fewer_than_three_replicates_are_not_tested(groups):
+    with pytest.warns(UserWarning, match="fewer than three"):
+        ax = cs.plot(groups.groupby("arm", observed=True).head(2), "arm", "value", compare=True)
+    assert ax.cellstyle_stats.empty
+    plt.close(ax.figure)
+
+
+def test_linear_fit_reports_r_squared_and_dose_response_reports_ec50():
+    rng = np.random.default_rng(2)
+    x = rng.uniform(0, 10, 25)
+    data = pd.DataFrame({"time_h": x, "signal": 3 * x + rng.normal(0, 2, 25)})
+    ax = cs.plot(data, "time_h", "signal", fit="linear")
+    result = st.linregress(data.time_h, data.signal)
+    assert np.isclose(ax.cellstyle_stats.r_squared[0], result.rvalue ** 2)
+    assert any("R$^2$" in text.get_text() for text in ax.texts) and "slope" in cs.caption(ax.figure)
+    plt.close(ax.figure)
+    dose = np.repeat(10.0 ** np.arange(-3, 3), 3)
+    response = 5 + 90 / (1 + (.5 / dose)) + rng.normal(0, 2, len(dose))
+    ax = cs.plot(pd.DataFrame({"dose_uM": dose, "response": response}), "dose_uM", "response", fit="dose-response")
+    assert ax.get_xscale() == "log" and .3 < ax.cellstyle_stats.ec50[0] < .8
+    plt.close(ax.figure)
+
+
+def test_pca_labels_variance_and_uses_equal_scaling():
+    rng = np.random.default_rng(3)
+    matrix = pd.DataFrame(rng.normal(0, 1, (10, 40)), index=[f"S{i}" for i in range(10)])
+    matrix.iloc[:5, :10] += 4
+    meta = pd.DataFrame({"condition": ["A"] * 5 + ["B"] * 5}, index=matrix.index)
+    ax = cs.pl.pca(matrix, meta=meta, color="condition")
+    ratio = ax.cellstyle_pca["variance_ratio"]
+    centred = matrix - matrix.mean()
+    expected = np.linalg.svd(centred, compute_uv=False) ** 2
+    assert np.isclose(ratio.iloc[0], expected[0] / expected.sum())
+    assert ax.get_xlabel() == f"PC1 ({ratio.iloc[0]:.0%} of variance)" and ax.get_aspect() == 1
+    assert "10 samples on 40 features" in cs.caption(ax.figure)
+    plt.close(ax.figure)
+
+
+def test_heatmap_split_tracks_and_marked_rows():
+    rng = np.random.default_rng(4)
+    matrix = pd.DataFrame(rng.normal(0, 1, (60, 9)), index=[f"G{i}" for i in range(60)], columns=[f"S{i}" for i in range(9)])
+    annotation = pd.DataFrame({"subtype": np.repeat(["X", "Y", "Z"], 3), "mutant": [True, False] * 4 + [True],
+                               "age": np.arange(9) + 30, "sex": ["F", "M", "F"] * 3}, index=matrix.columns)
+    ax = cs.pl.heatmap(matrix, zscore="rows", col_annot=annotation, split="subtype", cluster=True, label_rows=["G3", "G40"])
+    assert len(ax.images) == 3  # one block per subtype, no subtype colour track
+    assert ax._cellstyle_tracks == 3 and len(ax.get_yticklabels()) == 0
+    assert {text.get_text() for text in ax.texts} >= {"X", "Y", "Z", "G3", "G40"}
+    legend = [text.get_text() for text in ax.get_legend().get_texts()]
+    assert legend == ["Sex", "F", "M"]  # yes/no and numeric tracks need no legend
+    assert ax.images[0].norm.vmin == -ax.images[0].norm.vmax
+    plt.close(ax.figure)
+
+
+def test_enrichment_fits_long_terms_and_groups():
+    terms = ["positive regulation of T cell activation (GO:0050870)", "ribosome biogenesis (GO:0042254)",
+             "antigen processing and presentation of exogenous peptide antigen via MHC class II (GO:0019886)"]
+    table = pd.DataFrame({"Description": terms, "GeneRatio": ["12/200", "30/200", "8/200"], "p.adjust": [1e-6, 1e-3, 1e-9],
+                          "Count": [12, 30, 8]})
+    ax = cs.pl.enrichment(table, "Description", "GeneRatio", p="p.adjust", size="Count")
+    assert ax.get_xlabel() == "Gene ratio" and len(ax.get_yticklabels()) == 3
+    assert cs.check(ax.figure)["status"] == "PASS"
+    plt.close(ax.figure)
+    grouped = pd.concat([table.assign(cluster=name) for name in ("NK", "B cell")])
+    ax = cs.pl.enrichment(grouped, "Description", "GeneRatio", p="p.adjust", group="cluster")
+    assert [tick.get_text() for tick in ax.get_xticklabels()] == ["NK", "B cell"]
+    plt.close(ax.figure)
+
+
+def test_panels_in_a_row_share_the_y_range_and_check_flags_unequal_ranges():
+    fig, axes = cs.panels("ab", size=(120, 50))
+    axes["a"].plot([0, 1], [0, 10]); axes["b"].plot([0, 1], [5, 40])
+    for ax in axes.values():
+        ax.set_ylabel("Signal (a.u.)")
+    assert "SAME_QUANTITY_DIFFERENT_LIMITS" in {d["code"] for d in cs.check(fig)["diagnostics"]}
+    cs.style_plot(fig)
+    assert axes["a"].get_ylim() == axes["b"].get_ylim() and axes["b"].get_ylabel() == ""
+    assert "SAME_QUANTITY_DIFFERENT_LIMITS" not in {d["code"] for d in cs.check(fig)["diagnostics"]}
+    plt.close(fig)
+
+
+def test_check_flags_rainbow_and_truncated_bars():
+    fig, ax = plt.subplots()
+    ax.bar(["a", "b"], [10, 12]); ax.set_ylim(9, 13)
+    ax.imshow([[0, 1]], cmap="jet")
+    codes = {d["code"] for d in cs.check(fig)["diagnostics"]}
+    assert {"RAINBOW_COLORMAP", "BAR_NOT_FROM_ZERO"} <= codes
+    plt.close(fig)
+
+
+def test_dotplot_summarises_anndata_with_marker_groups():
+    anndata = pytest.importorskip("anndata")
+    rng = np.random.default_rng(5)
+    adata = anndata.AnnData(rng.poisson(1, (60, 4)).astype(float), obs=pd.DataFrame({"cell_type": ["T", "B", "NK"] * 20},
+                            index=[f"c{i}" for i in range(60)]), var=pd.DataFrame(index=["CD3E", "MS4A1", "NKG7", "LYZ"]))
+    ax = cs.pl.dotplot(adata, {"Lymphoid": ["CD3E", "MS4A1", "NKG7"], "Myeloid": ["LYZ"]}, groupby="cell_type")
+    assert [tick.get_text() for tick in ax.get_xticklabels()] == ["CD3E", "MS4A1", "NKG7", "LYZ"]
+    assert ax.get_xticks()[3] - ax.get_xticks()[2] > 1  # gap between marker groups
+    assert {"Lymphoid", "Myeloid"} <= {text.get_text() for text in ax.texts}
+    plt.close(ax.figure)
