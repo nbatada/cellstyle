@@ -192,7 +192,7 @@ def pca(data, *, meta=None, color=None, shape=None, label=None, components=(1, 2
         for marker, batch in zip(_MARKERS, shapes):
             mask = np.ones(len(x), bool) if level is None else (meta[color] == level).to_numpy()
             mask = mask & (True if batch is None else (meta[shape] == batch).to_numpy())
-            ax.scatter(x[mask], y[mask], s=14, marker=marker, color=palette[level], linewidths=0, zorder=3)
+            ax.scatter(x[mask], y[mask], s=14, marker=marker, color=palette[level], linewidths=0, zorder=3)._cellstyle_group = level
         members = np.ones(len(x), bool) if level is None else (meta[color] == level).to_numpy()
         if ellipse and members.sum() >= 5:
             from matplotlib.patches import Ellipse
@@ -200,7 +200,7 @@ def pca(data, *, meta=None, color=None, shape=None, label=None, components=(1, 2
             width, height = 2 * np.sqrt(eigenvalues * 5.991)  # chi-square 95% quantile, 2 d.f.
             ax.add_patch(Ellipse((x[members].mean(), y[members].mean()), width, height,
                                  angle=np.degrees(np.arctan2(*eigenvectors[::-1, 0])), facecolor="none",
-                                 edgecolor=palette[level], linewidth=.5))
+                                 edgecolor=palette[level], linewidth=.5))._cellstyle_group = level
     handles = [] if color is None else [Line2D([], [], ls="", marker="o", ms=3.5, color=palette[level], label=str(level))
                                         for level in colors]
     if shape is not None:

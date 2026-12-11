@@ -151,6 +151,11 @@ def apply_colors(figure):
         for handle, label in zip(*ax.get_legend_handles_labels()):
             if label in colors and _hex(_look(handle)) != GREY:
                 _paint(handle, colors[label])
+        # Unlabelled artists drawn for one group (PCA points, ellipses) follow that group's colour.
+        for artist in [*ax.collections, *ax.patches]:
+            group = getattr(artist, "_cellstyle_group", None)
+            if group is not None and str(group) in colors:
+                _paint(artist, colors[str(group)])
         names = [tick.get_text() for tick in ax.get_xticklabels()]
         for bars in ax.containers:
             if hasattr(bars, "patches") and len(bars.patches) == len(names) and bars.get_label().startswith("_"):

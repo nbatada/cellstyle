@@ -863,3 +863,23 @@ def test_side_by_side_panels_with_fixed_ticks_are_labelled_across_the_shared_ran
     cs.style_plot(fig)
     assert max(axes["a"].get_yticks()) >= 80 and list(axes["a"].get_yticks()) == list(axes["b"].get_yticks())
     plt.close(fig)
+
+
+def test_pca_points_and_ellipses_follow_a_theme_loaded_later(tmp_path):
+    from matplotlib.colors import to_hex
+    rng = np.random.default_rng(3)
+    matrix = pd.DataFrame(rng.normal(size=(12, 20)), index=[f"s{i}" for i in range(12)])
+    meta = pd.DataFrame({"arm": ["Treated", "Control"] * 6}, index=matrix.index)
+    ax = cs.pl.pca(matrix, meta=meta, color="arm", ellipse=True)
+    path = tmp_path / "cellstyle.json"
+    path.write_text(json.dumps({"colors": {"Treated": "#009e73"}}))
+    cs.use_project(path)
+    try:
+        cs.restyle(ax.figure)
+        points = [c for c in ax.collections if getattr(c, "_cellstyle_group", None) == "Treated"]
+        ellipses = [p for p in ax.patches if getattr(p, "_cellstyle_group", None) == "Treated"]
+        assert points and all(to_hex(c.get_facecolor()[0]) == "#009e73" for c in points)
+        assert ellipses and all(to_hex(p.get_edgecolor()) == "#009e73" for p in ellipses)
+    finally:
+        cs.use_project(None)
+        plt.close(ax.figure)
