@@ -630,3 +630,22 @@ def test_heatmap_tracks_use_theme_colours_like_their_legend(response_theme):
     track = {matplotlib.colors.to_hex(patch.get_facecolor()) for child in ax.child_axes for patch in child.patches}
     assert track == {"#009e73", "#cc79a7", "#e69f00"}
     plt.close(ax.figure)
+
+
+def test_shared_ticks_reach_the_tallest_panel_and_nested_pairs_use_unit_means():
+    rng = np.random.default_rng(4)
+    small = pd.DataFrame({"g": np.repeat(["a", "b"], 6), "Signal": rng.uniform(2, 10, 12)})
+    fig, axes = cs.panels("ab", size=(120, 50))
+    cs.plot(small, "g", "Signal", ax=axes["a"], compare=True)
+    axes["b"].plot([0, 1], [0, 100])
+    axes["b"].set_ylabel("Signal")
+    cs.style_plot(fig)
+    assert max(axes["a"].get_yticks()) >= 80 and len(axes["a"].get_yticks()) < 12
+    plt.close(fig)
+    wells = pd.DataFrame({"time": np.tile(["pre", "post"], 30), "donor": np.repeat(list("abc"), 20),
+                          "well": np.repeat(np.arange(30), 2), "v": rng.normal(size=60) + np.tile([0, 1], 30)})
+    fig, ax = plt.subplots()
+    ax.scatter(wells["time"], wells["v"])
+    table = cs.compare(ax, wells, "time", "v", unit="donor", pair="well")
+    assert table.n_a[0] == 3
+    plt.close(fig)

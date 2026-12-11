@@ -69,3 +69,9 @@ logged <- ggplot2::ggplot_build(f + ggplot2::scale_y_log10())
 line <- logged$data[[length(logged$data) - 1L]]
 model <- stats::lm(signal ~ time, f$data)
 stopifnot(isTRUE(all.equal(10^line$y, unname(stats::predict(model, data.frame(time = line$x))), tolerance = 1e-6)))
+# Matched wells nested in donors are tested as donors, not wells.
+set.seed(4)
+wells <- data.frame(time = rep(c("pre", "post"), 30), donor = rep(c("a", "b", "c"), each = 20), well = rep(1:30, each = 2),
+                    v = rnorm(60) + rep(c(0, 1), 30))
+nested <- compare_groups(ggplot2::ggplot(wells, ggplot2::aes(time, v)) + ggplot2::geom_point(), wells, "time", "v", unit = "donor", pair = "well")
+stopifnot(all(attr(nested, "cellstyle_stats")[c("n_a", "n_b")] == 3))

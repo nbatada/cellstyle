@@ -64,6 +64,8 @@ def compare(ax, data, x, y, *, pairs=True, unit=None, pair=None, test=None):
     if test not in TESTS or (pair is None) != (test in ("welch", "mann-whitney")):
         raise ValueError(f"test must be one of {list(TESTS)}, and paired tests need pair=")
     by = pair if pair is not None else unit
+    if pair is not None and unit is not None and data[unit].nunique() < data[pair].nunique():
+        by = unit  # matched measurements nested in fewer independent units: pair the unit means
     data = data.dropna(subset=[y])
     if by is not None:
         data = data.groupby([x, by], observed=True)[y].mean().reset_index()

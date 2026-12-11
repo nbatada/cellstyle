@@ -25,6 +25,8 @@ compare_groups <- function(plot, data, x, y, pairs = TRUE, unit = NULL, pair = N
   if (!test %in% names(tests) || is.null(pair) != (test %in% c("welch", "mann-whitney")))
     stop("test must be one of ", paste(names(tests), collapse = ", "), ", and paired tests need pair.", call. = FALSE)
   by <- if (!is.null(pair)) pair else unit
+  # Matched measurements nested in fewer independent units: pair the unit means.
+  if (!is.null(pair) && !is.null(unit) && length(unique(data[[unit]])) < length(unique(data[[pair]]))) by <- unit
   levels <- if (is.factor(data[[x]])) levels(droplevels(data[[x]])) else as.character(unique(data[[x]]))
   shown <- as.character(ggplot2::layer_scales(plot)$x$get_limits())
   levels <- c(intersect(shown, levels), setdiff(levels, shown))
@@ -32,7 +34,7 @@ compare_groups <- function(plot, data, x, y, pairs = TRUE, unit = NULL, pair = N
   if (!is.null(by)) data <- stats::aggregate(data[y], data[c(x, by)], mean)
   values <- lapply(stats::setNames(levels, levels), function(level) {
     rows <- as.character(data[[x]]) == level
-    if (is.null(pair)) data[[y]][rows] else stats::setNames(data[[y]][rows], data[[pair]][rows])
+    if (is.null(pair)) data[[y]][rows] else stats::setNames(data[[y]][rows], data[[by]][rows])
   })
   counts <- lengths(values)
   if (is.null(by) && max(counts) > max_replicates) {

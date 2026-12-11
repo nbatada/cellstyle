@@ -83,14 +83,17 @@ def _share_limits(figure):
         low, high = min(min(ax.get_ylim()) for ax in axes), max(max(ax.get_ylim()) for ax in axes)
         # Axes with comparison brackets end their axis line at the top of the measured range; keep that for all.
         bounded = [ax.get_yticks() for ax in axes if ax.spines["left"].get_bounds() is not None and len(ax.get_yticks()) > 1]
+        # Panels without brackets are labelled to the top of their own data, so the tallest panel sets the ticks.
+        bounded += [ticks for ticks in ([tick for tick in ax.get_yticks() if min(ax.get_ylim()) <= tick <= max(ax.get_ylim())]
+                                        for ax in axes if bounded and ax.spines["left"].get_bounds() is None) if len(ticks) > 1]
         first = min(axes, key=lambda ax: ax.get_subplotspec().colspan.start)
         for ax in axes:
             ax.set_ylim((high, low) if ax.yaxis.get_inverted() else (low, high))
             if bounded:
-                ticks = max(bounded, key=max)
+                ticks = np.asarray(max(bounded, key=max))
                 if ax.get_yscale() == "linear":
                     step = ticks[1] - ticks[0]
-                    ticks = np.arange(np.ceil(low / step) * step, ticks.max() + step / 2, step)
+                    ticks = np.arange(np.ceil(low / step) * step, max(ticks) + step / 2, step)
                     ax.set_yticks(ticks)
                 ax.spines["left"].set_bounds(low, ticks.max())
             if ax is not first:
