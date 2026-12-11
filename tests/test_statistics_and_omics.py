@@ -687,3 +687,11 @@ def test_group_axis_titles_are_hidden_unless_asked_for():
     ax = cs.plot(data, "visit", "IL-6 (pg/mL)")
     assert ax.xaxis.label.get_visible()  # numbered groups still need their title
     plt.close(ax.figure)
+
+
+def test_compare_keeps_the_explicit_palette():
+    from matplotlib.colors import to_hex
+    data = pd.DataFrame({"arm": np.repeat(["T", "C"], 6), "score": np.r_[np.linspace(2, 3, 6), np.linspace(6, 7, 6)]})
+    ax = cs.plot(data, "arm", "score", palette={"T": "#a100ff", "C": "#245577"}, compare=True)
+    assert {"#a100ff", "#245577"} <= {to_hex(color) for points in ax.collections for color in points.get_facecolors()}
+    plt.close(ax.figure)

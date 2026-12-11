@@ -222,7 +222,7 @@ def plot(data, x, y, *, hue=None, pair=None, palette=None, highlight=None, compa
         destination, owned = _destination(output), ax is None
         if owned:
             _, ax = figure((25 + 12 * data[x].nunique(), 60))
-        plot(data, x, y, pair=pair, highlight=highlight, ax=ax, _vertical=True)
+        plot(data, x, y, pair=pair, palette=palette, highlight=highlight, ax=ax, _vertical=True)
         stats.compare(ax, data, x, y, pairs=compare, unit=unit, pair=pair, test=test)
         if owned:
             style_plot(ax.figure, output=destination)
