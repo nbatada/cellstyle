@@ -168,6 +168,10 @@ def test_dotplot_summarises_anndata_with_marker_groups():
     assert ax.get_xticks()[3] - ax.get_xticks()[2] > 1  # gap between marker groups
     assert {"Lymphoid", "Myeloid"} <= {text.get_text() for text in ax.texts}
     plt.close(ax.figure)
+    ax = cs.pl.dotplot(adata, {"T": ["CD3E"], "B": ["MS4A1"]}, groupby="cell_type", column_order=["MS4A1", "CD3E"])
+    titles = {text.get_text(): text.xy[0] for text in ax.texts}
+    assert titles["B"] < titles["T"]  # group names follow their genes when columns are reordered
+    plt.close(ax.figure)
 
 
 def test_constant_groups_are_skipped_and_density_plots_keep_requested_statistics():

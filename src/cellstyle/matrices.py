@@ -151,6 +151,8 @@ def dotplot(
     if size_guide_unit not in {"percent", "fraction"}:
         raise ValueError("size_guide_unit must be 'percent' or 'fraction'")
     means = _ordered(_table(mean_expression, "mean_expression"), row_order, column_order)
+    if gene_groups is not None:
+        gene_groups = pd.Series(gene_groups, index=mean_expression.columns).loc[means.columns].to_numpy()
     fractions = _ordered(_table(fraction_positive, "fraction_positive"), row_order, column_order)
     if not means.index.equals(fractions.index) or not means.columns.equals(fractions.columns):
         raise ValueError("mean_expression and fraction_positive must have identical labels")
