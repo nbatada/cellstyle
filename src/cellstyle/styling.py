@@ -382,7 +382,7 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, d
     for ax in figure.axes:
         for axis in (ax.xaxis, ax.yaxis):
             names = [label.get_text().split("\n")[0] for label in axis.get_ticklabels() if label.get_text()]
-            if isinstance(axis.get_major_locator(), (FixedLocator, StrCategoryLocator)) and names \
+            if axis.get_scale() == "linear" and isinstance(axis.get_major_locator(), (FixedLocator, StrCategoryLocator)) and names \
                     and not any(re.fullmatch(r"[-−+]?[\d.,]+ ?%?", name) for name in names):
                 axis.label.set_visible(getattr(figure, "_cellstyle_group_titles", labelfit.GROUP_TITLES))
     correct_layout(figure)

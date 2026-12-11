@@ -693,6 +693,13 @@ def test_group_axis_titles_are_hidden_unless_asked_for():
     ax = cs.plot(data, "visit", "IL-6 (pg/mL)")
     assert ax.xaxis.label.get_visible()  # numbered groups still need their title
     plt.close(ax.figure)
+    fig, ax = cs.figure()
+    cs.plot(data.assign(**{"IL-6 (pg/mL)": 10.0 ** np.arange(10)}), "arm", "IL-6 (pg/mL)", ax=ax)
+    ax.set_yscale("log")
+    ax.set_yticks([1, 1e3, 1e6, 1e9])
+    cs.style_plot(fig)
+    assert ax.yaxis.label.get_visible() and not ax.xaxis.label.get_visible()
+    plt.close(fig)
 
 
 def test_compare_keeps_the_explicit_palette():
