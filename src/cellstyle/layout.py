@@ -124,7 +124,7 @@ def _correct_axes_layout(figure, ax):
         # Wrap multiword categories onto two lines before rotating them.
         formatter = ax.xaxis.get_major_formatter()
         ax.xaxis.set_major_formatter(FuncFormatter(lambda value, position: textwrap.fill(
-            formatter(value, position), max(6, (len(formatter(value, position)) + 1) // 2), break_long_words=False)))
+            str(formatter(value, position)), max(6, (len(str(formatter(value, position))) + 1) // 2), break_long_words=False)))
         figure.canvas.draw()
         renderer = figure.canvas.get_renderer()
         labels = _ticklabels(ax.xaxis)

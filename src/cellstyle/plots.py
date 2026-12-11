@@ -76,7 +76,7 @@ def replicate_distribution(data, x, y, order=None, palette=None, ax=None, alpha=
                            edgecolor="#000000", lw=.8, zorder=11)
     if owned and mode == "manuscript":
         style_plot(ax, size_mm=(90, max(45, 15 + 7 * len(cats))) if horizontal else
-                   (max(90, 90 + 15 * (len(cats) - 3)), 60), output=destination, recipe=recipe)
+                   (24 + 11 * len(cats), 60), output=destination, recipe=recipe)
     elif destination is not None:
         _save_figure(ax.figure, destination, recipe=recipe)
     return ax

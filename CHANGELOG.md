@@ -16,6 +16,9 @@
   a label, "short" (default) abbreviates and drops filler ("T cell activation" to "T activation") only when a label
   does not fit, "lineage" writes cell types lineage first with the state in brackets ("CD8 T (exhausted)").
 - Text, ticks and axis lines are black instead of dark grey.
+- Axis lines and ticks are 0.8 pt (were 0.5). Tick and legend text is larger: 7 and 6.5 pt by default,
+  6.5 and 6 pt in the Nature sizes (axis labels stay 8 and 7 pt). Groups sit 11 mm apart: single plots are
+  sized to their groups, and a panel wider than its groups is narrowed and kept at the left of its slot.
 - Dot plots and enrichment dot plots use a vivid yellow-to-purple scale with monotonic lightness, and keep
   short tick marks so names line up with rows and columns.
 

@@ -15,7 +15,7 @@ from .theme import MODES, _journal_sans, theme_context
 
 # Nature final research artwork: 89 or 183 mm wide, at most 170 mm high, 5-7 pt text,
 # 8 pt bold lowercase panel letters (research-figure-guide.nature.com, checked 2026-09-28).
-_NATURE = {"max_height": 170, "text": 7, "small": 6, "guide": 5.5, "letter": 8, "scale": 1, "mode": "manuscript"}
+_NATURE = {"max_height": 170, "text": 7, "small": 6.5, "guide": 6, "letter": 8, "scale": 1, "mode": "manuscript"}
 # Slides: a 16:9 PowerPoint/Keynote/Google slide is 338.7 x 190.5 mm; "slide" fills it below a title,
 # "slide-half" fills one of two columns. Text is read from across a room, so marks and lines are 2.5x heavier.
 _SLIDE = {"max_height": 190, "text": 18, "small": 16, "guide": 14, "letter": 20, "scale": 2.5, "mode": "presentation"}

@@ -114,6 +114,27 @@ def _share_columns(figure):
                 ax.tick_params(labelbottom=False)
 
 
+PITCH = 11  # mm per group: enough for a short name under each, no dead space between
+
+
+def _groups(ax):
+    """How many groups sit along x, for an axis of named groups (0 for numeric axes and matrices)."""
+    names = isinstance(ax.xaxis.get_major_formatter(), (ScalarFormatter, LogFormatter)) or ax.images or hasattr(ax, "_cellstyle_label_share")
+    return 0 if names or ax.get_legend() is not None else len(ax.get_xticks())
+
+
+def _pack_groups(figure, scale):
+    """Panels wider than their groups need are narrowed to PITCH per group, kept at the left of their slot."""
+    if len(figure.axes) < 2 or not any(_groups(ax) for ax in figure.axes):
+        return
+    figure.canvas.draw()
+    for ax in figure.axes:
+        box, wanted = ax.get_position(), PITCH * scale * _groups(ax) / 25.4
+        if wanted and box.width * figure.get_figwidth() > 1.15 * wanted:
+            ax.set_box_aspect(box.height * figure.get_figheight() / wanted)
+            ax.set_anchor("W")
+
+
 def _one_legend(figure):
     """Panels that repeat the same legend share one."""
     from .figure import merge_legends
@@ -157,7 +178,7 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, d
         ):
             raise ValueError("size_mm must contain two positive finite numbers")
     elif len(figure.axes) == 1 and not hasattr(figure, "_cellstyle_roles"):
-        size_mm = (90, 60)
+        size_mm = (min(90, 24 + PITCH * _groups(figure.axes[0])) if _groups(figure.axes[0]) else 90, 60)
 
     destination = _destination(output)
 
@@ -175,6 +196,7 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, d
     roles = getattr(figure, "_cellstyle_roles", MODES["manuscript"] | {"scale": 1, "mode": "manuscript"})
     slide = roles["mode"] == "presentation"
     scale = roles["scale"]
+    _pack_groups(figure, scale)
     family = _journal_sans()
 
     def fit(text, role):
@@ -192,7 +214,7 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, d
         ax.grid(False)
         if scale != 1 and not getattr(ax, "_cellstyle_scaled", False):
             _thicken(ax, scale)
-        ax.tick_params(axis="both", which="both", direction="out", width=.5 * scale)
+        ax.tick_params(axis="both", which="both", direction="out", width=.8 * scale)
         for axis, other in ((ax.xaxis, ax.yaxis), (ax.yaxis, ax.xaxis)):
             if getattr(axis, "_cellstyle_grid", False):
                 axis.grid(True, color="#E3E3E3", linewidth=.4 * scale)
@@ -219,7 +241,7 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, d
         for label in ax.get_xticklabels() + ax.get_yticklabels():
             fit(label, "xtick.labelsize")
         for spine in ax.spines.values():
-            spine.set_linewidth(.5 * scale)
+            spine.set_linewidth(.8 * scale)
         if "top" in ax.spines and ax.xaxis.get_ticks_position() not in ("top", "both"):
             ax.spines["top"].set_visible(False)
         if "right" in ax.spines and ax.yaxis.get_ticks_position() not in ("right", "both"):

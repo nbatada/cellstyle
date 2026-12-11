@@ -107,7 +107,7 @@ def paired(data, pair, x, y, order=None, ax=None, color="#1764AB", point_size=4.
             ax.set_xlim(-.5, len(categories) - .5)
             _set_readable_linear_ticks(ax, data[y])
     if owned:
-        style_plot(ax, size_mm=(90, 60), output=destination, recipe=recipe)
+        style_plot(ax, output=destination, recipe=recipe)
     elif destination is not None:
         _save_figure(ax.figure, destination, recipe=recipe)
     return ax
@@ -164,7 +164,7 @@ def grouped_swarm(data, x, y, hue, order=None, hue_order=None, palette=None, ax=
             ax.legend(title=hue, frameon=False, handlelength=1, handletextpad=.35,
                       loc="upper left", bbox_to_anchor=(1.02, 1), borderaxespad=0)
     if owned:
-        style_plot(ax, size_mm=(90, 60), output=destination, recipe=recipe)
+        style_plot(ax, output=destination, recipe=recipe)
     elif destination is not None:
         _save_figure(ax.figure, destination, recipe=recipe)
     return ax

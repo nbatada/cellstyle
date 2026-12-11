@@ -443,3 +443,18 @@ def test_theme_handles_error_bars_and_keeps_highlight_grey(response_theme):
     drawn = {matplotlib.colors.to_hex(collection.get_facecolor()[0]) for collection in ax.collections}
     assert "#bdbdbd" in drawn and "#cc79a7" not in drawn
     plt.close(ax.figure)
+
+
+def test_groups_are_packed_and_axes_are_thicker():
+    data = pd.DataFrame({"g": np.repeat(["a", "b", "c"], 6), "v": np.arange(18.)})
+    ax = cs.plot(data, "g", "v")
+    assert np.isclose(ax.figure.get_figwidth() * 25.4, 24 + 11 * 3) and ax.spines["left"].get_linewidth() == .8
+    plt.close(ax.figure)
+    fig, axes = cs.panels("ab", size=(180, 60))
+    cs.plot(data, "g", "v", ax=axes["a"])
+    axes["b"].plot([0, 1], [0, 1])
+    cs.style_plot(fig)
+    fig.canvas.draw()
+    widths = {name: ax.get_position().width * 180 for name, ax in axes.items()}
+    assert widths["a"] < 40 < widths["b"]
+    plt.close(fig)
