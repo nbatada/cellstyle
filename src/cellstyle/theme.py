@@ -1,8 +1,10 @@
 from contextlib import contextmanager
 from contextvars import ContextVar
+from pathlib import Path
 import matplotlib as mpl
 from matplotlib import font_manager
 _active_mode = ContextVar("cellstyle_active_mode", default=None)
+# 'explore' and 'review' are kept for cellstyle.audit's semantic contracts; everyday use is manuscript or slide sizes.
 MODES = {'explore': {'font.size': 9, 'axes.grid': False},
  'review': {'font.size': 9,
             'axes.grid': False,
@@ -20,10 +22,10 @@ MODES = {'explore': {'font.size': 9, 'axes.grid': False},
                 'text.color': '#202020',
                 'xtick.color': '#202020',
                 'ytick.color': '#202020',
-                # Thin inward ticks with minor ticks, after SciencePlots (github.com/garrettj403/SciencePlots).
+                # Thin outward ticks: inward ticks collide with points and bars at the axis. Minor ticks only on log axes.
                 'axes.linewidth': 0.5,
-                'xtick.direction': 'in',
-                'ytick.direction': 'in',
+                'xtick.direction': 'out',
+                'ytick.direction': 'out',
                 'xtick.major.size': 3,
                 'ytick.major.size': 3,
                 'xtick.minor.size': 1.5,
@@ -49,16 +51,21 @@ def _theme_values(mode):
     defaults = {key: mpl.rcParamsDefault[key] for values in MODES.values() for key in values}
     return BASE | defaults | MODES[mode]
 
+# Liberation Sans (SIL OFL) has Arial's metrics, so a figure lays out identically with or without Arial installed.
+for _font in sorted((Path(__file__).parent / "fonts").glob("*.ttf")):
+    font_manager.fontManager.addfont(_font)
+
+
 def _journal_sans():
     installed = {font.name for font in font_manager.fontManager.ttflist}
     return next((name for name in ("Arial", "Helvetica", "Liberation Sans") if name in installed), "DejaVu Sans")
 
-def set_theme(mode="review"):
+def set_theme(mode="manuscript"):
     if mode not in MODES: raise ValueError(mode)
     mpl.rcParams.update(_theme_values(mode))
     _active_mode.set(mode)
 @contextmanager
-def theme_context(mode="review"):
+def theme_context(mode="manuscript"):
     if mode not in MODES: raise ValueError(mode)
     token = _active_mode.set(mode)
     try:

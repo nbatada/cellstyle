@@ -86,6 +86,7 @@ def panels(layout, size="nature-double", height_mm=None):
     family = _journal_sans()
     for letter, ax in axes.items():
         _prepare(ax, roles)
+        ax._cellstyle_letter = letter
         ax.annotate(letter, (0, 1), xycoords=lambda renderer, ax=ax: ax.get_tightbbox(renderer, bbox_extra_artists=[]),
                     ha="right", va="bottom", fontsize=roles["letter"], fontweight="bold", family=family,
                     annotation_clip=False)
@@ -116,7 +117,7 @@ def merge_legends(fig, title=None):
     return fig
 
 
-def colorbar(mappable, ax, label, extend="neither"):
+def colorbar(mappable, ax, label, extend="neither", offset=2):
     """Add a compact colorbar at ax's top-right: 1.5 mm wide, at most 15 mm tall, three ticks, label above."""
     from .styling import _readable
     roles = getattr(ax.figure, "_cellstyle_roles", _spec((90, 60), None)[2])
@@ -124,7 +125,7 @@ def colorbar(mappable, ax, label, extend="neither"):
     height = min(15 * scale, .45 * ax.get_position().height * ax.figure.get_figheight() * 25.4)
     # Millimetres from the axes' top-right corner, so the bar keeps its printed size when the figure is resized.
     corner = Affine2D().scale(1 / 25.4) + ax.figure.dpi_scale_trans + ScaledTranslation(1, 1, ax.transAxes)
-    bar = ax.figure.colorbar(mappable, cax=ax.inset_axes([2 * scale, -height, 1.5 * scale, height], transform=corner), extend=extend)
+    bar = ax.figure.colorbar(mappable, cax=ax.inset_axes([offset * scale, -height, 1.5 * scale, height], transform=corner), extend=extend)
     if type(mappable.norm) is Normalize:
         bar.locator = MaxNLocator(nbins=3)
     bar.formatter = FuncFormatter(lambda value, _: f"{value:g}")
@@ -149,7 +150,8 @@ def _palette(levels, highlight):
     return {level: colors.get(level, "#BDBDBD") for level in levels}
 
 
-def plot(data, x, y, *, hue=None, pair=None, highlight=None, ax=None, output=None):
+def plot(data, x, y, *, hue=None, pair=None, highlight=None, compare=None, unit=None, test=None, fit=None,
+         corr=None, ax=None, output=None, _vertical=False):
     """Choose a plot from the data and draw it.
 
     Two numeric columns: a scatter (coloured by hue), or a hexbin density above 5,000 points.
@@ -158,7 +160,12 @@ def plot(data, x, y, *, hue=None, pair=None, highlight=None, ax=None, output=Non
     plot with points up to 200; a violin with points above that. Unordered groups are sorted by
     median (categorical dtype keeps its order); long or many group names put the groups on the y axis.
     highlight: levels (of hue, else of x) drawn in colour against grey, to show the comparison that matters.
+    compare: True, a reference level or a list of (a, b) pairs: brackets with exact Holm-adjusted P and n per
+    group (cs.compare). unit: the column naming the independent replicate (donor, mouse); one mean per unit is
+    drawn and tested. fit: "linear" (R², P, n) or "dose-response" (EC50); corr: "spearman" or "pearson".
+    cs.caption(ax.figure) returns the legend sentence for whatever was tested.
     """
+    from . import stats
     from . import pl
     from .styling import _destination, _save_figure, style_plot
     grouped = not pd.api.types.is_numeric_dtype(data[x]) or data[x].nunique() <= 8
@@ -185,10 +192,30 @@ def plot(data, x, y, *, hue=None, pair=None, highlight=None, ax=None, output=Non
                 ax.collections[-1].set_label(None if level is None else str(level))
             if hue is not None:
                 ax.legend(title=hue)
+            if fit is not None:
+                stats.fit(ax, data[x], data[y], fit)
+            if corr is not None:
+                stats.correlation(ax, data[x], data[y], corr)
         else:
             bins = ax.hexbin(data[x], data[y], gridsize=60, mincnt=1, bins="log", cmap=positive_cmap(), linewidths=0)
             colorbar(bins, ax, "Observations per bin")
         ax.set(xlabel=x, ylabel=y)
+        if owned:
+            style_plot(ax.figure, output=destination)
+        elif destination is not None:
+            _save_figure(ax.figure, destination)
+        return ax
+    if unit is not None:
+        # Draw what is tested: one mean per independent replicate, not its sub-samples.
+        data = data.groupby([column for column in (x, hue, unit) if column is not None], observed=True)[y].mean().reset_index()
+    if compare is not None:
+        if hue is not None:
+            raise ValueError("compare tests the groups of x; facet or subset instead of combining it with hue")
+        destination, owned = _destination(output), ax is None
+        if owned:
+            _, ax = figure((24 + 15 * data[x].nunique(), 60))
+        plot(data, x, y, pair=pair, highlight=highlight, ax=ax, _vertical=True)
+        stats.compare(ax, data, x, y, pairs=compare, unit=unit, pair=pair, test=test)
         if owned:
             style_plot(ax.figure, output=destination)
         elif destination is not None:
@@ -203,7 +230,8 @@ def plot(data, x, y, *, hue=None, pair=None, highlight=None, ax=None, output=Non
         # Tukey: order nominal groups by value so the ranking is read directly.
         order = list(data.groupby(x)[y].median().sort_values(ascending=False).index)
     names = [str(level) for level in order]
-    horizontal = max(map(len, names)) > 12 or sum(map(len, names)) > 60
+    # Brackets need the groups along x; long names are wrapped by style_plot instead.
+    horizontal = not _vertical and (max(map(len, names)) > 12 or sum(map(len, names)) > 60)
     palette = _palette(order if hue is None else _category_order(data, hue, None), highlight)
     largest = data.groupby([x] if hue is None else [x, hue], observed=True).size().max()
     if largest <= 30:

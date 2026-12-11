@@ -32,6 +32,7 @@ dependencies = [
     "pandas>=2.0",
     "seaborn>=0.13",
     "adjustText>=1.1",
+    "scipy>=1.10",
 ]
 
 [project.urls]
@@ -58,4 +59,4 @@ include = ["cellstyle*"]
 testpaths = ["tests"]
 
 [tool.setuptools.package-data]
-cellstyle = ["data/*.json", "*.mplstyle"]
+cellstyle = ["data/*.json", "*.mplstyle", "fonts/*", "llms.txt"]

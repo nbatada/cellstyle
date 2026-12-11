@@ -10,10 +10,11 @@ from pathlib import Path
 from collections.abc import Sequence
 
 import matplotlib as mpl
+import numpy as np
 
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
-from matplotlib.ticker import AutoLocator, AutoMinorLocator, FuncFormatter, MaxNLocator, ScalarFormatter
+from matplotlib.ticker import AutoLocator, FuncFormatter, LogFormatter, MaxNLocator, ScalarFormatter
 
 from .theme import MODES, _journal_sans, theme_context
 from .layout import correct_layout
@@ -34,7 +35,11 @@ _FIELDS = {"logfoldchanges": "log$_2$ fold change", "log2fc": "log$_2$ fold chan
            "log2foldchange": "log$_2$ fold change", "pvals": "P", "pvals_adj": "adjusted P", "padj": "adjusted P",
            "scores": "Score", "n_genes": "Genes detected", "n_genes_by_counts": "Genes detected",
            "n_counts": "Total counts", "total_counts": "Total counts", "pct_counts_mt": "Mitochondrial counts (%)",
-           "pct_counts_ribo": "Ribosomal counts (%)", "louvain": "Cluster", "leiden": "Cluster"}
+           "pct_counts_ribo": "Ribosomal counts (%)", "louvain": "Cluster", "leiden": "Cluster",
+           # clusterProfiler, gseapy and g:Profiler result columns.
+           "generatio": "Gene ratio", "bgratio": "Background ratio", "count": "Genes", "p.adjust": "adjusted P",
+           "qvalue": "q", "pvalue": "P", "adjusted p-value": "adjusted P", "p-value": "P", "nes": "Normalized enrichment score",
+           "fdr q-val": "FDR q", "foldenrichment": "Fold enrichment", "description": "", "term": ""}
 
 
 def _readable(text):
@@ -59,7 +64,34 @@ def _readable(text):
     return f"{' '.join(words)} ({unit})"
 
 
-def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, direct_labels=None):
+def _share_limits(figure):
+    """Panels in one row that show the same quantity get one y range, with tick labels on the leftmost only."""
+    rows = {}
+    for ax in figure.axes:
+        label, spec = ax.yaxis.label.get_text(), ax.get_subplotspec()
+        if label and spec is not None and ax.yaxis.get_visible() and isinstance(ax.yaxis.get_major_formatter(), (ScalarFormatter, LogFormatter)):
+            rows.setdefault((label, ax.get_yscale(), spec.rowspan.start, spec.rowspan.stop), []).append(ax)
+    for axes in rows.values():
+        if len(axes) < 2:
+            continue
+        low, high = min(ax.get_ylim()[0] for ax in axes), max(ax.get_ylim()[1] for ax in axes)
+        # Axes with comparison brackets end their axis line at the top of the measured range; keep that for all.
+        bounded = [ax.get_yticks() for ax in axes if ax.spines["left"].get_bounds() is not None and len(ax.get_yticks()) > 1]
+        first = min(axes, key=lambda ax: ax.get_subplotspec().colspan.start)
+        for ax in axes:
+            ax.set_ylim(low, high)
+            if bounded:
+                ticks = max(bounded, key=max)
+                step = ticks[1] - ticks[0]
+                ticks = np.arange(np.ceil(low / step) * step, ticks.max() + step / 2, step)
+                ax.set_yticks(ticks)
+                ax.spines["left"].set_bounds(low, ticks.max())
+            if ax is not first:
+                ax.set_ylabel("")
+                ax.tick_params(labelleft=False)
+
+
+def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, direct_labels=None, share_y=True):
     """Style native axes or a figure, preserving its data and visual encodings.
 
     Text is capped at the figure's role sizes (cs.figure/cs.panels sizes, else
@@ -68,6 +100,8 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, d
     rotate. receipt=True (or a recipe) writes a JSON layout receipt beside output.
     Slide sizes (cs.figure("slide")) set text to slide sizes, thicken marks, keep 3-5 ticks, draw faint
     gridlines on the value axis and, unless direct_labels=False, name series on the data instead of a legend.
+    Panels in the same row with the same y label are read as a comparison, so they get one y range and one set
+    of tick labels (share_y=False keeps each panel's own range).
     """
     _validate_recipe(recipe, verify=False)
     if isinstance(plot, Axes):
@@ -114,7 +148,7 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, d
         ax.grid(False)
         if scale != 1 and not getattr(ax, "_cellstyle_scaled", False):
             _thicken(ax, scale)
-        ax.tick_params(axis="both", which="both", direction="in", width=.5 * scale)
+        ax.tick_params(axis="both", which="both", direction="out", width=.5 * scale)
         for axis, other in ((ax.xaxis, ax.yaxis), (ax.yaxis, ax.xaxis)):
             ticks = axis.get_major_ticks()
             if not ticks or ticks[0].tick1line.get_markersize() == 0:
@@ -124,11 +158,9 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, d
             if numeric and max(abs(value) for value in axis.get_view_interval()) >= 1e4:
                 axis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:,.0f}" if value == int(value)
                                                        else f"{value:,g}"))
-            if numeric and not slide:
-                # Minor ticks only on continuous linear axes that show ticks, never between categories or matrix rows.
-                axis.set_minor_locator(AutoMinorLocator())
-                axis.set_tick_params(which="minor", length=MODES["manuscript"]["xtick.minor.size"])
-            elif numeric:
+            if axis.get_scale() == "log":
+                axis.set_tick_params(which="minor", length=MODES["manuscript"]["xtick.minor.size"] * scale)
+            if numeric and slide:
                 # Slides: a few round values, faint gridlines along them, and no axis line to compete with the data.
                 if type(axis.get_major_locator()) is AutoLocator:
                     axis.set_major_locator(MaxNLocator(nbins=4))
@@ -169,6 +201,8 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, d
             from .emphasis import direct_labels as name_series
             name_series(ax)
 
+    if share_y:
+        _share_limits(figure)
     correct_layout(figure)
     if destination is not None:
         _save_figure(figure, destination, recipe=recipe, receipt=receipt)

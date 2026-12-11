@@ -66,9 +66,10 @@ def replicate_distribution(data, x, y, order=None, palette=None, ax=None, alpha=
             if len(values):
                 position = (ax.convert_yunits if horizontal else ax.convert_xunits)(label)
                 q1, median, q3 = np.quantile(values, (.25, .5, .75))
-                (ax.hlines if horizontal else ax.vlines)(position, q1, q3, color="#202020", lw=1.6, zorder=10)
-                ax.scatter(*((median, position) if horizontal else (position, median)), s=36, facecolor="white",
-                           edgecolor="#202020", lw=1.1, zorder=11)
+                # A small open median over a thin IQR line: the summary must not cover the observations.
+                (ax.hlines if horizontal else ax.vlines)(position, q1, q3, color="#202020", lw=1, zorder=10)
+                ax.scatter(*((median, position) if horizontal else (position, median)), s=14, facecolor="white",
+                           edgecolor="#202020", lw=.8, zorder=11)
     if owned and mode == "manuscript":
         style_plot(ax, size_mm=(90, max(45, 15 + 7 * len(cats))) if horizontal else
                    (max(90, 90 + 15 * (len(cats) - 3)), 60), output=destination, recipe=recipe)
@@ -100,9 +101,8 @@ def quantitative_scatter(x,y,ax=None,color="#1764AB",alpha=1,size=20,fit=False,o
             _, ax = plt.subplots()
         ax.scatter(x_values, y_values, s=size, color=color, alpha=alpha, marker="o", edgecolors="#202020", lw=.35)
         if fit:
-            coefficients = np.polyfit(x_values, y_values, 1)
-            fit_x = np.linspace(x_values.min(), x_values.max(), 200)
-            ax.plot(fit_x, np.polyval(coefficients, fit_x), color="#222222", lw=1.2)
+            from .stats import fit as draw_fit
+            draw_fit(ax, x_values, y_values, "linear" if fit is True else fit)
         if owned:
             ax.set_xlabel(x_name)
             ax.set_ylabel(y_name)

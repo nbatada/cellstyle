@@ -2,7 +2,10 @@
 import hashlib
 import json
 from pathlib import Path
+import numpy as np
 from matplotlib.axes import Axes
+from matplotlib.container import BarContainer
+from matplotlib.ticker import ScalarFormatter
 from matplotlib.collections import PathCollection
 from matplotlib.container import BarContainer, ErrorbarContainer
 from matplotlib.figure import Figure
@@ -11,8 +14,12 @@ from .group_labels import _GroupLabels
 from .layout import _legend_covers_labels, _legend_covers_data, _ticklabels, _labels_overlap
 
 
+_RAINBOW = {'jet', 'rainbow', 'hsv', 'gist_rainbow', 'nipy_spectral', 'gist_ncar', 'turbo'}
+
+
 def check_plot(plot):
-    """Inspect rendered text and axes legends without applying styling.
+    """Inspect a rendered figure and return a JSON-ready report: status PASS, WARN or PARTIAL, and diagnostics
+    that each carry a code and a message saying how to fix it. Nothing is changed. Also available as cs.check.
 
     PASS means only that the listed checks found no issue. It is not scientific,
     accessibility, exported-font, or journal acceptance. Drawing can run the
@@ -54,6 +61,10 @@ def check_plot(plot):
             report['diagnostics'].append({'code': 'TEXT_OUTSIDE_CANVAS', 'text': text.get_text(),
                 'message': 'Text extends beyond the canvas; move it or increase size_mm.'})
     unsupported = False
+
+    def warn(code, axes, message):
+        report['diagnostics'].append({'code': code, 'message': message} | ({} if axes is None else {'axes': axes}))
+
     for index, ax in enumerate(figure.axes):
         if not ax.get_visible():
             continue
@@ -93,7 +104,42 @@ def check_plot(plot):
                 if target.get_visible() and target.name == 'rectilinear' and _legend_covers_data(target, box):
                     report['diagnostics'].append({'code': 'LEGEND_COVERS_DATA', 'axes': index,
                         'message': f'Legend covers supported data marks in axes {target_index}; reserve space outside the panel.'})
-    report['coverage']['checked'].extend(['Bars with error bars but no observations',
+    quantities = {}
+    for index, ax in enumerate(figure.axes):
+        if not ax.get_visible() or ax.name != 'rectilinear' or getattr(ax, '_colorbar', None) is not None:
+            continue
+        legend = ax.get_legend()
+        if legend is not None and legend.get_visible() and len({str(handle.get_facecolor() if hasattr(handle, 'get_facecolor')
+                                                                    else handle.get_color()) for handle in legend.legend_handles}) > 8:
+            warn('TOO_MANY_COLOURS', index, 'More than eight colours in one legend cannot be told apart reliably; '
+                 'label groups on the data, use highlight= or facet.')
+        for artist in [*ax.images, *ax.collections]:
+            if artist.get_array() is not None and artist.get_cmap().name.removesuffix('_r') in _RAINBOW:
+                warn('RAINBOW_COLORMAP', index, f'Colormap {artist.get_cmap().name} is not perceptually uniform and '
+                     'fails for colour-blind readers; use the cellstyle default, viridis or a diverging map.')
+        for bars in ax.containers:
+            if isinstance(bars, BarContainer) and len(bars):
+                vertical = bars.orientation != 'horizontal'
+                axis_low = min(ax.get_ylim() if vertical else ax.get_xlim())
+                if (ax.get_yscale() if vertical else ax.get_xscale()) == 'linear' and axis_low > 0:
+                    warn('BAR_NOT_FROM_ZERO', index, 'Bar length encodes the value, so the value axis must start at zero; '
+                         'start at zero or draw points instead.')
+        if getattr(ax, '_cellstyle_tracks', 0) > 6:
+            warn('TOO_MANY_TRACKS', index, 'More than six annotation tracks; make the main grouping the split and '
+                 'drop tracks the text does not discuss.')
+        if ax.yaxis.label.get_text() and isinstance(ax.yaxis.get_major_formatter(), ScalarFormatter):
+            quantities.setdefault((ax.yaxis.label.get_text(), ax.get_yscale()), []).append((index, ax.get_ylim()))
+    for (label, _), members in quantities.items():
+        if len({tuple(np.round(limits, 9)) for _, limits in members}) > 1:
+            warn('SAME_QUANTITY_DIFFERENT_LIMITS', members[0][0], f'Panels {[i for i, _ in members]} show "{label}" on '
+                 'different y ranges; give them one range (cs.style_plot does for panels in a row) or say so in the legend.')
+    for text in drawn:
+        if text.get_fontsize() < 5:
+            warn('TEXT_TOO_SMALL', None, f'"{text.get_text()[:30]}" is {text.get_fontsize():.1f} pt; print needs at least 5 pt. '
+                 'Enlarge the figure or shorten the text.')
+            break
+    report['coverage']['checked'].extend(['Legend colour count, rainbow colormaps, bar baselines, annotation tracks, '
+                                          'shared-quantity y ranges, minimum text size','Bars with error bars but no observations',
         'Visible rectilinear major tick-label overlap',
         'Axes legends against labels, scatter centres, lines and patch paths'])
     if figure.legends:

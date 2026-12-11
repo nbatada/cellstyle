@@ -35,8 +35,8 @@ def _valid_values(data, columns, y):
 
 def _summary(ax, position, values):
     q1, median, q3 = np.quantile(values, (.25, .5, .75))
-    ax.vlines(position, q1, q3, color="#202020", lw=1.1, zorder=10)
-    ax.scatter(position, median, s=36, facecolor="white", edgecolor="#202020", lw=.9, zorder=11)
+    ax.vlines(position, q1, q3, color="#202020", lw=1, zorder=10)
+    ax.scatter(position, median, s=14, facecolor="white", edgecolor="#202020", lw=.8, zorder=11)
 
 
 def _set_readable_linear_ticks(ax, values):

@@ -1,6 +1,7 @@
 import matplotlib as mpl
 # Okabe-Ito colour-blind-safe set (Wong 2011, Nat Methods 8:441), ordered for print on white.
 EDITORIAL_VIVID=["#0072B2","#D55E00","#009E73","#E69F00","#56B4E9","#CC79A7","#F0E442","#000000"]
+OKABE_ITO = EDITORIAL_VIVID
 def editorial_vivid(n):
     if n>8: raise ValueError("Built-in palette supports at most eight categories; supply an explicit color mapping for more.")
     return EDITORIAL_VIVID[:n]

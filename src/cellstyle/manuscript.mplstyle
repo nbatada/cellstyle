@@ -1,7 +1,6 @@
 # CellStyle manuscript look for any Matplotlib plot: plt.style.use("cellstyle.manuscript")
-# Thin inward ticks with minor ticks after SciencePlots (github.com/garrettj403/SciencePlots);
-# legends smaller than axis text so the axes and data carry the emphasis. Minor ticks stay off here
-# because Matplotlib would also draw them between categories; cs.style_plot adds them on continuous axes.
+# Thin outward ticks, so ticks never touch points or bars at the axis; legends smaller than axis text
+# so the axes and data carry the emphasis. Importing cellstyle adds Liberation Sans where Arial is missing.
 font.family : sans-serif
 font.sans-serif : Arial, Helvetica, Liberation Sans, DejaVu Sans
 mathtext.default : regular
@@ -23,8 +22,8 @@ axes.grid : False
 axes.spines.top : False
 axes.spines.right : False
 axes.prop_cycle : cycler('color', ['0072B2', 'D55E00', '009E73', 'E69F00', '56B4E9', 'CC79A7', 'F0E442', '000000'])
-xtick.direction : in
-ytick.direction : in
+xtick.direction : out
+ytick.direction : out
 xtick.major.size : 3
 ytick.major.size : 3
 xtick.minor.size : 1.5

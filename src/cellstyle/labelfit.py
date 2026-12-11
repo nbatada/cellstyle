@@ -47,15 +47,19 @@ def label_map(figure):
 
 
 def _wrap(text, width, measure):
-    lines, line = [], ""
-    for word in text.split():
-        candidate = f"{line} {word}".strip()
-        if line and measure(candidate) > width:
-            lines.append(line)
-            line = word
-        else:
-            line = candidate
-    return lines + [line]
+    lines = []
+    # Written line breaks (such as the n under a group name) are kept.
+    for part in text.split("\n"):
+        line = ""
+        for word in part.split():
+            candidate = f"{line} {word}".strip()
+            if line and measure(candidate) > width:
+                lines.append(line)
+                line = word
+            else:
+                line = candidate
+        lines.append(line)
+    return lines
 
 
 def _shorten(line, width, measure):
@@ -66,7 +70,7 @@ def _shorten(line, width, measure):
 
 def _layout(texts, width, max_lines, measure, last):
     """Wrapped text for every label, abbreviating all of them if any needs it; None if they cannot fit."""
-    for candidates in (texts, [abbreviate(text) for text in texts]):
+    for candidates in (texts, ["\n".join(map(abbreviate, text.split("\n"))) for text in texts]):
         wrapped = [_wrap(text, width, measure) for text in candidates]
         if all(len(lines) <= max_lines and all(measure(line) <= width for line in lines) for lines in wrapped):
             return ["\n".join(lines) for lines in wrapped]
@@ -99,7 +103,7 @@ def fit_tick_labels(figure, ax, renderer):
         pixels = min((b - a for a, b in zip(positions, positions[1:])), default=ax.bbox.height)
         rotated = axis is ax.xaxis and label.get_rotation() % 180 != 0
         if axis is ax.yaxis:
-            width, line_room = .3 * figure.bbox.width, pixels
+            width, line_room = getattr(ax, "_cellstyle_label_share", .3) * figure.bbox.width, pixels
         elif rotated:
             width, line_room = .3 * figure.bbox.height / abs(math.sin(math.radians(label.get_rotation()))), pixels
         else:
@@ -127,7 +131,7 @@ def fit_tick_labels(figure, ax, renderer):
         mapping = dict(zip(texts, shown))
         records = figure.__dict__.setdefault("_cellstyle_labels", {})
         for text, new in mapping.items():
-            if new.replace("\n", " ") != text:
+            if new.replace("\n", " ") != text.replace("\n", " "):
                 records[new.replace("\n", " ")] = text
         axis.set_major_formatter(FuncFormatter(lambda value, position, formatter=formatter, mapping=mapping:
                                                mapping.get(formatter(value, position), formatter(value, position))))

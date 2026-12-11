@@ -63,10 +63,11 @@ def test_heatmap_keeps_zero_missing_and_uses_explicit_scale(summaries):
         plt.close(ax.figure)
 
 
-def test_heatmap_requires_explicit_scale_label(summaries):
+def test_heatmap_scale_label_is_optional(summaries):
     means, _ = summaries
-    with pytest.raises(TypeError):
-        heatmap(means)
+    ax = heatmap(means)
+    assert ax.child_axes[0].get_title(loc="left") == "Value"
+    plt.close(ax.figure)
 
 
 def test_heatmap_constant_marker_midpoint_clipping_and_one_call_pdf(tmp_path):
@@ -98,8 +99,8 @@ def test_heatmap_constant_marker_midpoint_clipping_and_one_call_pdf(tmp_path):
         plt.close(ax.figure)
     with pytest.raises(ValueError, match="midpoint"):
         heatmap(signed, scale="marker", scale_label="x", vmin=-1, vmax=2)
-    with pytest.raises(ValueError, match="clip"):
-        heatmap(pd.DataFrame([[1., 2.]], index=["A"], columns=["G1", "G2"]), scale_label="x", vmin=0, vmax=1)
+    with pytest.warns(UserWarning, match="clip"):
+        plt.close(heatmap(pd.DataFrame([[1., 2.]], index=["A"], columns=["G1", "G2"]), scale_label="x", vmin=0, vmax=1).figure)
     with pytest.raises(ValueError, match="infinite"):
         heatmap(pd.DataFrame([[np.inf, 1.]], index=["A"], columns=["G1", "G2"]), scale_label="x")
     output = tmp_path / "matrix.pdf"

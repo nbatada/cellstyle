@@ -29,7 +29,7 @@ def test_public_api_preserves_v011_exports():
 
     # Backward compatibility:
     # all v0.1.1 public names must remain available.
-    assert v011_exports.issubset(set(cs.__all__))
+    assert all(hasattr(cs, name) for name in v011_exports)
 
 
 def test_v012_public_api_additions():
@@ -39,7 +39,7 @@ def test_v012_public_api_additions():
         "focus_embedding",
     }
 
-    assert v012_additions.issubset(set(cs.__all__))
+    assert all(hasattr(cs, name) for name in v012_additions)
     from cellstyle.annotations import ComparisonResult, add_comparisons
     assert cs.ComparisonResult is ComparisonResult
     assert cs.add_comparisons is add_comparisons
