@@ -83,9 +83,10 @@ def _share_limits(figure):
             ax.set_ylim(low, high)
             if bounded:
                 ticks = max(bounded, key=max)
-                step = ticks[1] - ticks[0]
-                ticks = np.arange(np.ceil(low / step) * step, ticks.max() + step / 2, step)
-                ax.set_yticks(ticks)
+                if ax.get_yscale() == "linear":
+                    step = ticks[1] - ticks[0]
+                    ticks = np.arange(np.ceil(low / step) * step, ticks.max() + step / 2, step)
+                    ax.set_yticks(ticks)
                 ax.spines["left"].set_bounds(low, ticks.max())
             if ax is not first:
                 ax.set_ylabel("")

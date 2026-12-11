@@ -26,6 +26,8 @@ compare_groups <- function(plot, data, x, y, pairs = TRUE, unit = NULL, pair = N
     stop("test must be one of ", paste(names(tests), collapse = ", "), ", and paired tests need pair.", call. = FALSE)
   by <- if (!is.null(pair)) pair else unit
   levels <- if (is.factor(data[[x]])) levels(droplevels(data[[x]])) else as.character(unique(data[[x]]))
+  shown <- as.character(ggplot2::layer_scales(plot)$x$get_limits())
+  levels <- c(intersect(shown, levels), setdiff(levels, shown))
   if (!is.null(by)) data <- stats::aggregate(data[y], data[c(x, by)], mean)
   values <- lapply(stats::setNames(levels, levels), function(level) {
     rows <- as.character(data[[x]]) == level

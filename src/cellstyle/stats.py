@@ -196,6 +196,8 @@ def fit(ax, x, y, kind="linear"):
                      f"Curve, four-parameter logistic fit (n = {n}); EC50 = {ec50:.3g} (95% CI {low:.3g} to {high:.3g}).", table)
     if kind != "linear":
         raise ValueError('fit must be "linear" or "dose-response"')
+    if not (np.ptp(x) and np.ptp(y)):
+        return warnings.warn("No fit drawn: x or y does not vary, so it is undefined.", UserWarning, stacklevel=2)
     fx = np.log10(x) if ax.get_xscale() == "log" else x
     fy = np.log10(y) if ax.get_yscale() == "log" else y
     result = st.linregress(fx, fy)
@@ -223,6 +225,8 @@ def correlation(ax, x, y, kind="spearman"):
     x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
     if kind not in ("spearman", "pearson"):
         raise ValueError('corr must be "spearman" or "pearson"')
+    if not (np.ptp(x) and np.ptp(y)):
+        return warnings.warn("No correlation drawn: x or y does not vary, so it is undefined.", UserWarning, stacklevel=2)
     result = (st.spearmanr if kind == "spearman" else st.pearsonr)(x, y)
     symbol = "ρ" if kind == "spearman" else "r"
     table = pd.DataFrame([{"correlation": kind, "n": len(x), "coefficient": result.statistic, "p": result.pvalue}])

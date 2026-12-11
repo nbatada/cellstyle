@@ -47,3 +47,9 @@ if (requireNamespace("ComplexHeatmap", quietly = TRUE) && requireNamespace("circ
   heat <- annotated_heatmap(h, col_annot = a, split = "subtype", zscore = "rows", cluster = TRUE, label_rows = c("G3", "G9"))
   stopifnot(inherits(heat, "Heatmap"), identical(names(heat@top_annotation@anno_list), c("mutant", "age", "sex")))
 }
+
+ordered <- data.frame(group = rep(c("b", "a"), each = 5), value = c(1:5, 11:15))
+shown <- ggplot2::ggplot(ordered, ggplot2::aes(group, value)) + ggplot2::geom_point() +
+  ggplot2::scale_x_discrete(limits = c("a", "b"))
+compared <- compare_groups(shown, ordered, "group", "value")
+stopifnot(identical(ggplot2::layer_scales(compared)$x$get_limits(), c("a", "b")))

@@ -185,3 +185,25 @@ def test_constant_groups_are_skipped_and_density_plots_keep_requested_statistics
     ax = cs.plot(pd.DataFrame({"x": x, "y": x + rng.normal(0, 1, 6000)}), "x", "y", fit="linear")
     assert ax.cellstyle_stats.n[0] == 6000 and "least-squares" in cs.caption(ax.figure)
     plt.close(ax.figure)
+
+
+def test_constant_input_skips_fit_and_correlation_with_a_warning():
+    fig, ax = plt.subplots()
+    for call in (cs.stats.correlation, cs.stats.fit):
+        with pytest.warns(UserWarning, match="does not vary"):
+            assert call(ax, [1, 2, 3, 4], [5, 5, 5, 5]) is None
+    assert not ax.texts
+    plt.close(fig)
+
+
+def test_shared_log_axes_with_brackets_keep_log_ticks():
+    rng = np.random.default_rng(0)
+    fig, axes = cs.panels("ab")
+    for ax, scale in zip(axes.values(), (1, 30)):
+        data = pd.DataFrame({"g": np.repeat(["a", "b"], 6), "v": 10 ** rng.normal(1, .3, 12) * scale})
+        ax.set_yscale("log")
+        cs.plot(data, "g", "v", ax=ax, compare=True)
+    cs.style_plot(fig)
+    ticks = axes["a"].get_yticks()
+    assert np.allclose(np.log10(ticks), np.round(np.log10(ticks)))
+    plt.close(fig)
