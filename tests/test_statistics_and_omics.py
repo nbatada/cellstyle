@@ -564,3 +564,13 @@ def test_axes_in_separate_nested_grids_keep_their_own_scales():
     cs.style_plot(fig)
     assert axes[1].get_ylabel() == "Signal" and axes[0].get_ylim() != axes[1].get_ylim()
     plt.close(fig)
+
+
+def test_standalone_compare_caption_does_not_claim_points_are_means():
+    data = pd.DataFrame({"g": np.repeat(["a", "b"], 12), "donor": np.tile(np.repeat(list("pqrs"), 3), 2), "v": np.arange(24.)})
+    data["donor"] = data["g"] + data["donor"]
+    fig, ax = plt.subplots()
+    ax.scatter(data["g"], data["v"])
+    cs.compare(ax, data, "g", "v", unit="donor")
+    assert "tested on the mean of each" in cs.caption(fig) and "points are" not in cs.caption(fig)
+    plt.close(fig)

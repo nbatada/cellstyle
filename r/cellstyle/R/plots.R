@@ -60,8 +60,13 @@ quantitative_scatter <- function(data, x, y, color = "#1764AB", alpha = 1, point
     if (sum(usable) < 2L || length(unique(data[[x]][usable])) < 2L) stop("A linear fit requires at least two distinct complete x values.", call. = FALSE)
     note <- .fit_note(data, x, y)
     fit <- is.finite(note$table$p)
-    p <- p + ggplot2::geom_smooth(method = "lm", formula = y ~ x, se = TRUE, level = .95, colour = "#000000", fill = "#000000",
-                                  alpha = .12, linewidth = .5)
+    # The line and band are drawn from the model the note reports, so a scale added later cannot change the fit.
+    model <- stats::lm(.y ~ .x, data.frame(.x = data[[x]][usable], .y = data[[y]][usable]))
+    drawn <- data.frame(.x = seq(min(data[[x]][usable]), max(data[[x]][usable]), length.out = 100L))
+    drawn <- cbind(drawn, suppressWarnings(stats::predict(model, drawn, interval = "confidence", level = .95)))
+    if (all(is.finite(drawn$lwr))) p <- p + ggplot2::geom_ribbon(data = drawn, ggplot2::aes(x = .data$.x, ymin = .data$lwr, ymax = .data$upr),
+                                                               inherit.aes = FALSE, fill = "#000000", alpha = .12)
+    p <- p + ggplot2::geom_line(data = drawn, ggplot2::aes(x = .data$.x, y = .data$fit), inherit.aes = FALSE, colour = "#000000", linewidth = .5)
     if (fit) p <- p + ggplot2::annotate("text", x = if (note$left) -Inf else Inf, y = Inf, hjust = if (note$left) -.1 else 1.1, vjust = 1.2,
                         label = note$label, size = 7.5 / ggplot2::.pt, lineheight = 1, colour = "#000000")
   }

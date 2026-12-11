@@ -76,7 +76,7 @@ compare_groups <- function(plot, data, x, y, pairs = TRUE, unit = NULL, pair = N
   plot <- suppressMessages(plot + ggplot2::scale_x_discrete(limits = levels, labels = labels))
   sentence <- c(if (!is.null(table)) paste0("Two-sided ", tests[[test]],
                   if (nrow(table) > 1L) sprintf(" with Holm adjustment for %d comparisons", nrow(table))),
-                paste0("n = ", .listed(counts), if (!is.null(unit)) sprintf(" (%s; points are the mean of each)", unit)
+                paste0("n = ", .listed(counts), if (!is.null(unit)) sprintf(" (%s; tested on the mean of each)", unit)
                        else if (!is.null(by)) sprintf(" (%s)", by), " for ", .listed(levels)))
   attr(plot, "cellstyle_stats") <- table
   attr(plot, "cellstyle_caption") <- paste0(paste(sentence, collapse = "; "), ".")

@@ -64,3 +64,8 @@ stopifnot(all(attr(counted, "cellstyle_stats")[c("n_a", "n_b")] == 3))
 two <- suppressWarnings(quantitative_scatter(data.frame(x = c(1, 2), y = c(1, 3)), "x", "y", fit = TRUE))
 stopifnot(inherits(two, "ggplot"))
 if (requireNamespace("ComplexHeatmap", quietly = TRUE)) annotated_heatmap(matrix(0, 3, 3, dimnames = list(letters[1:3], LETTERS[1:3])))
+# The fitted line is drawn from the reported model, so a log scale added later still shows that model.
+logged <- ggplot2::ggplot_build(f + ggplot2::scale_y_log10())
+line <- logged$data[[length(logged$data) - 1L]]
+model <- stats::lm(signal ~ time, f$data)
+stopifnot(isTRUE(all.equal(10^line$y, unname(stats::predict(model, data.frame(time = line$x))), tolerance = 1e-6)))

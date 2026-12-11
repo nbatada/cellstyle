@@ -145,7 +145,7 @@ def compare(ax, data, x, y, *, pairs=True, unit=None, pair=None, test=None):
     replicate = by if by is not None else None
     parts = [f"Two-sided {TESTS[test][0]}" + (" on log values" if log else "")
              + (f" with Holm adjustment for {len(table)} comparisons" if len(table) > 1 else "")] if len(table) else []
-    parts.append(f"n = {_listed(counts.values())}" + (f" ({replicate}; points are the mean of each)" if unit is not None
+    parts.append(f"n = {_listed(counts.values())}" + (f" ({replicate}; tested on the mean of each)" if unit is not None
                                                       else f" ({replicate})" if replicate is not None else "")
                  + f" for {_listed(levels)}")
     ax.cellstyle_stats = table
