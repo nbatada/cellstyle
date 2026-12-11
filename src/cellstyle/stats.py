@@ -67,8 +67,11 @@ def compare(ax, data, x, y, *, pairs=True, unit=None, pair=None, test=None):
     data = data.dropna(subset=[y])
     if by is not None:
         data = data.groupby([x, by], observed=True)[y].mean().reset_index()
-    positions = {tick.get_text().split("\n")[0]: position for tick, position in zip(ax.get_xticklabels(), ax.get_xticks())
-                 if tick.get_text()}
+    shown = getattr(ax.xaxis, "_cellstyle_shown", {})
+    positions = {shown.get(tick.get_text(), tick.get_text()): position
+                 for tick, position in zip(ax.get_xticklabels(), ax.get_xticks()) if tick.get_text()}
+    known = set(map(str, pd.unique(data[x])))
+    positions = {text if text in known else text.split("\n")[0]: position for text, position in positions.items()}
     levels = [level for level in pd.unique(data[x]) if str(level) in positions]
     levels.sort(key=lambda level: positions[str(level)])
     if len(levels) < 2:

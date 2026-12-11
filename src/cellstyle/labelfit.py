@@ -211,6 +211,8 @@ def fit_tick_labels(figure, ax, renderer):
         if shown == source and points == size:
             continue
         mapping = dict(zip(source, shown))
+        prior = getattr(axis, "_cellstyle_shown", {})
+        axis._cellstyle_shown = {new: prior.get(text, text) for text, new in mapping.items()}
         records = figure.__dict__.setdefault("_cellstyle_labels", {})
         for text, new in mapping.items():
             if new.replace("\n", " ") != text.replace("\n", " "):

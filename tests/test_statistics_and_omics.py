@@ -479,3 +479,13 @@ def test_pca_refuses_missing_group_metadata():
     with pytest.raises(ValueError, match="missing values"):
         cs.pl.pca(matrix, meta=meta, color="condition")
     plt.close("all")
+
+
+def test_compare_finds_groups_whose_names_hold_line_breaks_or_were_wrapped():
+    rng = np.random.default_rng(5)
+    for names in (["Control\n(day 1)", "Treated\n(day 1)"],
+                  ["Vehicle control after one week", "Treated with compound after one week"]):
+        frame = pd.DataFrame({"group": np.repeat(names, 6), "value": rng.normal(0, 1, 12)})
+        ax = cs.plot(frame, x="group", y="value", compare=True)
+        assert set(ax.cellstyle_stats[["group_a", "group_b"]].iloc[0]) == set(names)
+        plt.close(ax.figure)
