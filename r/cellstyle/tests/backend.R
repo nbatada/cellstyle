@@ -51,7 +51,7 @@ case("3 quantitative scatter keeps native data and opt-in fit", {
   p <- quantitative_scatter(d, "x", "y")
   stopifnot(identical(p$data, d), length(p$layers) == 1L,
     nrow(ggplot_build(p)$data[[1]]) == nrow(d),
-    length(quantitative_scatter(d, "x", "y", fit = TRUE)$layers) == 2L)
+    length(quantitative_scatter(d, "x", "y", fit = TRUE)$layers) == 3L)
   expect_error(quantitative_scatter(data.frame(x = c(1, 1), y = 1:2), "x", "y", fit = TRUE), "distinct")
 })
 
