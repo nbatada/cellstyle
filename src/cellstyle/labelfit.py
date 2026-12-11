@@ -1,7 +1,8 @@
 """Fit long category labels (cell types, GO terms, pathways) to the space the printed figure gives them.
 
-Each axis tries, in order: wrap at word boundaries, abbreviate standard biological wording, shrink the
-text by at most 1.5 pt (never below 5 pt), and finally shorten with an ellipsis. Every label that is
+Each axis tries, in order: wrap at word boundaries, abbreviate standard biological wording, drop the
+word the set makes obvious ("CD4 T cells" -> "CD4 T"), shrink the text by at most 1.5 pt (never below
+5 pt), and finally cut from the right at a word boundary, since the left of a label carries the most. Every label that is
 shown differently from its source is recorded; cs.label_map(fig) lists them for the caption or a table.
 """
 import math
@@ -14,7 +15,22 @@ from matplotlib.ticker import FuncFormatter, LogFormatter, ScalarFormatter
 ABBREVIATIONS = [
     (r"^(GOBP|GOCC|GOMF|HALLMARK|REACTOME|KEGG|WP|BIOCARTA|PID)_", ""),
     (r"\s*[\(\[]?\b(GO:\d{7}|R-[A-Z]{3}-\d+|hsa\d{5}|WP\d+)\b[\)\]]?", ""),
+    (r"\s*-\s*(Homo sapiens|Mus musculus)\s*\([a-z ]+\)$", ""),
     (r"_", " "),
+    # Cell Ontology and common cell-type wording.
+    (r"-positive\b,?", "+"),
+    (r"-negative\b,?", "\u2212"),
+    (r"\balpha-beta\b", "\u03b1\u03b2"),
+    (r"\bgamma-delta\b", "\u03b3\u03b4"),
+    (r"\bnatural killer\b", "NK"),
+    (r"\bplasmacytoid dendritic cells?\b", "pDC"),
+    (r"\bconventional dendritic cells?\b", "cDC"),
+    (r"\bdendritic cells?\b", "DC"),
+    (r"\bregulatory T cells?\b", "Treg"),
+    (r"\bT[- ]helper (\d+)\b", r"Th\1"),
+    (r"\bhematopoietic stem cells?\b", "HSC"),
+    (r"\binnate lymphoid cells?\b", "ILC"),
+    (r"\bmucosal[- ]associated invariant T\b", "MAIT"),
     (r"\bpositive regulation of\b", "pos. reg. of"),
     (r"\bnegative regulation of\b", "neg. reg. of"),
     (r"\bregulation of\b", "reg. of"),
@@ -28,6 +44,7 @@ ABBREVIATIONS = [
     (r"\bproliferation\b", "prolif."),
     (r"\bdevelopment\b", "dev."),
     (r"\bmediated by\b", "via"),
+    (r"\band\b", "&"),
     (r"\s+", " "),
 ]
 
@@ -38,6 +55,22 @@ def abbreviate(text):
     for pattern, replacement in ABBREVIATIONS:
         text = re.sub(pattern, replacement, text, flags=re.IGNORECASE)
     return text.strip()
+
+
+def abbreviations(mapping):
+    """Add your own shortenings, tried before the built-in ones when a label needs to shrink:
+    cs.abbreviations({"tumour-infiltrating lymphocytes": "TIL"})."""
+    ABBREVIATIONS[:0] = [(rf"\b{re.escape(long)}\b", short.replace("\\", r"\\")) for long, short in mapping.items()]
+
+
+def condense(texts):
+    """Drop a closing "cell(s)" that a set of cell types makes obvious ("CD4 T cells" -> "CD4 T"), only if
+    every label stays distinct."""
+    heads = [text.split("\n", 1) for text in texts]
+    short = [re.sub(r"(?<=\S)\s+cells?$", "", head[0], flags=re.IGNORECASE) for head in heads]
+    if len(set(short)) != len(set(text for text, *_ in heads)):
+        return texts
+    return ["\n".join([new, *head[1:]]) for new, head in zip(short, heads)]
 
 
 def label_map(figure):
@@ -63,17 +96,25 @@ def _wrap(text, width, measure):
 
 
 def _shorten(line, width, measure):
+    full = line
     while len(line) > 1 and measure(line + "…") > width:
         line = line[:-1].rstrip()
+    # End on a whole, meaningful word when that keeps most of the room.
+    whole = line if full.startswith(line + " ") else line.rpartition(" ")[0]
+    if len(whole) >= .6 * len(line):
+        line = re.sub(r"(\s+(of|in|to|the|and|by|for|via|&|reg\.))+$", "", whole)
     return line + "…"
 
 
 def _layout(texts, width, max_lines, measure, last):
     """Wrapped text for every label, abbreviating all of them if any needs it; None if they cannot fit."""
-    for candidates in (texts, ["\n".join(map(abbreviate, text.split("\n"))) for text in texts]):
-        wrapped = [_wrap(text, width, measure) for text in candidates]
-        if all(len(lines) <= max_lines and all(measure(line) <= width for line in lines) for lines in wrapped):
-            return ["\n".join(lines) for lines in wrapped]
+    short = ["\n".join(map(abbreviate, text.split("\n"))) for text in texts]
+    # A shortened label on one line beats the full one wrapped: wrapped rows cost the panel its height.
+    for lines in dict.fromkeys((1, max_lines)):
+        for candidates in (texts, short, condense(short)):
+            wrapped = [_wrap(text, width, measure) for text in candidates]
+            if all(len(parts) <= lines and all(measure(line) <= width for line in parts) for parts in wrapped):
+                return ["\n".join(parts) for parts in wrapped]
     if not last:
         return None
     shown = []

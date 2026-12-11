@@ -62,7 +62,7 @@ def add_comparisons(
     step_fraction: float = 0.08,
     bracket_height_fraction: float = 0.025,
     line_width: float = 0.9,
-    color: str = "#202020",
+    color: str = "#000000",
     fontsize: float = 8.5,
     show_adjusted_marker: bool = True,
 ) -> Axes:

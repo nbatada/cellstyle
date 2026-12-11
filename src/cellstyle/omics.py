@@ -89,7 +89,7 @@ def volcano(table, lfc, p, *, lfc_threshold=1, alpha=.05, label=10, ax=None, out
     chosen = np.flatnonzero(up | down)[np.argsort(pvalues[up | down], kind="stable")][:label] \
         if isinstance(label, int) else np.flatnonzero(names.isin([str(name) for name in label]))
     if len(chosen):
-        texts = [ax.text(x[i], y[i], names[i], fontsize=5.5, fontstyle="italic", color="#202020") for i in chosen]
+        texts = [ax.text(x[i], y[i], names[i], fontsize=5.5, fontstyle="italic", color="#000000") for i in chosen]
         repel_labels(texts, ax)
     return _finish(ax, owned, destination)
 
@@ -248,7 +248,7 @@ def enrichment(table, term, x, *, p=None, size=None, group=None, top=15, ax=None
     owned = ax is None
     if owned:
         _, ax = figure((89 if group is None else 62 + 7 * len(columns), max(42, 14 + 5.5 * len(terms))))
-    ax._cellstyle_label_share = .5
+    ax._cellstyle_label_share = .4
     if area_by is not None:
         amount = table[area_by].to_numpy(dtype=float)
         area = lambda value: 4 + 44 * (np.asarray(value, dtype=float) - amount.min()) / max(np.ptp(amount), 1e-12)

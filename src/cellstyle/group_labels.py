@@ -57,7 +57,7 @@ class _GroupLabels(Artist):
             anchor = group[np.lexsort((group[:,1], group[:,0], distances))[0]]
             choices[identity] = []
             for short, name in enumerate(self.alternatives[identity]):
-                text = Text(0, 0, name, fontsize=self.fontsize, color="#202020",
+                text = Text(0, 0, name, fontsize=self.fontsize, color="#000000",
                             horizontalalignment="center", verticalalignment="center",
                             transform=IdentityTransform(), parse_math=False, usetex=False)
                 text.set_figure(ax.figure)

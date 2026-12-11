@@ -134,11 +134,16 @@ pca_plot <- function(data, meta = NULL, colour = NULL, shape = NULL, label = NUL
 
 .abbreviate_term <- function(text) {
   rules <- c("^(GOBP|GOCC|GOMF|HALLMARK|REACTOME|KEGG|WP|BIOCARTA|PID)_" = "", "\\s*[\\(\\[]?\\b(GO:\\d{7}|R-[A-Z]{3}-\\d+|hsa\\d{5}|WP\\d+)\\b[\\)\\]]?" = "",
-             "_" = " ", "\\bpositive regulation of\\b" = "pos. reg. of", "\\bnegative regulation of\\b" = "neg. reg. of",
+             "\\s*-\\s*(Homo sapiens|Mus musculus)\\s*\\([a-z ]+\\)$" = "", "_" = " ",
+             "-positive\\b,?" = "+", "-negative\\b,?" = "\u2212", "\\balpha-beta\\b" = "\u03b1\u03b2", "\\bgamma-delta\\b" = "\u03b3\u03b4",
+             "\\bnatural killer\\b" = "NK", "\\bplasmacytoid dendritic cells?\\b" = "pDC", "\\bconventional dendritic cells?\\b" = "cDC",
+             "\\bdendritic cells?\\b" = "DC", "\\bregulatory T cells?\\b" = "Treg", "\\bT[- ]helper (\\d+)\\b" = "Th\\1",
+             "\\bhematopoietic stem cells?\\b" = "HSC", "\\binnate lymphoid cells?\\b" = "ILC",
+             "\\bmucosal[- ]associated invariant T\\b" = "MAIT", "\\bpositive regulation of\\b" = "pos. reg. of", "\\bnegative regulation of\\b" = "neg. reg. of",
              "\\bregulation of\\b" = "reg. of", "\\bcellular response to\\b" = "cell. response to", "\\bsignaling pathway\\b" = "signaling",
              "\\bbiosynthetic process\\b" = "biosynthesis", "\\bcatabolic process\\b" = "catabolism", "\\bmetabolic process\\b" = "metabolism",
              "\\binvolved in\\b" = "in", "\\bdifferentiation\\b" = "diff.", "\\bproliferation\\b" = "prolif.", "\\bdevelopment\\b" = "dev.",
-             "\\bmediated by\\b" = "via", "\\s+" = " ")
+             "\\bmediated by\\b" = "via", "\\band\\b" = "&", "\\s+" = " ")
   for (pattern in names(rules)) text <- gsub(pattern, rules[[pattern]], text, ignore.case = TRUE, perl = TRUE)
   trimws(text)
 }
@@ -213,7 +218,7 @@ annotated_heatmap <- function(matrix, col_annot = NULL, row_annot = NULL, split 
     for (name in names(annotation)) {
       v <- annotation[[name]]
       if (is.logical(v)) {
-        arguments[[name]] <- ifelse(v, "yes", "no"); track_colours[[name]] <- c(yes = "#202020", no = "#FFFFFF"); legends[[name]] <- FALSE
+        arguments[[name]] <- ifelse(v, "yes", "no"); track_colours[[name]] <- c(yes = "#000000", no = "#FFFFFF"); legends[[name]] <- FALSE
       } else if (is.numeric(v)) {
         arguments[[name]] <- if (which == "column") ComplexHeatmap::anno_barplot(v, border = FALSE, axis = FALSE, gp = grid::gpar(fill = "#606060", col = NA), height = grid::unit(2, "mm"))
                              else ComplexHeatmap::anno_barplot(v, which = "row", border = FALSE, axis = FALSE, gp = grid::gpar(fill = "#606060", col = NA), width = grid::unit(2, "mm"))

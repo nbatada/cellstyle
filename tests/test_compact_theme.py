@@ -31,7 +31,7 @@ def test_sparse_scatter_defaults_and_overrides():
     assert dots.get_sizes()[0] == 20
     assert dots.get_facecolors()[0, 3] == 1
     assert dots.get_linewidths()[0] == .35
-    assert tuple(dots.get_edgecolors()[0]) == to_rgba("#202020")
+    assert tuple(dots.get_edgecolors()[0]) == to_rgba("#000000")
     plt.close(ax.figure)
     ax = quantitative_scatter([1], [2], color="red", alpha=.3, size=42)
     dots = ax.collections[0]

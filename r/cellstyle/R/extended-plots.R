@@ -89,7 +89,7 @@ marker_heatmap <- function(values, value_label, scale = c("positive", "marker"),
   }
   p <- .matrix_plot(d) + ggplot2::geom_tile(ggplot2::aes(fill = .data$value)) + guide
   if (anyNA(values)) p <- p + ggplot2::geom_point(data = d[is.na(d$value), , drop = FALSE],
-        ggplot2::aes(shape = "Missing"), colour = "#202020", size = 2) +
+        ggplot2::aes(shape = "Missing"), colour = "#000000", size = 2) +
       ggplot2::scale_shape_manual(NULL, values = c(Missing = 4))
   style_plot(p, size_mm = c(max(95, 55 + 6*ncol(values)), max(60, 24 + 5*nrow(values))), output = output)
 }

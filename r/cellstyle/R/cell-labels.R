@@ -41,7 +41,7 @@ makeContent.cellstyle_cell_labels <- function(x) {
   placed <- list(); children <- grid::gList(); unresolved <- 0L
   for (i in order(count, -nchar(ids), ids)) {
     row <- anchor[i]; size <- d$size[row] * 72.27 / 25.4
-    colour <- if (is.na(d$colour[row])) "#202020" else grDevices::adjustcolor(d$colour[row], alpha.f = d$alpha[row])
+    colour <- if (is.na(d$colour[row])) "#000000" else grDevices::adjustcolor(d$colour[row], alpha.f = d$alpha[row])
     gp <- grid::gpar(fontsize = size, col = colour,
       fontfamily = d$family[row], fontface = d$fontface[row])
     words <- c(ids[i], if (ids[i] %in% names(aliases)) unname(aliases[ids[i]]))
@@ -84,7 +84,7 @@ makeContent.cellstyle_cell_labels <- function(x) {
 
 GeomCellLabels <- ggplot2::ggproto("GeomCellLabels", ggplot2::Geom,
   required_aes = c("x", "y", "label"),
-  default_aes = ggplot2::aes(colour="#202020", size=2.46, alpha=1, family="", fontface=1),
+  default_aes = ggplot2::aes(colour="#000000", size=2.46, alpha=1, family="", fontface=1),
   draw_panel = function(data, panel_params, coord, short_labels = NULL, max_displace_mm = 6, na.rm = FALSE) {
     keep <- stats::complete.cases(data[c("x","y","label")])
     if (any(!keep) && !na.rm) warning("Removed rows with missing x, y, or label.", call. = FALSE)

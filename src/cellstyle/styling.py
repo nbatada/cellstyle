@@ -24,7 +24,7 @@ from .provenance import _validate_recipe
 
 
 # Case-sensitive: mM is a concentration, mm a length.
-_UNITS = {"h": "h", "min": "min", "s": "s", "ms": "ms", "days": "days", "mm": "mm", "um": "µm",
+_UNITS = {"h": "h", "mg": "mg", "ug": "µg", "ng": "ng", "kg": "kg", "min": "min", "s": "s", "ms": "ms", "days": "days", "mm": "mm", "um": "µm",
           "nm": "nm", "au": "a.u.", "pct": "%", "percent": "%", "um2": "µm²", "mm2": "mm²", "mm3": "mm³", "cm3": "cm³",
           "M": "M", "mM": "mM", "uM": "µM", "nM": "nM", "pM": "pM"}
 _AMOUNTS = {"g", "mg", "ug", "ng", "pg", "mol", "mmol", "umol", "nmol", "cells"}
@@ -38,7 +38,7 @@ _FIELDS = {"logfoldchanges": "log$_2$ fold change", "log2fc": "log$_2$ fold chan
            "n_counts": "Total counts", "total_counts": "Total counts", "pct_counts_mt": "Mitochondrial counts (%)",
            "pct_counts_ribo": "Ribosomal counts (%)", "louvain": "Cluster", "leiden": "Cluster",
            # clusterProfiler, gseapy and g:Profiler result columns.
-           "generatio": "Gene ratio", "bgratio": "Background ratio", "count": "Genes", "p.adjust": "adjusted P",
+           "generatio": "Gene ratio", "bgratio": "Background ratio", "p.adjust": "adjusted P",
            "qvalue": "q", "pvalue": "P", "adjusted p-value": "adjusted P", "p-value": "P", "nes": "Normalized enrichment score",
            "fdr q-val": "FDR q", "foldenrichment": "Fold enrichment", "description": "", "term": ""}
 
@@ -93,7 +93,34 @@ def _share_limits(figure):
                 ax.tick_params(labelleft=False)
 
 
-def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, direct_labels=None, share_y=True):
+def _share_columns(figure):
+    """Stacked panels with the same x label and scale keep one x range, labelled once at the bottom."""
+    columns = {}
+    for ax in figure.axes:
+        label, spec = ax.xaxis.label.get_text(), ax.get_subplotspec()
+        if label and spec is not None and ax.xaxis.get_visible() and isinstance(ax.xaxis.get_major_formatter(), (ScalarFormatter, LogFormatter)):
+            columns.setdefault((label, ax.get_xscale(), spec.colspan.start, spec.colspan.stop), []).append(ax)
+    for axes in columns.values():
+        low, high = min(min(ax.get_xlim()) for ax in axes), max(max(ax.get_xlim()) for ax in axes)
+        last = max(axes, key=lambda ax: ax.get_subplotspec().rowspan.start)
+        for ax in axes if len(axes) > 1 else []:
+            ax.set_xlim((high, low) if ax.xaxis.get_inverted() else (low, high))
+            if ax is not last:
+                ax.set_xlabel("")
+                ax.tick_params(labelbottom=False)
+
+
+def _one_legend(figure):
+    """Panels that repeat the same legend share one."""
+    from .figure import merge_legends
+    legends = [ax.get_legend() for ax in figure.axes if ax.get_legend() is not None]
+    keys = {(legend.get_title().get_text(), *(text.get_text() for text in legend.get_texts())) for legend in legends}
+    if len(legends) > 1 and len(keys) == 1:
+        merge_legends(figure)
+
+
+def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, direct_labels=None, share_y=True,
+               share_x=True):
     """Style native axes or a figure, preserving its data and visual encodings.
 
     Text is capped at the figure's role sizes (cs.figure/cs.panels sizes, else
@@ -103,7 +130,8 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, d
     Slide sizes (cs.figure("slide")) set text to slide sizes, thicken marks, keep 3-5 ticks, draw faint
     gridlines on the value axis and, unless direct_labels=False, name series on the data instead of a legend.
     Panels in the same row with the same y label are read as a comparison, so they get one y range and one set
-    of tick labels (share_y=False keeps each panel's own range).
+    of tick labels (share_y=False keeps each panel's own range); stacked panels with the same x label likewise
+    share one x range labelled at the bottom (share_x=False), and panels repeating one legend get a single legend.
     """
     _validate_recipe(recipe, verify=False)
     if isinstance(plot, Axes):
@@ -130,6 +158,7 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, d
         if len(figure.axes) == 1:
             figure.set_layout_engine("constrained")
     figure.patch.set_facecolor("white")
+    _one_legend(figure)
     roles = getattr(figure, "_cellstyle_roles", MODES["manuscript"] | {"scale": 1, "mode": "manuscript"})
     slide = roles["mode"] == "presentation"
     scale = roles["scale"]
@@ -210,6 +239,8 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, d
 
     if share_y:
         _share_limits(figure)
+    if share_x:
+        _share_columns(figure)
     correct_layout(figure)
     if destination is not None:
         _save_figure(figure, destination, recipe=recipe, receipt=receipt)

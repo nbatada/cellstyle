@@ -245,3 +245,41 @@ def test_compare_counts_only_measured_replicates():
     table = cs.compare(ax, data, "g", "v")
     assert {table.n_a[0], table.n_b[0]} == {4, 5} and np.isfinite(table.p[0])
     plt.close(fig)
+
+
+def test_cell_type_and_ontology_names_shorten_from_the_obvious_words():
+    from cellstyle.labelfit import _shorten, abbreviate, condense
+    assert abbreviate("CD4-positive, alpha-beta T cell") == "CD4+ αβ T cell"
+    assert abbreviate("plasmacytoid dendritic cell") == "pDC"
+    assert abbreviate("Antigen processing and presentation - Homo sapiens (human)") == "Antigen processing & presentation"
+    assert condense(["CD4 T cells", "CD8 T cells", "B cells\nn = 3"]) == ["CD4 T", "CD8 T", "B\nn = 3"]
+    assert condense(["T cells", "T cell"]) == ["T cells", "T cell"]
+    assert _shorten("pos. reg. of T cell activation", 20, len) == "pos. reg. of T cell…"
+    assert _shorten("response to interferon gamma", 16, len) == "response…"
+
+
+def test_user_abbreviations_come_first():
+    from cellstyle import labelfit
+    saved = list(labelfit.ABBREVIATIONS)
+    cs.abbreviations({"tumour-infiltrating lymphocytes": "TIL"})
+    assert cs.abbreviate("CD8 tumour-infiltrating lymphocytes") == "CD8 TIL"
+    labelfit.ABBREVIATIONS[:] = saved
+
+
+def test_stacked_panels_share_x_and_repeated_legends_merge():
+    fig, axes = cs.panels("a;b", size=(60, 70))
+    for ax, top in zip(axes.values(), (5, 10)):
+        ax.plot([0, top], [0, 1], label="Control")
+        ax.set_xlabel("Time (h)")
+        ax.legend()
+    cs.style_plot(fig)
+    assert axes["a"].get_xlim() == axes["b"].get_xlim() and axes["a"].get_xlabel() == "" and axes["b"].get_xlabel()
+    assert all(ax.get_legend() is None for ax in axes.values()) and len(fig.legends) == 1
+    plt.close(fig)
+
+
+def test_theme_text_is_black():
+    fig, ax = cs.figure()
+    with cs.theme_context():
+        assert matplotlib.colors.to_hex(matplotlib.rcParams["text.color"]) == "#000000"
+    plt.close(fig)

@@ -48,13 +48,17 @@ def _new_figure(size, height_mm):
     width, height, roles = _spec(size, height_mm)
     with theme_context("manuscript"):
         fig = plt.figure(figsize=(width / 25.4, height / 25.4), layout="constrained")
+    # Space is the premium in a multi-panel figure: 1 mm margins, gutters only as wide as the labels in them.
+    pad = roles["scale"] / 25.4
+    fig.get_layout_engine().set(w_pad=pad, h_pad=pad, wspace=0, hspace=0)
     fig._cellstyle_roles = roles
     return fig, roles
 
 
 def _prepare(ax, roles):
     ax.set_prop_cycle(color=EDITORIAL_VIVID)
-    ax.tick_params(labelsize=roles["xtick.labelsize"])
+    ax.tick_params(labelsize=roles["xtick.labelsize"], pad=2 * roles["scale"])
+    ax.xaxis.labelpad = ax.yaxis.labelpad = 2 * roles["scale"]
     ax.xaxis.label.set_fontsize(roles["axes.labelsize"])
     ax.yaxis.label.set_fontsize(roles["axes.labelsize"])
     ax.title.set_fontsize(roles["axes.titlesize"])
@@ -214,7 +218,7 @@ def plot(data, x, y, *, hue=None, pair=None, highlight=None, compare=None, unit=
             raise ValueError("compare tests the groups of x; facet or subset instead of combining it with hue")
         destination, owned = _destination(output), ax is None
         if owned:
-            _, ax = figure((24 + 15 * data[x].nunique(), 60))
+            _, ax = figure((22 + 10 * data[x].nunique(), 55))
         plot(data, x, y, pair=pair, highlight=highlight, ax=ax, _vertical=True)
         stats.compare(ax, data, x, y, pairs=compare, unit=unit, pair=pair, test=test)
         if owned:

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Compact by default: 1 mm figure margins, gutters only as wide as their labels, stacked panels share one x axis,
+  repeated legends merge into one, comparison plots are 10 mm per group.
+- Labels: Cell Ontology and cell-type wording shortens ("CD4-positive, alpha-beta T cell" to "CD4+ αβ T cell",
+  "plasmacytoid dendritic cell" to "pDC"), a closing "cells" is dropped when the set stays distinct, shortened
+  one-line labels are preferred to wrapped ones, cuts end on a whole word, `cs.abbreviations({...})` adds your own.
+- Text, ticks and axis lines are black instead of dark grey.
+
 - Statistics on plots: `cs.plot(compare=, unit=, test=, fit=, corr=)`, `cs.compare`, `cs.caption`; R `compare_groups`, `figure_caption`.
   Welch or paired t-test by default, Holm-adjusted exact P, n under each group, no P for non-replicates without `unit=`.
 - `cs.pl.pca`, `cs.pl.enrichment`, `cs.pl.dotplot(adata, markers, groupby=)`; R `pca_plot`, `enrichment_dotplot`.

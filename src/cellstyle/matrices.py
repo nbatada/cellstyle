@@ -89,7 +89,7 @@ def _clean_matrix_axis(ax, table, x=None, y=None):
     ax.set(xticks=x, xticklabels=[str(label) for label in table.columns],
            yticks=y, yticklabels=[str(label) for label in table.index],
            xlim=(x[0] - .6, x[-1] + .6), ylim=(y[-1] + .5, y[0] - .5))
-    ax._cellstyle_label_share = .45
+    ax._cellstyle_label_share = .33
     ax.tick_params(length=0, pad=4)
     plt.setp(ax.get_xticklabels(), rotation=45, ha="right", rotation_mode="anchor")
     ax.spines[["top", "right"]].set_visible(False)
@@ -190,12 +190,12 @@ def dotplot(
         _clean_matrix_axis(ax, means, x)
         for name, centre in titles:
             members = x[gene_groups == name]
-            ax.plot([members[0] - .3, members[-1] + .3], [1.015, 1.015], transform=ax.get_xaxis_transform(), color="#202020",
+            ax.plot([members[0] - .3, members[-1] + .3], [1.015, 1.015], transform=ax.get_xaxis_transform(), color="#000000",
                     lw=.5, clip_on=False)
             ax.annotate(str(name), (centre, 1.015), xycoords=ax.get_xaxis_transform(), xytext=(0, 2), textcoords="offset points",
                         ha="center", va="bottom", fontsize=6, annotation_clip=False)
         colorbar(dots, ax, colour_label)
-        handles = [plt.Line2D([], [], marker="o", linestyle="", color="#202020", markeredgewidth=0,
+        handles = [plt.Line2D([], [], marker="o", linestyle="", color="#000000", markeredgewidth=0,
                               markersize=np.sqrt(max_area * value),
                               label=f"{value:.0%}" if size_guide_unit == "percent" else f"{value:g}")
                    for value in (.25, .5, .75, 1.)]
@@ -268,7 +268,7 @@ def _tracks(ax, annotation, centres, side, colours, palette, size):
         track.axis("off")
         present = values.notna().to_numpy()
         if pd.api.types.is_bool_dtype(values):
-            fill, heights = np.where(values.fillna(False).to_numpy(dtype=bool), "#202020", "none"), np.ones(len(values))
+            fill, heights = np.where(values.fillna(False).to_numpy(dtype=bool), "#000000", "none"), np.ones(len(values))
         elif pd.api.types.is_numeric_dtype(values):
             low, high = values.min(), values.max()
             heights = .15 + .85 * np.nan_to_num((values.to_numpy(dtype=float) - low) / ((high - low) or 1))

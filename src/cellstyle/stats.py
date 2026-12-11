@@ -120,12 +120,12 @@ def compare(ax, data, x, y, *, pairs=True, unit=None, pair=None, test=None):
                             ).sort_values("span", kind="stable").itertuples():
         left, right = sorted((positions[str(row.group_a)], positions[str(row.group_b)]))
         spanned = [level for level in levels if left <= positions[str(level)] <= right]
-        height = max(tops[level] for level in spanned) + 1.5 * step
+        height = max(tops[level] for level in spanned) + step
         inset = .04 if right - left > 1 else .12
-        ax.plot([left + inset, right - inset], inverse(np.array([height, height])), color="#202020",
+        ax.plot([left + inset, right - inset], inverse(np.array([height, height])), color="#000000",
                 linewidth=.5 * roles["scale"], solid_capstyle="butt", clip_on=False, zorder=20)
         ax.text((left + right) / 2, inverse(height + .25 * step), format_p(row.p_adjusted), ha="center", va="bottom",
-                fontsize=roles["legend.fontsize"], color="#202020")
+                fontsize=roles["legend.fontsize"], color="#000000")
         for level in spanned:
             tops[level] = height + 1.6 * step
     if len(table):
@@ -161,7 +161,7 @@ def _note(ax, x, y, text, methods, table):
     roles = _roles(ax)
     ax._cellstyle_corners = [*getattr(ax, "_cellstyle_corners", []), _corner(ax, x, y, getattr(ax, "_cellstyle_corners", ()))]
     px, py, ha, va = ax._cellstyle_corners[-1]
-    ax.text(px, py, text, transform=ax.transAxes, ha=ha, va=va, fontsize=roles["legend.fontsize"], color="#202020",
+    ax.text(px, py, text, transform=ax.transAxes, ha=ha, va=va, fontsize=roles["legend.fontsize"], color="#000000",
             linespacing=1.3)
     ax.cellstyle_stats = table
     ax._cellstyle_methods = [*getattr(ax, "_cellstyle_methods", []), methods]
@@ -178,7 +178,7 @@ def fit(ax, x, y, kind="linear"):
     x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
     n = len(x)
     roles = _roles(ax)
-    line = dict(color="#202020", linewidth=1 * roles["scale"], zorder=5)
+    line = dict(color="#000000", linewidth=1 * roles["scale"], zorder=5)
     if kind == "dose-response":
         if (x <= 0).any():
             raise ValueError("dose-response fits need positive doses; plot the zero-dose control separately")
@@ -210,7 +210,7 @@ def fit(ax, x, y, kind="linear"):
     band = t * residual * np.sqrt(1 / n + (grid - fx.mean()) ** 2 / np.sum((fx - fx.mean()) ** 2))
     back_x = (lambda v: 10 ** v) if ax.get_xscale() == "log" else (lambda v: v)
     back_y = (lambda v: 10 ** v) if ax.get_yscale() == "log" else (lambda v: v)
-    ax.fill_between(back_x(grid), back_y(predicted - band), back_y(predicted + band), color="#202020", alpha=.12,
+    ax.fill_between(back_x(grid), back_y(predicted - band), back_y(predicted + band), color="#000000", alpha=.12,
                     linewidth=0, zorder=4)
     ax.plot(back_x(grid), back_y(predicted), **line)
     low, high = result.slope - t * result.stderr, result.slope + t * result.stderr

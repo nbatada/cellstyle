@@ -40,8 +40,8 @@ replicate_distribution <- function(data, x, y, order = NULL, palette = NULL, alp
   summary$.cellstyle_group <- factor(summary$.cellstyle_group, levels = order)
   p <- ggplot2::ggplot(d, ggplot2::aes(x = .data$.cellstyle_group, y = .data$.cellstyle_value)) +
     ggbeeswarm::geom_beeswarm(ggplot2::aes(colour = .data$.cellstyle_group), method = "swarm", alpha = alpha, size = point_size, show.legend = FALSE) +
-    ggplot2::geom_linerange(data = summary, ggplot2::aes(x = .data$.cellstyle_group, ymin = .data$q1, ymax = .data$q3), inherit.aes = FALSE, colour = "#202020", linewidth = .55) +
-    ggplot2::geom_point(data = summary, ggplot2::aes(x = .data$.cellstyle_group, y = .data$median), inherit.aes = FALSE, shape = 21, fill = "white", colour = "#202020", size = 2, stroke = .4) +
+    ggplot2::geom_linerange(data = summary, ggplot2::aes(x = .data$.cellstyle_group, ymin = .data$q1, ymax = .data$q3), inherit.aes = FALSE, colour = "#000000", linewidth = .55) +
+    ggplot2::geom_point(data = summary, ggplot2::aes(x = .data$.cellstyle_group, y = .data$median), inherit.aes = FALSE, shape = 21, fill = "white", colour = "#000000", size = 2, stroke = .4) +
     scale_colour_cellstyle(palette) + ggplot2::scale_x_discrete(limits = order, drop = FALSE) +
     ggplot2::labs(x = x, y = y)
   attr(p, "cellstyle_size_mm") <- c(width = 90 + 15 * max(0, length(order) - 3), height = 60)
@@ -54,16 +54,16 @@ quantitative_scatter <- function(data, x, y, color = "#1764AB", alpha = 1, point
   .scalar_number(alpha, "alpha", 0, 1)
   .scalar_number(point_size, "point_size", .Machine$double.eps)
   if (!is.logical(fit) || length(fit) != 1L || is.na(fit)) stop("fit must be TRUE or FALSE.", call. = FALSE)
-  p <- ggplot2::ggplot(data, ggplot2::aes(x = .data[[x]], y = .data[[y]])) + ggplot2::geom_point(shape = 21, fill = color, colour = "#202020", stroke = .35 / 2.845276, alpha = alpha, size = point_size) + ggplot2::labs(x = x, y = y)
+  p <- ggplot2::ggplot(data, ggplot2::aes(x = .data[[x]], y = .data[[y]])) + ggplot2::geom_point(shape = 21, fill = color, colour = "#000000", stroke = .35 / 2.845276, alpha = alpha, size = point_size) + ggplot2::labs(x = x, y = y)
   if (fit) {
     usable <- stats::complete.cases(data[c(x, y)])
     if (sum(usable) < 2L || length(unique(data[[x]][usable])) < 2L) stop("A linear fit requires at least two distinct complete x values.", call. = FALSE)
     note <- .fit_note(data, x, y)
     fit <- is.finite(note$table$p)
-    p <- p + ggplot2::geom_smooth(method = "lm", formula = y ~ x, se = TRUE, level = .95, colour = "#202020", fill = "#202020",
+    p <- p + ggplot2::geom_smooth(method = "lm", formula = y ~ x, se = TRUE, level = .95, colour = "#000000", fill = "#000000",
                                   alpha = .12, linewidth = .5)
     if (fit) p <- p + ggplot2::annotate("text", x = if (note$left) -Inf else Inf, y = Inf, hjust = if (note$left) -.1 else 1.1, vjust = 1.2,
-                        label = note$label, size = 2.1, lineheight = 1, colour = "#202020")
+                        label = note$label, size = 2.1, lineheight = 1, colour = "#000000")
   }
   attr(p, "cellstyle_size_mm") <- c(width = 90, height = 48)
   p <- style_plot(p, output = output)
