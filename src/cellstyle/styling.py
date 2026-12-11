@@ -117,6 +117,9 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, d
             _thicken(ax, scale)
         ax.tick_params(axis="both", which="both", direction="in", width=.5 * scale)
         for axis, other in ((ax.xaxis, ax.yaxis), (ax.yaxis, ax.xaxis)):
+            if getattr(axis, "_cellstyle_grid", False):
+                axis.grid(True, color="#E3E3E3", linewidth=.4 * scale)
+                continue
             ticks = axis.get_major_ticks()
             if not ticks or ticks[0].tick1line.get_markersize() == 0:
                 continue
@@ -134,6 +137,7 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, d
                 if type(axis.get_major_locator()) is AutoLocator:
                     axis.set_major_locator(MaxNLocator(nbins=4))
                 axis.grid(True, color="#E3E3E3", linewidth=.4 * scale)
+                axis._cellstyle_grid = True
                 ax.set_axisbelow(True)
                 axis.set_tick_params(which="major", length=0)
                 ax.spines["left" if axis is ax.yaxis else "bottom"].set_visible(False)

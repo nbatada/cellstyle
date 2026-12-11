@@ -140,3 +140,12 @@ def test_reference_line_label_stays_on_the_axes():
     threshold = [t for t in ax.texts if t.get_text() == "Threshold"][0]
     assert fig.bbox.contains(*threshold.get_window_extent(renderer).p0)
     plt.close(fig)
+
+
+def test_restyling_a_slide_keeps_its_gridlines():
+    fig, ax = cs.figure("slide-half")
+    ax.plot([0, 1, 2], [0, 5, 3])
+    cs.style_plot(fig)
+    cs.style_plot(fig)
+    assert any(line.get_visible() for line in ax.yaxis.get_gridlines())
+    plt.close(fig)
