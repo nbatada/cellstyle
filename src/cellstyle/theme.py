@@ -1,6 +1,7 @@
 from contextlib import contextmanager
 from contextvars import ContextVar
 import matplotlib as mpl
+from matplotlib import font_manager
 _active_mode = ContextVar("cellstyle_active_mode", default=None)
 MODES = {'explore': {'font.size': 9, 'axes.grid': False},
  'review': {'font.size': 9,
@@ -25,7 +26,8 @@ MODES = {'explore': {'font.size': 9, 'axes.grid': False},
                 'axes.grid': False,
                 'axes.spines.top': False,
                 'axes.spines.right': False,
-                'pdf.fonttype': 42},
+                'pdf.fonttype': 42,
+                'font.sans-serif': ['Arial', 'Helvetica', 'Liberation Sans', *mpl.rcParamsDefault['font.sans-serif']]},
  'presentation': {'font.size': 12, 'axes.grid': False}}
 BASE={"font.family":"sans-serif","figure.facecolor":"white","axes.facecolor":"white"}
 def _theme_values(mode):
@@ -34,6 +36,10 @@ def _theme_values(mode):
     # Switching intent must not inherit settings that only another mode defines.
     defaults = {key: mpl.rcParamsDefault[key] for values in MODES.values() for key in values}
     return BASE | defaults | MODES[mode]
+
+def _journal_sans():
+    installed = {font.name for font in font_manager.fontManager.ttflist}
+    return next((name for name in ("Arial", "Helvetica", "Liberation Sans") if name in installed), "DejaVu Sans")
 
 def set_theme(mode="review"):
     if mode not in MODES: raise ValueError(mode)

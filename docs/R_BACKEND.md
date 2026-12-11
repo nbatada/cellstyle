@@ -24,7 +24,7 @@ These observations are synthetic. Reuse named identity mappings across figures. 
 
 `theme_cellstyle()` accepts `review`, `explore`, `manuscript`, and `presentation`, with base font sizes of 9, 9, 8, and 12 points. ggplot point sizes use millimetres, so Python marker-size numbers are not interchangeable.
 
-`editorial_vivid(n)` supplies up to five provisional identity colors. `context_color()` supplies neutral gray. For positive magnitudes use `scale_colour_positive()` or `scale_fill_positive()`. Marker-upregulation scales are `scale_colour_marker()` and `scale_fill_marker()`; these are not validated general signed-effect scales.
+`editorial_vivid(n)` supplies up to eight Okabe-Ito colour-blind-safe identity colors. `context_color()` supplies neutral gray. For positive magnitudes use `scale_colour_positive()` or `scale_fill_positive()`. Marker-upregulation scales are `scale_colour_marker()` and `scale_fill_marker()`; these are not validated general signed-effect scales.
 
 Retain native Seurat `DimPlot` and `FeaturePlot` when appropriate. Themes/scales can be applied to suitable individual ggplot objects, with scale replacement chosen explicitly by the caller. `style_plot()` supports an individual Seurat ggplot; combined/patchwork objects are unsupported. There are no dedicated Seurat wrappers.
 

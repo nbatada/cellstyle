@@ -24,7 +24,7 @@ def test_helpers_style_first_call_without_global_leak():
     ax = replicate_distribution(data, "group", "value")
     assert np.allclose(ax.figure.get_size_inches() * 25.4, [90, 60])
     assert ax.xaxis.label.get_fontsize() == 8
-    assert mpl.colors.to_hex(ax.collections[0].get_facecolors()[0]).upper() == "#1764AB"
+    assert mpl.colors.to_hex(ax.collections[0].get_facecolors()[0]).upper() == "#0072B2"
     plt.close(ax.figure)
     assert mpl.rcParams == before
 

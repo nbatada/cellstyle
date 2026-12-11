@@ -3,7 +3,6 @@ from collections.abc import Mapping, Sequence
 import math
 import warnings
 
-import matplotlib as mpl
 import matplotlib.pyplot as plt
 from matplotlib.colors import to_rgba
 from matplotlib.font_manager import FontProperties
@@ -139,7 +138,7 @@ def cell_overview(adata, markers, *, groupby, basis='X_umap', use_raw=None, laye
         if not allow_clipping:
             raise ValueError('supplied vmin/vmax would clip mean expression; set allow_clipping=True to acknowledge it')
         warnings.warn('mean expression is clipped by the supplied colour limits', UserWarning, stacklevel=2)
-    with theme_context('manuscript'), mpl.rc_context({'font.family': 'DejaVu Sans'}):
+    with theme_context('manuscript'):
         label_width = max(TextPath((0, 0), name, prop=FontProperties(size=7)).get_extents().width for name in names) * 25.4 / 72
         left = max(.56, .34 + label_width / width + .035)
         if .965 - left < .20:

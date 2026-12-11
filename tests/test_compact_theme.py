@@ -60,3 +60,13 @@ def test_switching_mode_drops_previous_mode_settings():
         set_theme("explore")
         assert mpl.rcParams["axes.spines.top"] and mpl.rcParams["pdf.fonttype"] == 3
     _active_mode.reset(token)
+
+
+def test_style_plot_caps_text_without_enlarging_guides():
+    from cellstyle import style_plot
+    fig, ax = plt.subplots()
+    ax.set_title("Guide", fontsize=6)
+    ax.set_xlabel("Dose", fontsize=14)
+    style_plot(ax)
+    assert ax.title.get_fontsize() == 6 and ax.xaxis.label.get_fontsize() == 8
+    plt.close(fig)

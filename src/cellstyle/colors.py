@@ -1,7 +1,8 @@
 import matplotlib as mpl
-EDITORIAL_VIVID=["#1764AB","#00A2A5","#E6A700","#D43F3A","#8A4FA3"]
+# Okabe-Ito colour-blind-safe set (Wong 2011, Nat Methods 8:441), ordered for print on white.
+EDITORIAL_VIVID=["#0072B2","#D55E00","#009E73","#E69F00","#56B4E9","#CC79A7","#F0E442","#000000"]
 def editorial_vivid(n):
-    if n>5: raise ValueError("Built-in palette supports at most five categories; supply an explicit color mapping for more.")
+    if n>8: raise ValueError("Built-in palette supports at most eight categories; supply an explicit color mapping for more.")
     return EDITORIAL_VIVID[:n]
 def positive_cmap(): return mpl.colormaps["Blues"]
 def marker_heatmap_cmap(): return mpl.colors.LinearSegmentedColormap.from_list("cellstyle_marker",["#2166AC","#171717","#F4D03F"])

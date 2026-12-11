@@ -34,7 +34,7 @@ Python named Series supply axis labels. Unnamed arrays retain neutral x/y labels
 
 Native `style_plot` applies a theme as explicitly requested. The standard Python helpers treat a supplied `ax` as caller-owned: they retain its dimensions, labels and styling. Explicit size/color/alpha/order/palette remain available when deliberately needed. R explicit `size_mm` overrides its planned export size, and later ggplot theme additions remain supported. R's live viewer controls display dimensions; the stored `cellstyle_size_mm` is used when saving.
 
-The small-system default colors in Python replicate distributions now use the existing five CellStyle anchors, matching R for the same category order. Explicit palettes take priority. This is not persistent identity allocation across changed category sets: use the existing registry for that. For more than five identities, supply an explicit palette and review the result. The D1c facade has not been restored.
+The small-system default colors in Python replicate distributions now use the eight Okabe-Ito colour-blind-safe anchors, matching R for the same category order. Explicit palettes take priority. This is not persistent identity allocation across changed category sets: use the existing registry for that. For more than eight identities, supply an explicit palette and review the result. The D1c facade has not been restored.
 
 No tests or regression fits run unless the existing explicit fit option is requested. Native export is a best approximation; PDF page rounding, complete clipping/contrast/glyph checks and journal-specific validation are separate. This update does not promise every plot or arbitrary composite is manuscript-ready.
 

@@ -14,7 +14,7 @@ import matplotlib as mpl
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 
-from .theme import MODES, theme_context
+from .theme import MODES, _journal_sans, theme_context
 from .layout import correct_layout
 from .checks import check_plot
 from .provenance import _validate_recipe
@@ -48,18 +48,21 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None):
             figure.set_layout_engine("constrained")
     figure.patch.set_facecolor("white")
     roles = MODES["manuscript"]
+    family = _journal_sans()
+
+    def fit(text, role):
+        # Cap at the manuscript role and keep a 5 pt floor; smaller guide text keeps its hierarchy.
+        text.set_fontsize(max(5, min(text.get_fontsize(), roles[role])))
+        text.set_fontfamily(family)
+
     for ax in figure.axes:
         for title in (ax.title, ax._left_title, ax._right_title):
-            title.set_fontsize(roles["axes.titlesize"])
-            title.set_fontfamily("sans-serif")
-        ax.xaxis.label.set_fontsize(roles["axes.labelsize"])
-        ax.xaxis.label.set_fontfamily("sans-serif")
-        ax.yaxis.label.set_fontsize(roles["axes.labelsize"])
-        ax.yaxis.label.set_fontfamily("sans-serif")
+            fit(title, "axes.titlesize")
+        fit(ax.xaxis.label, "axes.labelsize")
+        fit(ax.yaxis.label, "axes.labelsize")
         ax.tick_params(axis="both", which="major", width=roles["xtick.major.width"])
         for label in ax.get_xticklabels() + ax.get_yticklabels():
-            label.set_fontsize(roles["xtick.labelsize"])
-            label.set_fontfamily("sans-serif")
+            fit(label, "xtick.labelsize")
         for spine in ax.spines.values():
             spine.set_linewidth(roles["axes.linewidth"])
         if "top" in ax.spines and ax.xaxis.get_ticks_position() not in ("top", "both"):
@@ -70,11 +73,9 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None):
         legend = ax.get_legend()
         if legend is not None:
             for label in legend.get_texts():
-                label.set_fontsize(roles["legend.fontsize"])
-                label.set_fontfamily("sans-serif")
+                fit(label, "legend.fontsize")
             if legend.get_title() is not None:
-                legend.get_title().set_fontsize(roles["legend.title_fontsize"])
-                legend.get_title().set_fontfamily("sans-serif")
+                fit(legend.get_title(), "legend.title_fontsize")
 
     correct_layout(figure)
     if destination is not None:

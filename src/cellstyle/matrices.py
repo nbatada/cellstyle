@@ -269,10 +269,8 @@ def heatmap(
         else:
             colourbar.set_label(scale_label, fontsize=7)
         if np.isnan(values).any():
-            row, col = np.indices(values.shape)
-            missing = np.isnan(values)
-            ax.scatter(col[missing], row[missing], marker="x", s=18, c="#202020", linewidth=.8)
-            ax.text(1.14, .02, "gray = missing", transform=ax.transAxes, fontsize=6)
+            colourbar.ax.text(0, -.04, "Gray cells: missing", transform=colourbar.ax.transAxes,
+                              va="top", fontsize=6)
     if owned:
         style_plot(ax, size_mm=(max(95, 55 + 6 * len(table.columns)), max(60, 24 + 5 * len(table.index))),
                  output=destination, recipe=recipe)

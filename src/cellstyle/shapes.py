@@ -96,7 +96,7 @@ def boxplot(data, x, y, *, hue=None, palette=None, ax=None, output=None, recipe=
     """Draw median, quartiles and 1.5-IQR whiskers with every observation once.
 
     Supply one row per observation. Optional hue dodges subgroups at each x level.
-    A named palette can extend the five default colors.
+    A named palette can extend the eight default colors.
     """
     return _observed_distribution("box", data, x, y, hue, palette, ax, output, recipe)
 
