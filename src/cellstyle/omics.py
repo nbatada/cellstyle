@@ -6,7 +6,7 @@ from matplotlib.lines import Line2D
 
 from .colors import context_color, dot_cmap, editorial_vivid
 from .embedding import _clean_embedding_axis, _embedding_coordinates
-from .figure import colorbar, figure
+from .figure import _palette, colorbar, figure
 from .labels import repel_labels
 from .plots import _category_order
 from .styling import _destination, _readable, _save_figure, style_plot
@@ -106,7 +106,7 @@ def proportions(data, sample, group, *, order=None, group_order=None, palette=No
     groups = _category_order(data.astype({group: "category"}), group, group_order)
     counts = pd.crosstab(data[sample], data[group]).reindex(index=samples, columns=groups, fill_value=0)
     counts = counts.loc[counts.sum(axis=1) > 0]
-    colors = palette or dict(zip(groups, editorial_vivid(len(groups))))
+    colors = palette or _palette(groups, None)
     owned = ax is None
     if owned:
         _, ax = figure((max(45, 20 + 9 * len(counts)), 60))
@@ -171,7 +171,7 @@ def pca(data, *, meta=None, color=None, shape=None, label=None, components=(1, 2
     shapes = [None] if shape is None else _category_order(meta, shape, None)
     if len(shapes) > len(_MARKERS):
         raise ValueError(f"shape supports at most {len(_MARKERS)} levels")
-    palette = dict(zip(colors, editorial_vivid(len(colors))))
+    palette = _palette(colors, None)
     for level in colors:
         for marker, batch in zip(_MARKERS, shapes):
             mask = np.ones(len(x), bool) if level is None else (meta[color] == level).to_numpy()

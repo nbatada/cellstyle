@@ -424,7 +424,7 @@ def heatmap(
         if marked:
             ax.set_yticks([])
             names = [str(name) for name in table.index]
-            targets = np.array(sorted(y[names.index(str(name))] for name in (label_rows or [])))
+            targets = np.array(sorted(y[names.index(str(name))] for name in ([] if label_rows is None else label_rows)))
             if len(targets):
                 height = cell[1] if owned else ax.get_window_extent().height / ax.figure.dpi * 25.4 / len(y)
                 gap = 1.2 * size * 25.4 / 72 / height

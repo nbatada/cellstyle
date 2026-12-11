@@ -458,3 +458,16 @@ def test_groups_are_packed_and_axes_are_thicker():
     widths = {name: ax.get_position().width * 180 for name, ax in axes.items()}
     assert widths["a"] < 40 < widths["b"]
     plt.close(fig)
+
+
+def test_pca_uses_theme_colours_and_heatmap_takes_an_index_of_row_names(response_theme):
+    rng = np.random.default_rng(0)
+    samples = pd.DataFrame(rng.normal(size=(6, 40)), index=[f"s{i}" for i in range(6)])
+    meta = pd.DataFrame({"response": ["PR", "SD", "PD"] * 2}, index=samples.index)
+    ax = cs.pl.pca(samples, meta=meta, color="response")
+    drawn = {matplotlib.colors.to_hex(colour) for collection in ax.collections for colour in collection.get_facecolor()}
+    assert {"#009e73", "#cc79a7", "#e69f00"} <= drawn
+    plt.close(ax.figure)
+    matrix = pd.DataFrame(rng.normal(size=(8, 4)), index=[f"g{i}" for i in range(8)], columns=list("abcd"))
+    ax = cs.pl.heatmap(matrix, label_rows=matrix.index[:2])
+    plt.close(ax.figure)
