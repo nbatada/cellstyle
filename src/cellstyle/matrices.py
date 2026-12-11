@@ -473,6 +473,7 @@ def heatmap(
             ax.legend(handles=handles, loc="upper left", bbox_to_anchor=(beyond, -27), bbox_transform=_millimetres(ax, 1, 1),
                       frameon=False, fontsize=size, handlelength=.8, handleheight=.8, handletextpad=.4, labelspacing=.3,
                       borderaxespad=0, borderpad=0)
+            ax.get_legend()._cellstyle_final = True  # keys already match the tracks, explicit palette included
     if owned:
         style_plot(ax, size_mm=(max(60, 50 + cell[0] * len(x) + 2.5 * tracks["left"]),
                                 max(45, 22 + cell[1] * len(y) + 2.5 * tracks["top"] + (4 if column_titles else 0))),

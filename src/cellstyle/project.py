@@ -92,8 +92,11 @@ def _paint(artist, colour):
 
 
 def _look(artist):
+    # Error bars drawn with fmt="none" have no data line: look at the first part that exists.
     while isinstance(artist, tuple):
-        artist = artist[0]
+        artist = next((part for part in artist if part is not None and part != ()), None)
+    if artist is None:
+        return []
     return artist.get_color() if hasattr(artist, "get_color") else artist.get_facecolor()
 
 
@@ -128,7 +131,7 @@ def apply_colors(figure):
                     if name in colors:
                         patch.set_facecolor(colors[name])
         legend = ax.get_legend()
-        if legend is not None:
+        if legend is not None and not getattr(legend, "_cellstyle_final", False):
             for handle, text in zip(legend.legend_handles, legend.get_texts()):
                 if text.get_text() in colors and _hex(_look(handle)) != GREY:
                     _paint(handle, colors[text.get_text()])

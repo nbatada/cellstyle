@@ -717,3 +717,26 @@ def test_compare_keeps_the_explicit_palette():
     colours = {to_hex(color) for points in ax.collections for color in points.get_facecolors()}
     assert "#a100ff" in colours and "#bdbdbd" in colours and "#245577" not in colours
     plt.close(ax.figure)
+
+
+def test_theme_handles_bare_error_bars_and_keeps_explicit_heatmap_keys(tmp_path):
+    from matplotlib.colors import to_hex
+    path = tmp_path / "cellstyle.json"
+    path.write_text(json.dumps({"colors": {"Treated": "#d55e00", "Control": "#0072b2"}}))
+    cs.use_project(path)
+    try:
+        fig, ax = plt.subplots()
+        ax.errorbar([0, 1], [1, 2], yerr=.2, fmt="none", label="Treated")
+        ax.legend()
+        cs.style_plot(fig)
+        assert cs.check(fig)["status"]
+        plt.close(fig)
+        matrix = pd.DataFrame(np.arange(12.0).reshape(3, 4), index=list("abc"), columns=list("wxyz"))
+        arms = pd.DataFrame({"arm": ["Treated", "Control"] * 2}, index=matrix.columns)
+        ax = cs.pl.heatmap(matrix, scale_label="Expression", col_annot=arms, palette={"Treated": "#009e73", "Control": "#cc79a7"})
+        legend = ax.get_legend()
+        keys = {text.get_text(): to_hex(handle.get_facecolor()) for handle, text in zip(legend.legend_handles, legend.get_texts())}
+        assert keys["Treated"] == "#009e73" and keys["Control"] == "#cc79a7"
+        plt.close(ax.figure)
+    finally:
+        cs.use_project(None)
