@@ -675,6 +675,12 @@ def test_volcano_margin_lists_are_ordered_and_clear_of_the_data():
     ax = cs.pl.volcano(table, "lfc", "padj", label=["G0", "G39", "G50"], margin=True)
     assert list(cs.label_map(ax.figure)["shown"]) == ["G0", "G39", "G50"]
     plt.close(ax.figure)
+    fig, axes = cs.panels("ab")
+    for ax in axes.values():
+        cs.pl.volcano(table, "lfc", "padj", label=3, margin=True, ax=ax)
+    cs.style_plot(fig)
+    assert cs.label_map(fig).groupby("panel").size().to_dict() == {"a": 6, "b": 6}
+    plt.close(fig)
 
 
 def test_group_axis_titles_are_hidden_unless_asked_for():

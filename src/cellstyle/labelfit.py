@@ -119,9 +119,9 @@ def condense(texts):
 
 
 def label_map(figure):
-    """Labels CellStyle shortened to fit (shown, original), and margin label lists in reading order (side, rank)."""
+    """Labels CellStyle shortened to fit (shown, original), and margin label lists in reading order (side, rank, panel)."""
     originals = getattr(figure, "_cellstyle_labels", {})
-    lists = getattr(figure, "_cellstyle_lists", [])
+    lists = [row | {"panel": ax.get_label()} for ax in figure.axes for row in getattr(ax, "_cellstyle_margin", {}).get("shown", [])]
     table = pd.DataFrame({"shown": list(originals.values()), "original": list(originals)})
     return pd.concat([table, pd.DataFrame(lists)], ignore_index=True) if lists else table
 

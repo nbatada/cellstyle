@@ -95,4 +95,3 @@ def _margin(ax):
             record["drawn"] += [text, *ax.plot([edge + sign * gap, edge + sign * 3 * gap, point[0]], [height, height, point[1]],
                                                transform=ax.transAxes, color="#909090", lw=.4, zorder=.5, solid_joinstyle="miter")]
             record["shown"].append({"shown": name, "original": name, "side": side, "rank": len(record["shown"]) + 1 - (len(columns["down"][0]) if side == "up" else 0)})
-    figure._cellstyle_lists = record["shown"]
