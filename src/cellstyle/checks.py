@@ -158,7 +158,7 @@ def check_plot(plot):
     if unverified:
         unsupported = True
         report['coverage']['limitations'].append('Theme colours not verified (marks unreadable or legend entries without '
-            'their marks): ' + ', '.join(f'"{label}" in axes {index}' for index, label in unverified) + '.')
+            'their marks): ' + ', '.join(f'"{label}" in ' + ('the figure legend' if index is None else f'axes {index}') for index, label in unverified) + '.')
     report['coverage']['checked'].extend(['Legend colour count, rainbow colormaps, bar baselines, annotation tracks, '
                                           'shared-quantity y ranges, minimum text size, overlap between upright or vertical texts','Bars with error bars but no observations',
         'Visible rectilinear major tick-label overlap',

@@ -190,7 +190,7 @@ def conflicts(figure):
     for every mark or legend entry of a theme group drawn in another colour. unverified: (axes index, label) for
     theme groups whose marks cannot be read: legend stand-ins with no mark behind them (seaborn box and violin,
     Scanpy) and groups named on ticks whose marks carry several colours or none."""
-    colors, found, unverified = project().get("colors", {}), [], []
+    colors, found, unverified, everywhere = project().get("colors", {}), [], [], set()
     for index, ax in enumerate(figure.axes):
         verified = set()
         for handle, label in zip(*ax.get_legend_handles_labels()):
@@ -212,9 +212,15 @@ def conflicts(figure):
                 verified.add(name)
                 if drawn != {colors[name]}:
                     found.append((index, name, drawn.pop(), colors[name]))
-        legend = [text.get_text() for text in ax.get_legend().get_texts()] if ax.get_legend() else []
+        # Labels of the source handles count too: a legend merged into the figure must not erase them.
+        legend = [*ax.get_legend_handles_labels()[1], *(t.get_text() for t in ax.get_legend().get_texts())] if ax.get_legend() \
+            else ax.get_legend_handles_labels()[1]
         ticks = [t.get_text() for t in (*ax.get_xticklabels(), *ax.get_yticklabels())]
         unverified += [(index, label) for label in dict.fromkeys([*legend, *ticks]) if label in colors and label not in verified]
+        everywhere |= verified
+    named = {label for _, label in unverified}
+    unverified += [(None, t.get_text()) for legend in figure.legends for t in legend.get_texts()
+                   if t.get_text() in colors and t.get_text() not in everywhere | named]
     return found, unverified
 
 

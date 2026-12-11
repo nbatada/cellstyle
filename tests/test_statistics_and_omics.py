@@ -450,6 +450,24 @@ def test_restyle_never_repaints_a_scanpy_legend_without_its_points(response_them
     plt.close(ax.figure)
 
 
+def test_merged_panel_legends_keep_unverified_scanpy_groups(response_theme):
+    sc = pytest.importorskip("scanpy")
+    import anndata
+    rng = np.random.default_rng(0)
+    adata = anndata.AnnData(rng.normal(size=(60, 3)))
+    adata.obs["arm"] = pd.Categorical(np.repeat(["PR", "SD", "PD"], 20))
+    adata.uns["arm_colors"] = ["#e69f00", "#009e73", "#cc79a7"]  # theme colours on Scanpy's empty legend stand-ins
+    adata.obsm["X_umap"] = rng.normal(size=(60, 2))
+    fig, axes = plt.subplots(1, 2)
+    for ax in axes:
+        sc.pl.umap(adata, color="arm", ax=ax, show=False)
+    with pytest.warns(UserWarning, match="cs.restyle left"):
+        cs.restyle(fig)
+    report = cs.check(fig)
+    assert fig.legends and report["status"] == "PARTIAL" and {c["label"] for c in report["unverified_colours"]} == {"PR", "SD", "PD"}
+    plt.close(fig)
+
+
 def test_check_never_passes_theme_colours_it_cannot_read_or_that_differ(response_theme):
     sns = pytest.importorskip("seaborn")
     data = pd.DataFrame({"arm": np.repeat(["PR", "SD", "PD"], 20), "g": np.tile(["a", "b"], 30),
