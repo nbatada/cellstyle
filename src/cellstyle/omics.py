@@ -164,7 +164,9 @@ def pca(data, *, meta=None, color=None, shape=None, label=None, components=(1, 2
         values = data.to_numpy(dtype=float)
         if not np.isfinite(values).all():
             raise ValueError("data has missing or infinite values; impute or drop those features before PCA")
-        keep = np.argsort(values.var(axis=0))[::-1][:top] if top is not None else np.arange(values.shape[1])
+        spread = values.var(axis=0)
+        varied = np.count_nonzero(spread)
+        keep = np.argsort(spread)[::-1][:varied if top is None else min(top, varied)]
         centred = values[:, keep] - values[:, keep].mean(axis=0)
         if scale:
             centred = centred / centred.std(axis=0, ddof=1)
@@ -172,7 +174,8 @@ def pca(data, *, meta=None, color=None, shape=None, label=None, components=(1, 2
         scores, ratio, names = u * s, s ** 2 / np.sum(s ** 2), data.index
         loadings = pd.DataFrame(vt.T, index=data.columns[keep], columns=[f"PC{i + 1}" for i in range(len(s))])
         described = (f"PCA of {len(data)} samples on {len(keep):,} features"
-                     f"{' (the most variable)' if top is not None else ''}, "
+                     f"{' (the most variable)' if top is not None else ''}"
+                     f"{f' ({values.shape[1] - varied:,} constant features dropped)' if not spread.all() else ''}, "
                      f"{'centred and scaled to unit variance' if scale else 'centred, not scaled'}.")
     if meta is not None and not hasattr(data, "obsm"):
         meta = meta.loc[data.index]

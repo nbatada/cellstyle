@@ -883,3 +883,13 @@ def test_pca_points_and_ellipses_follow_a_theme_loaded_later(tmp_path):
     finally:
         cs.use_project(None)
         plt.close(ax.figure)
+
+
+def test_pca_scaled_drops_constant_features():
+    rng = np.random.default_rng(4)
+    matrix = pd.DataFrame(rng.normal(0, 1, (8, 6)), index=[f"S{i}" for i in range(8)], columns=list("abcdef"))
+    matrix["z"] = 0.0
+    ax = cs.pl.pca(matrix, scale=True)
+    assert "z" not in ax.cellstyle_pca["loadings"].index and np.isfinite(ax.cellstyle_pca["loadings"]).all().all()
+    assert "1 constant features dropped" in cs.caption(ax.figure)
+    plt.close(ax.figure)

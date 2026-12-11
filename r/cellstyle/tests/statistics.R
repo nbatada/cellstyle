@@ -84,3 +84,11 @@ three <- data.frame(arm = rep(c("A", "B", "C"), each = 4), value = c(1, 2, 3, 4,
 limited <- replicate_distribution(three, "arm", "value") + ggplot2::scale_x_discrete(limits = c("A", "B"))
 shown <- suppressWarnings(compare_groups(limited, three, "arm", "value"))
 stopifnot(nrow(attr(shown, "cellstyle_stats")) == 1, identical(ggplot2::layer_scales(shown)$x$get_limits(), c("A", "B")))
+
+local({
+  set.seed(4)
+  m <- matrix(stats::rnorm(48), 8, 6, dimnames = list(paste0("S", 1:8), letters[1:6]))
+  m <- cbind(m, z = 0)
+  p <- pca_plot(m, scale = TRUE)
+  stopifnot(!"z" %in% rownames(attr(p, "cellstyle_pca")$loadings), all(is.finite(attr(p, "cellstyle_pca")$loadings)))
+})

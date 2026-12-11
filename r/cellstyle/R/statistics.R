@@ -112,7 +112,8 @@ pca_plot <- function(data, meta = NULL, colour = NULL, shape = NULL, label = NUL
                      scale = FALSE, top = NULL, output = NULL) {
   values <- as.matrix(data)
   if (!is.numeric(values) || any(!is.finite(values))) stop("data must be a finite numeric samples x features matrix.", call. = FALSE)
-  if (!is.null(top)) values <- values[, order(apply(values, 2L, stats::var), decreasing = TRUE)[seq_len(min(top, ncol(values)))], drop = FALSE]
+  spread <- apply(values, 2L, stats::var)
+  values <- values[, order(spread, decreasing = TRUE)[seq_len(min(if (is.null(top)) Inf else top, sum(spread > 0)))], drop = FALSE]
   fit <- stats::prcomp(values, center = TRUE, scale. = scale)
   ratio <- fit$sdev^2 / sum(fit$sdev^2)
   names <- if (is.null(rownames(values))) as.character(seq_len(nrow(values))) else rownames(values)
