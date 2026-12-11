@@ -828,3 +828,16 @@ def test_panels_running_in_opposite_directions_keep_their_own_scales():
     assert all(label.get_text() for label in axes["b"].get_yticklabels())
     assert all(label.get_text() for label in axes["a"].get_xticklabels())
     plt.close(fig)
+
+
+def test_stacked_panels_with_fixed_ticks_are_labelled_across_the_shared_range():
+    fig, axes = cs.panels("a;b")
+    axes["a"].plot([0, 48], [0, 1])
+    axes["a"].set_xticks([0, 24, 48])
+    axes["b"].plot([0, 2], [0, 1])
+    axes["b"].set_xticks([0, 1, 2])
+    for ax in axes.values():
+        ax.set(xlabel="Time (h)", ylabel="Signal")
+    cs.style_plot(fig)
+    assert max(axes["b"].get_xticks()) >= 40 and list(axes["a"].get_xticks()) == list(axes["b"].get_xticks())
+    plt.close(fig)

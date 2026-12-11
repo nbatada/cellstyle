@@ -18,7 +18,7 @@ from matplotlib.axes import Axes
 from .project import apply_colors, project
 from matplotlib.figure import Figure
 from matplotlib.category import StrCategoryLocator
-from matplotlib.ticker import AutoLocator, FixedLocator, FuncFormatter, LogFormatter, MaxNLocator, ScalarFormatter
+from matplotlib.ticker import AutoLocator, FixedLocator, FuncFormatter, LogFormatter, LogLocator, MaxNLocator, ScalarFormatter
 
 from .theme import MODES, _journal_sans, theme_context, roles as _figure_roles
 from .layout import correct_layout
@@ -116,8 +116,14 @@ def _share_columns(figure):
     for axes in columns.values():
         low, high = min(min(ax.get_xlim()) for ax in axes), max(max(ax.get_xlim()) for ax in axes)
         last = max(axes, key=lambda ax: ax.get_subplotspec().rowspan.start)
+        # Fixed ticks of one panel cannot label the others: the bottom axis gets ticks across the whole shared range.
+        fixed = len(axes) > 1 and any(isinstance(ax.xaxis.get_major_locator(), FixedLocator) for ax in axes)
+        ticks = (LogLocator() if axes[0].get_xscale() == "log" else MaxNLocator(steps=[1, 2, 5, 10])).tick_values(low, high)
+        ticks = [tick for tick in ticks if low <= tick <= high]
         for ax in axes if len(axes) > 1 else []:
             ax.set_xlim((high, low) if ax.xaxis.get_inverted() else (low, high))
+            if fixed:
+                ax.set_xticks(ticks)
             if ax is not last:
                 ax.set_xlabel("")
                 ax.tick_params(labelbottom=False)
