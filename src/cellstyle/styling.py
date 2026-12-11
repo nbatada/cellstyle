@@ -97,7 +97,8 @@ def _share_limits(figure):
                     step = ticks[1] - ticks[0]
                     ticks = np.arange(np.ceil(low / step) * step, max(ticks) + step / 2, step)
                 else:
-                    ticks = 10.0 ** np.arange(np.ceil(np.log10(low)), np.floor(np.log10(max(ticks))) + 1)
+                    decades = 10.0 ** np.arange(np.ceil(np.log10(low)), np.floor(np.log10(max(ticks))) + 1)
+                    ticks = decades if len(decades) > 1 else ticks  # within one decade, the panel's own ticks
                 ax.set_yticks(ticks)
                 ax.spines["left"].set_bounds(low, ticks.max())
             if ax is not first:

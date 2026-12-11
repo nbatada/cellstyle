@@ -10,6 +10,7 @@ rules the same in every figure of a manuscript, in Python and R.
 The file is found by walking up from the working directory; cs.use_project(path) names one explicitly.
 """
 import json
+from contextvars import ContextVar
 import warnings
 from itertools import combinations
 from pathlib import Path
@@ -75,6 +76,7 @@ def _hex(colour):
     return to_hex(colours[0][:3]) if len(colours) else None
 
 
+EXPLICIT = ContextVar("cellstyle_explicit_palette", default=False)  # set while cs.plot draws with palette=
 GREY = "#bdbdbd"  # cs.plot(highlight=...) context: left as drawn
 
 
@@ -118,9 +120,12 @@ def conflicts(figure):
 def apply_colors(figure):
     """Give every artist labelled with a theme value its theme colour (legend entries, and bars named by their ticks)."""
     colors = project().get("colors", {})
-    if not colors:
+    if not colors or EXPLICIT.get():
         return
+    explicit = [ax for ax in figure.axes if getattr(ax, "_cellstyle_explicit", False)]
     for ax in figure.axes:
+        if ax in explicit:
+            continue
         for handle, label in zip(*ax.get_legend_handles_labels()):
             if label in colors and _hex(_look(handle)) != GREY:
                 _paint(handle, colors[label])
@@ -130,7 +135,7 @@ def apply_colors(figure):
                 for name, patch in zip(names, bars.patches):
                     if name in colors:
                         patch.set_facecolor(colors[name])
-    for legend in [*(ax.get_legend() for ax in figure.axes), *figure.legends]:
+    for legend in [*(ax.get_legend() for ax in figure.axes if ax not in explicit), *figure.legends]:
         if legend is not None and not getattr(legend, "_cellstyle_final", False):
             for handle, text in zip(legend.legend_handles, legend.get_texts()):
                 if text.get_text() in colors and _hex(_look(handle)) != GREY:

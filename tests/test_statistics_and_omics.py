@@ -772,3 +772,30 @@ def test_caption_reports_complete_pairs_when_pairing_is_incomplete():
     ax = cs.plot(full, "arm", "value", compare=True, pair="subject")
     assert "complete pairs" not in cs.caption(ax.figure)
     plt.close(ax.figure)
+
+
+def test_explicit_palette_survives_the_theme_and_narrow_log_ranges_share(tmp_path):
+    from matplotlib.colors import to_hex
+    path = tmp_path / "cellstyle.json"
+    path.write_text(json.dumps({"colors": {"Treated": "#d55e00"}}))
+    cs.use_project(path)
+    try:
+        data = pd.DataFrame({"dose": np.arange(10.0), "score": np.arange(10.0), "arm": ["Treated", "Control"] * 5})
+        ax = cs.plot(data, "dose", "score", hue="arm", palette={"Treated": "#0000ff", "Control": "#808000"})
+        cs.style_plot(ax.figure)
+        assert "#0000ff" in {to_hex(c.get_facecolor()[0]) for c in ax.collections}
+        assert "#0000ff" in {to_hex(h.get_facecolor()[0]) for h in ax.get_legend().legend_handles if hasattr(h, "get_facecolor")}
+        plt.close(ax.figure)
+    finally:
+        cs.use_project(None)
+    fig, axes = cs.panels("ab")
+    for ax in axes.values():
+        ax.set_yscale("log")
+        ax.plot([0, 1], [2, 8])
+        ax.set_ylim(2, 8)
+        ax.set_yticks([2, 4, 8])
+        ax.spines["left"].set_bounds(2, 8)
+        ax.set_ylabel("Titre")
+    cs.style_plot(fig)
+    assert list(axes["b"].get_yticks()) == [2, 4, 8]
+    plt.close(fig)
