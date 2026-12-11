@@ -163,6 +163,9 @@ def pca(data, *, meta=None, color=None, shape=None, label=None, components=(1, 2
                      f"{'centred and scaled to unit variance' if scale else 'centred, not scaled'}.")
     if meta is not None and not hasattr(data, "obsm"):
         meta = meta.loc[data.index]
+    for column in (color, shape):
+        if column is not None and meta[column].isna().any():
+            raise ValueError(f"{column!r} has missing values; resolve them so no sample is silently dropped")
     owned = ax is None
     if owned:
         _, ax = figure((70 if color is not None or shape is not None else 58, 56))

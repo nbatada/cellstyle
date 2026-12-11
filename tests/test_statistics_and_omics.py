@@ -471,3 +471,11 @@ def test_pca_uses_theme_colours_and_heatmap_takes_an_index_of_row_names(response
     matrix = pd.DataFrame(rng.normal(size=(8, 4)), index=[f"g{i}" for i in range(8)], columns=list("abcd"))
     ax = cs.pl.heatmap(matrix, label_rows=matrix.index[:2])
     plt.close(ax.figure)
+
+
+def test_pca_refuses_missing_group_metadata():
+    matrix = pd.DataFrame(np.random.default_rng(3).normal(0, 1, (6, 20)), index=[f"S{i}" for i in range(6)])
+    meta = pd.DataFrame({"condition": ["A", "A", "A", "B", "B", None]}, index=matrix.index)
+    with pytest.raises(ValueError, match="missing values"):
+        cs.pl.pca(matrix, meta=meta, color="condition")
+    plt.close("all")
