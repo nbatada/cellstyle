@@ -806,3 +806,16 @@ def test_explicit_palette_survives_the_theme_and_narrow_log_ranges_share(tmp_pat
     cs.style_plot(fig)
     assert list(axes["b"].get_yticks()) == [2, 4, 8]
     plt.close(fig)
+
+
+def test_panels_running_in_opposite_directions_keep_their_own_scales():
+    fig, axes = cs.panels("ab;cd")
+    for ax in axes.values():
+        ax.plot([0, 1], [0, 1])
+        ax.set(ylabel="Depth (m)", xlabel="Time (h)")
+    axes["b"].invert_yaxis()
+    axes["c"].invert_xaxis()
+    cs.style_plot(fig)
+    assert all(label.get_text() for label in axes["b"].get_yticklabels())
+    assert all(label.get_text() for label in axes["a"].get_xticklabels())
+    plt.close(fig)
