@@ -229,7 +229,10 @@ def _one_legend(figure):
     keys = {(legend.get_title().get_text(), *(text.get_text() for text in legend.get_texts()),
              *map(colour, legend.legend_handles)) for legend in legends}
     if len(legends) > 1 and len(keys) == 1:
-        merge_legends(figure)
+        try:
+            merge_legends(figure)
+        except ValueError:  # symbols differ between panels: each keeps its own legend
+            pass
 
 
 def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, direct_labels=None, share_y=True,

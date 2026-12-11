@@ -101,3 +101,118 @@ def test_resized_anchored_legend_stays_put_and_merge_keeps_errorbars():
     box = fig.legends[0]._legend_handle_box
     assert box.findobj(LineCollection) and any(line.get_marker() == "o" for line in box.findobj(Line2D))
     plt.close("all")
+
+
+@pytest.mark.parametrize("visits", [8, 9])
+def test_auto_pair_preserves_donor_edges(visits):
+    data = pd.DataFrame({"donor": np.repeat(["A", "B"], visits),
+                         "visit": np.tile(np.arange(visits), 2),
+                         "score": np.arange(2 * visits)})
+    for frame in (data, data.drop(index=3)):
+        fig, ax = cs.figure()
+        assert cs.plot(frame, "visit", "score", pair="donor", ax=ax) is ax
+        observed = [tuple(map(tuple, line.get_xydata())) for line in ax.lines]
+        expected = []
+        for _, donor in frame.groupby("donor"):
+            points = list(zip(donor.visit, donor.score))
+            expected.extend((a, b) for a, b in zip(points, points[1:]) if b[0] == a[0] + 1)
+        assert sorted(observed) == sorted(expected)
+        plt.close(fig)
+    with pytest.raises(ValueError, match="Duplicate"):
+        cs.plot(pd.concat([data, data.iloc[:1]]), "visit", "score", pair="donor")
+    with pytest.raises(ValueError, match="pair and hue"):
+        cs.plot(data, "visit", "score", pair="donor", hue="donor")
+    if visits == 9:
+        ax = cs.plot(data, "visit", "score")
+        assert not ax.lines and len(ax.collections[0].get_offsets()) == len(data)
+        plt.close(ax.figure)
+
+
+def test_auto_scatter_identity_order_and_registry():
+    from matplotlib.colors import to_hex
+    data = pd.DataFrame({"dose": np.arange(20), "score": np.arange(20),
+                         "arm": ["T", "C"] * 10})
+    fig, axes = cs.panels("ab")
+    mappings = []
+    for ax, frame in zip(axes.values(), (data, data.iloc[::-1])):
+        cs.plot(frame, "dose", "score", hue="arm", ax=ax)
+        mappings.append({c.get_label(): to_hex(c.get_facecolor()[0]) for c in ax.collections})
+        assert list(mappings[-1]) == list(frame.arm.unique())
+    assert mappings[0] == mappings[1]
+    cs.merge_legends(fig)
+    legend = fig.legends[0]
+    assert {t.get_text(): to_hex(h.get_facecolor()[0]) for t, h in
+            zip(legend.get_texts(), legend.legend_handles)} == mappings[0]
+    plt.close(fig)
+    registry = cs.ColorRegistry()
+    registry.register("T", "#ab35c0")
+    ax = cs.plot(data[data.arm == "T"], "dose", "score", hue="arm", palette=registry)
+    assert to_hex(ax.collections[0].get_facecolor()[0]) == registry["T"]
+    plt.close(ax.figure)
+
+
+@pytest.mark.parametrize("conflict", ["color", "marker", "linestyle", "title", "live color"])
+def test_conflicting_legends_preserve_figure(conflict):
+    fig, axes = cs.panels("ab")
+    legends = []
+    for panel, ax in axes.items():
+        line, = ax.plot([0, 1], [0, 1], color="red" if panel == "b" and conflict == "color" else "blue",
+                        marker="x" if panel == "b" and conflict == "marker" else "o",
+                        linestyle="--" if panel == "b" and conflict == "linestyle" else "-", label="control")
+        legends.append(ax.legend(title="visit" if panel == "b" and conflict == "title" else "arm"))
+    if conflict == "live color":
+        line.set_color("red")
+    with pytest.raises(ValueError, match="control"):
+        cs.merge_legends(fig)
+    assert [ax.get_legend() for ax in axes.values()] == legends
+    assert not fig.legends
+    plt.close(fig)
+
+
+@pytest.mark.parametrize("count", [6, 32, 202])
+def test_group_dispatch_keeps_palette_on_observed_points(count):
+    from matplotlib.colors import to_hex
+    from matplotlib.collections import PathCollection
+    colors = {"T": "#a100ff", "C": "#245577"}
+    data = pd.DataFrame({"arm": np.repeat(["T", "C"], count), "group": "all",
+                         "score": np.r_[np.linspace(2, 3, count), np.linspace(6, 7, count)]})
+    ax = cs.plot(data, "group", "score", hue="arm", palette=colors)
+    totals = {"T": 0, "C": 0}
+    for points in ax.collections:
+        if not isinstance(points, PathCollection) or points.get_zorder() not in (3, 4):
+            continue
+        values = points.get_offsets()[:, 1]
+        if not len(values):
+            continue
+        identity = "T" if values[0] < 4 else "C"
+        assert to_hex(points.get_facecolors()[0]) == colors[identity]
+        totals[identity] += len(values)
+    assert totals == {"T": count, "C": count}
+    plt.close(ax.figure)
+
+
+def test_errorbar_direction_and_hidden_legends():
+    fig, axes = cs.panels("abc")
+    for panel, ax in axes.items():
+        error = {"xerr": .1} if panel == "b" else {"yerr": .1}
+        ax.errorbar([0, 1], [1, 2], **error, label="estimate")
+        ax.legend()
+    axes["c"].get_legend().set_visible(False)
+    with pytest.raises(ValueError, match="estimate"):
+        cs.merge_legends(fig)
+    axes["b"].set_visible(False)
+    cs.merge_legends(fig)
+    assert axes["b"].get_legend() is not None
+    assert not axes["c"].get_legend().get_visible()
+    plt.close(fig)
+
+
+def test_variable_scatter_key_is_rejected_before_removing_legends():
+    fig, axes = cs.panels("ab")
+    for ax in axes.values():
+        ax.scatter([0, 1], [0, 1], c=[0, 1], label="expression")
+        ax.legend()
+    with pytest.raises(ValueError, match="expression.*varying"):
+        cs.merge_legends(fig)
+    assert not fig.legends and all(ax.legend_ is not None for ax in axes.values())
+    plt.close(fig)

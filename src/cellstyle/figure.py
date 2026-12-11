@@ -1,5 +1,6 @@
 """Size-first figures: choose the printed size, and text, guides and panels follow."""
 import textwrap
+from collections.abc import Mapping
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -100,26 +101,10 @@ def panels(layout, size=183, height_mm=None, widths="content"):
 
 def merge_legends(fig, title=None):
     """Replace identical per-panel legends with one figure legend outside the panels."""
-    seen, handler_map = {}, {}
-    for ax in fig.axes:
-        legend = ax.get_legend()
-        if legend is None:
-            continue
-        title = title or legend.get_title().get_text()
-        labels = [text.get_text() for text in legend.get_texts()]
-        original, original_labels = ax.get_legend_handles_labels()
-        # Original artists keep composite symbols such as error bars; proxies are the fallback.
-        for handle, label in zip(original if original_labels == labels else legend.legend_handles, labels):
-            seen.setdefault(label, handle)
-        handler_map.update(legend._custom_handler_map or {})
-        legend.remove()
-    if seen:
-        roles = getattr(fig, "_cellstyle_roles", _spec((90, 60), None)[2])
-        fig.legend(list(seen.values()), list(seen), title=title or None, loc="outside right upper", frameon=False,
-                   handler_map=handler_map,
-                   fontsize=roles["legend.fontsize"], title_fontsize=roles["legend.title_fontsize"],
-                   handlelength=1, handletextpad=.4)
-    return fig
+    from .legends import merge_panel_legends
+    roles = getattr(fig, "_cellstyle_roles", _spec((90, 60), None)[2])
+    return merge_panel_legends(fig, title, roles)
+
 
 
 def colorbar(mappable, ax, label, extend="neither", offset=2):
@@ -145,11 +130,18 @@ def colorbar(mappable, ax, label, extend="neither", offset=2):
     return bar
 
 
-def _palette(levels, highlight):
-    """Okabe-Ito colours; with highlight, only those levels are coloured and the rest are grey."""
+def _palette(levels, highlight, palette=None):
+    """Okabe-Ito colours by identity, not by row order; with highlight, only those levels are coloured and the rest are grey."""
+    if palette is not None:
+        if not isinstance(palette, Mapping):
+            raise TypeError("palette must map identity labels to colors")
+        missing = [level for level in levels if level not in palette]
+        if missing:
+            raise ValueError(f"Palette missing identities: {missing}")
+        return {level: palette[level] for level in levels}
     if highlight is None:
         known = project().get("colors", {})
-        others = [level for level in levels if str(level) not in known]
+        others = sorted((level for level in levels if str(level) not in known), key=lambda level: (type(level).__name__, str(level)))
         free = [colour for colour in EDITORIAL_VIVID if colour.lower() not in known.values()] if len(others) < len(levels) else EDITORIAL_VIVID
         if len(others) > len(free):
             editorial_vivid(9)
@@ -161,13 +153,14 @@ def _palette(levels, highlight):
     return {level: colors.get(level, "#BDBDBD") for level in levels}
 
 
-def plot(data, x, y, *, hue=None, pair=None, highlight=None, compare=None, unit=None, test=None, fit=None,
+def plot(data, x, y, *, hue=None, pair=None, palette=None, highlight=None, compare=None, unit=None, test=None, fit=None,
          corr=None, ax=None, output=None, _vertical=False):
     """Choose a plot from the data and draw it.
 
+    pair: the subject column; each subject's observations are joined at adjacent visits, whatever the number of visits.
+    palette: a mapping or ColorRegistry of identity colours; otherwise colours follow the labels, not the row order.
     Two numeric columns: a scatter (coloured by hue), or a hexbin density above 5,000 points.
-    Groups (non-numeric x, or numeric x with at most 8 levels): paired lines when
-    pair is given; every point with a median and IQR for up to 30 per group; a box
+    Groups (non-numeric x, or numeric x with at most 8 levels): every point with a median and IQR for up to 30 per group; a box
     plot with points up to 200; a violin with points above that. Unordered groups are sorted by
     median (categorical dtype keeps its order); long or many group names put the groups on the y axis.
     highlight: levels (of hue, else of x) drawn in colour against grey, to show the comparison that matters.
@@ -179,7 +172,9 @@ def plot(data, x, y, *, hue=None, pair=None, highlight=None, compare=None, unit=
     from . import stats
     from . import pl
     from .styling import _destination, _save_figure, style_plot
-    grouped = not pd.api.types.is_numeric_dtype(data[x]) or (data[x].nunique() <= 8 and fit is None and corr is None)
+    if pair is not None and (hue is not None or palette is not None):
+        raise ValueError("pair and hue cannot be combined" if hue is not None else "A paired plot has no identity color mapping")
+    grouped = not pd.api.types.is_numeric_dtype(data[x]) or pair is not None or (data[x].nunique() <= 8 and fit is None and corr is None)
     if not grouped:
         if not np.isfinite(data[[x, y]].to_numpy(dtype=float)).all():
             raise ValueError(f"{x} and {y} must contain only finite measurements")
@@ -187,14 +182,16 @@ def plot(data, x, y, *, hue=None, pair=None, highlight=None, compare=None, unit=
             raise ValueError(f"{hue} has missing values; resolve them so no observation is silently dropped")
         if hue is not None and len(data) > 5000:
             raise ValueError("A density plot pools observations; omit hue or subset the data")
+        if hue is None and palette is not None:
+            raise ValueError("A continuous plot requires hue to use an identity palette")
+        levels = [None] if hue is None else [level for level in _category_order(data, hue, None)
+                                             if (data[hue] == level).any()]
+        colors = _palette(levels, highlight if hue is not None else None, palette)
         destination = _destination(output)
         owned = ax is None
         if owned:
             _, ax = figure((90, 60))
         if len(data) <= 5000:
-            levels = [None] if hue is None else [level for level in _category_order(data, hue, None)
-                                                 if (data[hue] == level).any()]
-            colors = _palette(levels, highlight if hue is not None else None)
             # Grey levels first so the highlighted ones are drawn on top.
             for level in sorted(levels, key=lambda level: colors[level] != "#BDBDBD"):
                 color = colors[level]
@@ -233,8 +230,6 @@ def plot(data, x, y, *, hue=None, pair=None, highlight=None, compare=None, unit=
             _save_figure(ax.figure, destination)
         return ax
     if pair is not None:
-        if hue is not None:
-            raise ValueError("pair and hue cannot be combined")
         return pl.paired(data, pair, x, y, ax=ax, output=output)
     order = _category_order(data, x, None)
     if not isinstance(data[x].dtype, pd.CategoricalDtype) and not pd.api.types.is_numeric_dtype(data[x]) and x not in project().get("order", {}):
@@ -248,7 +243,7 @@ def plot(data, x, y, *, hue=None, pair=None, highlight=None, compare=None, unit=
     names = [str(level) for level in order]
     # Brackets need the groups along x; long names are wrapped by style_plot instead.
     horizontal = not _vertical and (max(map(len, names)) > 12 or sum(map(len, names)) > 60)
-    palette = _palette(order if hue is None else _category_order(data, hue, None), highlight)
+    palette = _palette(order if hue is None else _category_order(data, hue, None), highlight, palette)
     largest = data.groupby([x] if hue is None else [x, hue], observed=True).size().max()
     if largest <= 30:
         if hue is None:

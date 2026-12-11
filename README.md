@@ -21,20 +21,25 @@ figure_caption(p)
 
 ## Install
 
-Python 3.10 or newer:
+This source tree builds **0.5.0**. From a checkout of the revision you want to use, install the local packages and record the exact commit alongside your figures. Python requires 3.10 or newer and R requires 4.1 or newer.
 
 ```bash
-python -m pip install "cellstyle[export] @ git+https://github.com/nbatada/cellstyle.git@main"
+git rev-parse HEAD
+python -m pip install '.[export]'
+R CMD INSTALL r/cellstyle
 ```
 
-Use `[scanpy,export]` for the AnnData helpers. In R 4.1 or newer:
+For AnnData helpers, use `.[scanpy,export]`. To install a published commit directly, substitute its full SHA for `COMMIT_SHA` in the Python or R command.
+
+```bash
+python -m pip install "cellstyle[export] @ git+https://github.com/nbatada/cellstyle.git@COMMIT_SHA"
+```
 
 ```r
-install.packages("remotes")  # once
-remotes::install_github("nbatada/cellstyle", ref = "main", subdir = "r/cellstyle")
+remotes::install_github("nbatada/cellstyle", ref = "COMMIT_SHA", subdir = "r/cellstyle")
 ```
 
-Current source version: **0.4.0**. [Tagged releases and downloadable archives](https://github.com/nbatada/cellstyle/releases).
+[Tagged releases and downloadable archives](https://github.com/nbatada/cellstyle/releases).
 Only want the look? `plt.style.use("cellstyle.manuscript")` in Python, `+ theme_cellstyle("manuscript")` in R.
 
 ## Statistics that are right by default
@@ -83,7 +88,7 @@ and `cs.check(fig)` reports any group drawn in a colour that breaks the theme.
 
 Few verbs with one signature, deterministic output (no random jitter, a bundled font with Arial's metrics, fixed physical sizes), and a checker an agent can loop on. `cs.check(fig)` returns JSON diagnostics such as `LEGEND_COVERS_DATA`, `RAINBOW_COLORMAP`, `BAR_NOT_FROM_ZERO`, `SAME_QUANTITY_DIFFERENT_LIMITS`, `TEXT_TOO_SMALL` and `TOO_MANY_TRACKS`, each with the fix. Give your agent [llms.txt](src/cellstyle/llms.txt).
 
-## Choose the printed size; CellStyle handles the rest
+## Choose the printed size in Python
 
 ```python
 fig, ax = cs.panels("ab;cd", size="nature-double", height_mm=110)
@@ -95,6 +100,20 @@ cs.style_plot(fig, output="figure1.pdf")
 ```
 
 Text follows the size: 9 pt axis labels by default, Nature's 5–7 pt with `"nature-single"` / `"nature-double"`, and one hierarchy everywhere (letter > title > axis labels > ticks > legend > annotations). Panels are as wide as their groups need (`widths="equal"` keeps them equal). `style_plot` turns column names such as `il6_pg_ml` into "il6 (pg/mL)", moves a legend that covers data to a free corner or outside, and wraps or rotates crowded tick labels. Panels in the same row that show the same quantity get one y range and one set of tick labels, because they will be compared (`share_y=False` to opt out). `cs.figure("slide")` gives slide sizes. The default colours are the eight Okabe–Ito colours. Provenance receipts, recipes and semantic contracts are in `cellstyle.audit`.
+
+### Migrate figures from tagged v0.4.0
+
+In Python, import `FigureRecipe` and `FigureSet` from `cellstyle.audit`. To retain a save receipt, pass `receipt=True` or a recipe to `style_plot`. For an existing manuscript, reuse its saved identity colors across panels and subsets.
+
+```python
+import cellstyle as cs
+from cellstyle.audit import FigureRecipe  # previously cs.FigureRecipe
+colors = cs.ColorRegistry.from_tsv("identities.tsv")
+ax = cs.plot(samples, "dose", "response", hue="condition", palette=colors)
+cs.style_plot(ax, output="response.pdf", receipt=True)
+```
+
+The Python automatic plot selector honors an explicit subject column at any number of visits. With the same identity set, row order can change the display order while each group keeps its color. A shared legend requires consistent symbols and a common meaning across panels. If the keys conflict, the error identifies the affected panels or label and preserves the individual legends.
 
 ## Keep expression in colour and show a cluster outline
 

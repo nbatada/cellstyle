@@ -1,7 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 — development
 
+- Python adds figures at printed size, automatic plot selection and shared legends. Explicit pairing takes precedence at every visit count.
+- Python automatic plots assign colors independently of row order and accept named palettes and identity registries. Shared legends validate the visible symbols against the current artists and across panels.
+- Python figure recipes, figure sets and panel export now live in `cellstyle.audit`. Request ordinary save receipts with `receipt=True` or a recipe.
+- Python and R use eight Okabe–Ito colors by default. Supply an existing identity registry to reproduce earlier assignments.
 - Project theme: a `cellstyle.json` found from the working directory fixes the colour of each category value,
   group order, axis names, abbreviations and label style for every figure, in Python (`cs.project`,
   `cs.use_project`) and R (`project_theme`, `scale_colour_project`, `scale_fill_project`). Confusable colours warn on load.
