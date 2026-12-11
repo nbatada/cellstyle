@@ -182,7 +182,7 @@ enrichment_dotplot <- function(table, term, x, p = NULL, size = NULL, group = NU
   plot <- plot + (if (is.null(p)) ggplot2::geom_point(colour = "#0072B2") else ggplot2::geom_point()) +
     ggplot2::scale_y_discrete(labels = stats::setNames(shown, terms)) + ggplot2::scale_size_area(max_size = 3.2) +
     ggplot2::labs(x = if (is.null(group)) x else NULL, y = NULL, size = area, colour = if (!is.null(p)) paste0("-log10 ", p))
-  if (!is.null(p)) plot <- plot + ggplot2::scale_colour_gradientn(colours = c(context_color(), "#6BAED6", "#08306B"), limits = c(0, NA))
+  if (!is.null(p)) plot <- plot + ggplot2::scale_colour_gradientn(colours = c("#FFE9A8", "#FDB14B", "#F0592B", "#B5123E", "#5A0A4A"), limits = c(0, NA))
   if (is.null(group) && min(table[[x]]) < 0 && max(table[[x]]) > 0) plot <- plot + ggplot2::geom_vline(xintercept = 0, colour = "#909090", linewidth = .2)
   attr(plot, "cellstyle_size_mm") <- c(width = if (is.null(group)) 100 else 70 + 8 * length(groups), height = max(42, 14 + 5.5 * length(terms)))
   styled <- style_plot(plot, output = NULL) + ggplot2::theme(axis.line.y = ggplot2::element_blank(), axis.ticks.y = ggplot2::element_blank(),

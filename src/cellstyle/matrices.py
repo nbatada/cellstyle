@@ -17,7 +17,7 @@ from matplotlib.transforms import Affine2D, ScaledTranslation, blended_transform
 import numpy as np
 import pandas as pd
 
-from .colors import EDITORIAL_VIVID, marker_heatmap_cmap, positive_cmap
+from .colors import EDITORIAL_VIVID, dot_cmap, marker_heatmap_cmap, positive_cmap
 from .figure import colorbar
 from .provenance import _validate_recipe
 from .styling import _destination, _readable, _save_figure, style_plot
@@ -96,7 +96,7 @@ def _clean_matrix_axis(ax, table, x=None, y=None):
            yticks=y, yticklabels=[str(label) for label in table.index],
            xlim=(x[0] - .6, x[-1] + .6), ylim=(y[-1] + .5, y[0] - .5))
     ax._cellstyle_label_share = .33
-    ax.tick_params(length=0, pad=4)
+    ax.tick_params(length=2, pad=2)
     plt.setp(ax.get_xticklabels(), rotation=45, ha="right", rotation_mode="anchor")
     ax.spines[["top", "right"]].set_visible(False)
 
@@ -187,7 +187,7 @@ def dotplot(
             col = x[col]
         valid = np.isfinite(values) & np.isfinite(fraction_values)
         dots = ax.scatter(col[valid], row[valid], s=max_area * fraction_values[valid], c=values[valid],
-                          cmap=positive_cmap() if cmap is None else cmap, vmin=low, vmax=high,
+                          cmap=dot_cmap() if cmap is None else cmap, vmin=low, vmax=high,
                           edgecolor="none", linewidth=0)
         missing = ~valid
         if missing.any():

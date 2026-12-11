@@ -11,6 +11,8 @@
   a label, "short" (default) abbreviates and drops filler ("T cell activation" to "T activation") only when a label
   does not fit, "lineage" writes cell types lineage first with the state in brackets ("CD8 T (exhausted)").
 - Text, ticks and axis lines are black instead of dark grey.
+- Dot plots and enrichment dot plots use a vivid yellow-to-purple scale with monotonic lightness, and keep
+  short tick marks so names line up with rows and columns.
 
 - Statistics on plots: `cs.plot(compare=, unit=, test=, fit=, corr=)`, `cs.compare`, `cs.caption`; R `compare_groups`, `figure_caption`.
   Welch or paired t-test by default, Holm-adjusted exact P, n under each group, no P for non-replicates without `unit=`.

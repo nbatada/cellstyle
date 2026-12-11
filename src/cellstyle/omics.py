@@ -4,7 +4,7 @@ import pandas as pd
 from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.lines import Line2D
 
-from .colors import context_color, editorial_vivid
+from .colors import context_color, dot_cmap, editorial_vivid
 from .embedding import _clean_embedding_axis, _embedding_coordinates
 from .figure import colorbar, figure
 from .labels import repel_labels
@@ -257,13 +257,13 @@ def enrichment(table, term, x, *, p=None, size=None, group=None, top=15, ax=None
         sizes = 22
     if p is not None:
         strength = -np.log10(np.clip(table[p].to_numpy(dtype=float), 1e-300, None))
-        dots = ax.scatter(px, py, s=sizes, c=strength, cmap=FEATURE_CMAP, vmin=0, linewidths=0, zorder=3)
+        dots = ax.scatter(px, py, s=sizes, c=strength, cmap=dot_cmap(), vmin=0, linewidths=0, zorder=3)
         colorbar(dots, ax, f"−log$_{{10}}$ {_readable(p)}")
     else:
         ax.scatter(px, py, s=sizes, color="#0072B2", linewidths=0, zorder=3)
     ax.set_yticks(np.arange(len(terms)), terms)
     ax.set_ylim(-.7, len(terms) - .3)
-    ax.tick_params(axis="y", length=0)
+    ax.tick_params(axis="y", length=2)
     ax.spines["left"].set_visible(False)
     if group is None:
         ax.set_xlabel(x)
@@ -276,7 +276,7 @@ def enrichment(table, term, x, *, p=None, size=None, group=None, top=15, ax=None
     else:
         ax.set_xticks(np.arange(len(columns)), [str(c) for c in columns], rotation=45, ha="right", rotation_mode="anchor")
         ax.set_xlim(-.6, len(columns) - .4)
-        ax.tick_params(axis="x", length=0)
+        ax.tick_params(axis="x", length=2)
         ax.spines["bottom"].set_visible(False)
     if area_by is not None:
         shown = {f"{float(f'{v:.2g}'):g}": v for v in np.linspace(amount.min(), amount.max(), 3)}
