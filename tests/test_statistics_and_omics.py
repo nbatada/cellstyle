@@ -841,3 +841,12 @@ def test_stacked_panels_with_fixed_ticks_are_labelled_across_the_shared_range():
     cs.style_plot(fig)
     assert max(axes["b"].get_xticks()) >= 40 and list(axes["a"].get_xticks()) == list(axes["b"].get_xticks())
     plt.close(fig)
+
+
+def test_compare_on_many_numeric_doses_draws_the_comparison():
+    data = pd.DataFrame({"dose": np.repeat(np.arange(10.0), 3), "response": np.arange(30.0)})
+    ax = cs.plot(data, "dose", "response", compare=0.0, palette={dose: "#000000" for dose in np.arange(10.0)})
+    assert len(ax.cellstyle_stats) == 9
+    plt.close(ax.figure)
+    with pytest.raises(ValueError, match="choose one"):
+        cs.plot(data, "dose", "response", compare=True, fit="linear")

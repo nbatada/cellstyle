@@ -189,7 +189,10 @@ def _draw(data, x, y, *, hue, pair, palette, highlight, compare, unit, test, fit
     from .styling import _destination, _save_figure, style_plot
     if pair is not None and (hue is not None or palette is not None):
         raise ValueError("pair and hue cannot be combined" if hue is not None else "A paired plot has no identity color mapping")
-    grouped = not pd.api.types.is_numeric_dtype(data[x]) or pair is not None or (data[x].nunique() <= 8 and fit is None and corr is None)
+    if compare is not None and (fit is not None or corr is not None):
+        raise ValueError("compare tests groups of x and fit/corr model x as a number; choose one")
+    grouped = not pd.api.types.is_numeric_dtype(data[x]) or pair is not None or compare is not None or _vertical \
+        or (data[x].nunique() <= 8 and fit is None and corr is None)
     if not grouped:
         if not np.isfinite(data[[x, y]].to_numpy(dtype=float)).all():
             raise ValueError(f"{x} and {y} must contain only finite measurements")
