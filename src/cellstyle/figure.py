@@ -1,9 +1,12 @@
 """Size-first figures: choose the printed size, and text, guides and panels follow."""
+import textwrap
+
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from matplotlib.colors import Normalize
 from matplotlib.ticker import FuncFormatter, MaxNLocator
+from matplotlib.transforms import Affine2D, ScaledTranslation
 
 from .colors import editorial_vivid, positive_cmap
 from .plots import _category_order
@@ -107,18 +110,21 @@ def merge_legends(fig, title=None):
 
 
 def colorbar(mappable, ax, label, extend="neither"):
-    """Add a slim colorbar beside ax: 60% of its height, four round ticks, label alongside."""
+    """Add a compact colorbar at ax's top-right: 1.5 mm wide, at most 15 mm tall, three ticks, label above."""
     from .styling import _readable
     roles = getattr(ax.figure, "_cellstyle_roles", _spec((90, 60), None)[2])
-    bar = ax.figure.colorbar(mappable, ax=ax, shrink=.6, aspect=15, pad=.03, anchor=(0, 1), extend=extend)
+    height = min(15, .45 * ax.get_position().height * ax.figure.get_figheight() * 25.4)
+    # Millimetres from the axes' top-right corner, so the bar keeps its printed size when the figure is resized.
+    corner = Affine2D().scale(1 / 25.4) + ax.figure.dpi_scale_trans + ScaledTranslation(1, 1, ax.transAxes)
+    bar = ax.figure.colorbar(mappable, cax=ax.inset_axes([2, -height, 1.5, height], transform=corner), extend=extend)
     if type(mappable.norm) is Normalize:
-        bar.locator = MaxNLocator(nbins=4)
-        bar.update_ticks()
-    else:
-        bar.formatter = FuncFormatter(lambda value, _: f"{value:g}")
+        bar.locator = MaxNLocator(nbins=3)
+    bar.formatter = FuncFormatter(lambda value, _: f"{value:g}")
+    bar.update_ticks()
     bar.outline.set_linewidth(.5)
-    bar.ax.tick_params(labelsize=roles["xtick.labelsize"], length=2, width=.5)
-    bar.set_label(_readable(label), fontsize=roles["xtick.labelsize"])
+    bar.ax.tick_params(labelsize=roles["xtick.labelsize"], length=1.5, width=.5, pad=1.5)
+    bar.ax.set_title(textwrap.fill(_readable(label), 14, break_long_words=False), loc="left",
+                     fontsize=roles["xtick.labelsize"], pad=3)
     return bar
 
 

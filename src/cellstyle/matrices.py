@@ -12,7 +12,6 @@ import warnings
 
 import matplotlib.pyplot as plt
 from matplotlib.colors import Colormap
-from matplotlib.ticker import MaxNLocator
 import numpy as np
 import pandas as pd
 
@@ -92,31 +91,6 @@ def _clean_matrix_axis(ax, table):
     ax.spines[["top", "right"]].set_visible(False)
 
 
-def _owned_dot_axes():
-    figure = plt.figure(layout="constrained")
-    grid = figure.add_gridspec(2, 2, height_ratios=(4, 1), width_ratios=(1, 1))
-    return figure.add_subplot(grid[0, :]), figure.add_subplot(grid[1, 0]), figure.add_subplot(grid[1, 1])
-
-
-def _dot_guides(size_ax, colour_ax, *, low, high, cmap, max_area, size_label, colour_label, unit):
-    breaks = (.25, .5, .75, 1.)
-    size_ax.set_axis_off()
-    size_ax.set(xlim=(0, 5), ylim=(0, 1))
-    for x, fraction in enumerate(breaks, start=1):
-        size_ax.scatter(x, .48, s=max_area * fraction, color="#202020", linewidth=0)
-        label = f"{fraction:.0%}" if unit == "percent" else f"{fraction:g}"
-        size_ax.text(x + .21, .48, label, ha="left", va="center", fontsize=6)
-    size_ax.set_title(size_label, fontsize=7, pad=1)
-    gradient = np.linspace(low, high, 256).reshape(1, -1)
-    colour_ax.imshow(gradient, aspect="auto", cmap=cmap, vmin=low, vmax=high,
-                     extent=(low, high, 0, 1))
-    colour_ax.set(yticks=[], xlabel="", title=colour_label)
-    colour_ax.xaxis.set_major_locator(MaxNLocator(nbins=4))
-    colour_ax.tick_params(axis="x", labelsize=6, length=2)
-    colour_ax.spines[["top", "right", "left"]].set_visible(False)
-    colour_ax.title.set_fontsize(7)
-
-
 def dotplot(
     mean_expression: pd.DataFrame,
     fraction_positive: pd.DataFrame,
@@ -169,7 +143,7 @@ def dotplot(
     owned = ax is None
     with theme_context("manuscript") if owned else nullcontext():
         if owned:
-            ax, size_ax, colour_ax = _owned_dot_axes()
+            ax = plt.figure(layout="constrained").add_subplot()
         row, col = np.indices(means.shape)
         valid = np.isfinite(values) & np.isfinite(fraction_values)
         dots = ax.scatter(col[valid], row[valid], s=max_area * fraction_values[valid], c=values[valid],
@@ -180,24 +154,18 @@ def dotplot(
             ax.scatter(col[missing], row[missing], marker="x", s=18, c="#8c8c8c", linewidth=0.8,
                        label="missing")
         _clean_matrix_axis(ax, means)
-        if owned:
-            _dot_guides(size_ax, colour_ax, low=low, high=high, cmap=dots.cmap, max_area=max_area,
-                        size_label=size_label, colour_label=colour_label, unit=size_guide_unit)
-            if missing.any():
-                size_ax.text(.5, -.16, "× = missing", transform=size_ax.transAxes, ha="center", fontsize=7)
-        else:
-            colourbar = ax.figure.colorbar(dots, ax=ax, orientation="horizontal", pad=.18)
-            colourbar.ax.tick_params(labelsize=6, length=2)
-            colourbar.set_label(colour_label, fontsize=7)
-            handles = [plt.Line2D([], [], marker="o", linestyle="", color="#202020",
-                                  markeredgewidth=0, markersize=np.sqrt(max_area * value), label=(f"{value:.0%}" if size_guide_unit == "percent" else f"{value:g}"))
-                       for value in (.25, .5, .75, 1.)]
-            if missing.any():
-                handles.append(plt.Line2D([], [], marker="x", linestyle="", color="#8c8c8c", label="Missing"))
-            ax.legend(handles=handles, markerscale=1, title=size_label, loc="upper center", bbox_to_anchor=(.5, -.28),
-                      ncol=4, frameon=False, fontsize=6, title_fontsize=7)
+        colorbar(dots, ax, colour_label)
+        handles = [plt.Line2D([], [], marker="o", linestyle="", color="#202020", markeredgewidth=0,
+                              markersize=np.sqrt(max_area * value),
+                              label=f"{value:.0%}" if size_guide_unit == "percent" else f"{value:g}")
+                   for value in (.25, .5, .75, 1.)]
+        if missing.any():
+            handles.append(plt.Line2D([], [], marker="x", linestyle="", color="#8c8c8c", label="Missing"))
+        ax.legend(handles=handles, title=textwrap.fill(size_label, 14, break_long_words=False), alignment="left",
+                  loc="upper left", bbox_to_anchor=(1, .55), frameon=False, fontsize=6, title_fontsize=6,
+                  handletextpad=.3, labelspacing=.6, borderaxespad=0)
     if owned:
-        style_plot(ax, size_mm=(max(135, 72 + 6 * len(means.columns)), max(80, 42 + 5 * len(means.index))),
+        style_plot(ax, size_mm=(max(95, 55 + 6 * len(means.columns)), max(60, 24 + 5 * len(means.index))),
                  output=destination, recipe=recipe)
     elif destination is not None:
         _save_figure(ax.figure, destination, recipe=recipe)
@@ -255,20 +223,10 @@ def heatmap(
     owned = ax is None
     with theme_context("manuscript") if owned else nullcontext():
         if owned:
-            figure = plt.figure(layout="constrained")
-            grid = figure.add_gridspec(3, 2, width_ratios=(4, 1), height_ratios=(1, 3, 1))
-            ax, colour_ax = figure.add_subplot(grid[:, 0]), figure.add_subplot(grid[1, 1])
+            ax = plt.figure(layout="constrained").add_subplot()
         image = ax.imshow(np.ma.masked_invalid(values), aspect="auto", cmap=selected, vmin=low, vmax=high)
         _clean_matrix_axis(ax, table)
-        if owned:
-            colourbar = ax.figure.colorbar(image, cax=colour_ax)
-            colourbar.locator = MaxNLocator(nbins=4)
-            colourbar.update_ticks()
-            colourbar.ax.tick_params(labelsize=6, length=2)
-            colourbar.ax.set_box_aspect(5)
-            colourbar.ax.set_title(textwrap.fill(scale_label, width=14, break_long_words=False), fontsize=7, loc="center", pad=4)
-        else:
-            colourbar = colorbar(image, ax, scale_label)
+        colourbar = colorbar(image, ax, scale_label)
         if np.isnan(values).any():
             colourbar.ax.text(0, -.04, "Gray cells: missing", transform=colourbar.ax.transAxes,
                               va="top", fontsize=6)

@@ -39,7 +39,7 @@ def test_plot_chooses_display_from_group_size():
     assert not cs.plot(small, "g", "v").patches
     assert len(cs.plot(large, "g", "v").collections) > 2
     dense = pd.DataFrame({"x": rng.normal(size=6000), "y": rng.normal(size=6000)})
-    assert len(cs.plot(dense, "x", "y").figure.axes) == 2
+    assert cs.plot(dense, "x", "y").collections[0].colorbar is not None
     with pytest.raises(ValueError, match="finite"):
         cs.plot(dense.assign(y=np.r_[np.nan, dense.y[1:]]), "x", "y")
     with pytest.raises(ValueError, match="pair and hue"):
