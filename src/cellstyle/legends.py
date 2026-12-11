@@ -118,6 +118,8 @@ def merge_panel_legends(fig, title, roles):
     except Exception:
         merged.remove()
         raise
+    # A key copied from colours the caller chose is not repainted by the project theme later.
+    merged._cellstyle_final = any(getattr(legend.axes, "_cellstyle_explicit", False) for legend in legends)
     for legend in legends:
         legend.remove()
     return fig

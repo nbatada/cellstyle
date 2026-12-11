@@ -786,6 +786,13 @@ def test_explicit_palette_survives_the_theme_and_narrow_log_ranges_share(tmp_pat
         assert "#0000ff" in {to_hex(c.get_facecolor()[0]) for c in ax.collections}
         assert "#0000ff" in {to_hex(h.get_facecolor()[0]) for h in ax.get_legend().legend_handles if hasattr(h, "get_facecolor")}
         plt.close(ax.figure)
+        fig, axes = cs.panels("ab")
+        for panel in axes.values():
+            cs.plot(data, "dose", "score", hue="arm", palette={"Treated": "#0000ff", "Control": "#808000"}, ax=panel)
+        cs.style_plot(fig)
+        cs.restyle(fig)
+        assert fig.legends and "#0000ff" in {to_hex(h.get_facecolor()[0]) for h in fig.legends[0].legend_handles}
+        plt.close(fig)
     finally:
         cs.use_project(None)
     fig, axes = cs.panels("ab")
