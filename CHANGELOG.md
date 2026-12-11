@@ -7,6 +7,9 @@
 - Labels: Cell Ontology and cell-type wording shortens ("CD4-positive, alpha-beta T cell" to "CD4+ αβ T cell",
   "plasmacytoid dendritic cell" to "pDC"), a closing "cells" is dropped when the set stays distinct, shortened
   one-line labels are preferred to wrapped ones, cuts end on a whole word, `cs.abbreviations({...})` adds your own.
+- `cs.label_style("full" | "short" | "lineage")` and `cs.style_plot(fig, labels=...)`: "full" never rewords or cuts
+  a label, "short" (default) abbreviates and drops filler ("T cell activation" to "T activation") only when a label
+  does not fit, "lineage" writes cell types lineage first with the state in brackets ("CD8 T (exhausted)").
 - Text, ticks and axis lines are black instead of dark grey.
 
 - Statistics on plots: `cs.plot(compare=, unit=, test=, fit=, corr=)`, `cs.compare`, `cs.caption`; R `compare_groups`, `figure_caption`.

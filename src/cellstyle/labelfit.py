@@ -63,11 +63,43 @@ def abbreviations(mapping):
     ABBREVIATIONS[:0] = [(rf"\b{re.escape(long)}\b", short.replace("\\", r"\\")) for long, short in mapping.items()]
 
 
+STYLE = "short"
+STATES = (r"na[iï]ve|central memory|effector memory|memory|effector|exhausted|activated|resting|proliferating|cycling|"
+          r"regulatory|cytotoxic|tissue[- ]resident|non-classical|classical|intermediate|immature|mature|progenitor")
+
+
+def label_style(style):
+    """How category labels may change to fit. "short" (default): standard abbreviations and filler words
+    dropped ("T cell activation" -> "T activation") when a label does not fit. "full": never reworded or cut,
+    only wrapped. "lineage": cell types always read lineage first, state in brackets ("exhausted CD8 T cells"
+    -> "CD8 T (exhausted)", "T cell activation" -> "T (activation)"). cs.style_plot(fig, labels=...) sets it
+    for one figure."""
+    global STYLE
+    if style not in ("full", "short", "lineage"):
+        raise ValueError('label style must be "full", "short" or "lineage"')
+    STYLE = style
+
+
+def lineage(text):
+    """A cell-type name as lineage then state: 'exhausted CD8 T cells' -> 'CD8 T (exhausted)'."""
+    head, *rest = text.split("\n", 1)
+    leading = re.match(rf"((?:(?:{STATES})\s+)+)(.+?)(?:\s+cells?)?$", head, flags=re.IGNORECASE)
+    trailing = re.match(r"((?:(?!\bof\b)[^,()])+?)\s+cells?[\s,_:-]+([^()]+)$", head, flags=re.IGNORECASE)
+    if leading:
+        head = f"{leading[2][:1].upper() if head[:1].isupper() else leading[2][:1]}{leading[2][1:]} ({leading[1].strip().lower()})"
+    elif trailing:
+        head = f"{trailing[1]} ({trailing[2]})"
+    else:
+        head = re.sub(r"(?<=\S)\s+cells?$", "", head, flags=re.IGNORECASE)
+    return "\n".join([head, *rest])
+
+
 def condense(texts):
-    """Drop a closing "cell(s)" that a set of cell types makes obvious ("CD4 T cells" -> "CD4 T"), only if
-    every label stays distinct."""
+    """Drop the filler "cell(s)" that the context makes obvious ("CD4 T cells" -> "CD4 T", "T cell activation"
+    -> "T activation"; never before "receptor"), only if every label stays distinct."""
     heads = [text.split("\n", 1) for text in texts]
-    short = [re.sub(r"(?<=\S)\s+cells?$", "", head[0], flags=re.IGNORECASE) for head in heads]
+    short = [re.sub(r"(?<=\S)\s+cells?$|\b(T|B|NK)\s+cells?(?=\s+(?!receptor))", r"\1", head[0], flags=re.IGNORECASE)
+             for head in heads]
     if len(set(short)) != len(set(text for text, *_ in heads)):
         return texts
     return ["\n".join([new, *head[1:]]) for new, head in zip(short, heads)]
@@ -106,16 +138,16 @@ def _shorten(line, width, measure):
     return line + "…"
 
 
-def _layout(texts, width, max_lines, measure, last):
+def _layout(texts, width, max_lines, measure, last, full=False):
     """Wrapped text for every label, abbreviating all of them if any needs it; None if they cannot fit."""
     short = ["\n".join(map(abbreviate, text.split("\n"))) for text in texts]
     # A shortened label on one line beats the full one wrapped: wrapped rows cost the panel its height.
     for lines in dict.fromkeys((1, max_lines)):
-        for candidates in (texts, short, condense(short)):
+        for candidates in (texts,) if full else (texts, short, condense(short)):
             wrapped = [_wrap(text, width, measure) for text in candidates]
             if all(len(parts) <= lines and all(measure(line) <= width for line in parts) for parts in wrapped):
                 return ["\n".join(parts) for parts in wrapped]
-    if not last:
+    if not last or full:
         return None
     shown = []
     for lines in wrapped:
@@ -137,6 +169,9 @@ def fit_tick_labels(figure, ax, renderer):
         texts = [tick.label1.get_text() for tick in ticks]
         if not any(character.isalpha() for text in texts for character in text):
             continue
+        source, style = texts, getattr(figure, "_cellstyle_label_style", None) or STYLE
+        if style == "lineage":
+            texts = [lineage("\n".join(map(abbreviate, text.split("\n")))) for text in texts]
         label = ticks[0].label1
         size = label.get_fontsize()
         column = 0 if axis is ax.xaxis else 1
@@ -164,12 +199,15 @@ def fit_tick_labels(figure, ax, renderer):
             if rotated:
                 max_lines = 1
             # Upright x labels that cannot fit are left whole for the layout to rotate, then fitted again.
-            shown = _layout(texts, width, max_lines, measure, last=points <= floor and (rotated or axis is ax.yaxis))
+            shown = _layout(texts, width, max_lines, measure, last=points <= floor and (rotated or axis is ax.yaxis),
+                            full=style == "full")
             if shown is not None:
                 break
-        if shown is None or (shown == texts and points == size):
+        if shown is None:
+            shown, points = texts, size
+        if shown == source and points == size:
             continue
-        mapping = dict(zip(texts, shown))
+        mapping = dict(zip(source, shown))
         records = figure.__dict__.setdefault("_cellstyle_labels", {})
         for text, new in mapping.items():
             if new.replace("\n", " ") != text.replace("\n", " "):

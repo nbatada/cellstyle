@@ -323,3 +323,31 @@ def test_legends_with_different_colours_stay_separate_and_clipped_dots_are_marke
     ax = cs.pl.dotplot(means, means / 5, vmax=2, allow_clipping=True)
     assert any(getattr(child, "_colorbar", None) is not None and child._colorbar.extend == "max" for child in ax.child_axes)
     plt.close(ax.figure)
+
+
+def test_label_styles_full_short_and_lineage():
+    from cellstyle.labelfit import condense, lineage
+    assert condense(["T cell activation", "T cell receptor signaling", "CD4 T cells"]) == ["T activation", "T cell receptor signaling", "CD4 T"]
+    assert lineage("exhausted CD8 T cells") == "CD8 T (exhausted)" and lineage("T cell activation") == "T (activation)"
+    assert lineage("regulation of T cell activation") == "regulation of T cell activation"
+    names = ["exhausted CD8-positive, alpha-beta T cells", "naive CD4-positive, alpha-beta T cells", "plasmacytoid dendritic cells"]
+    data = pd.DataFrame({"type": np.repeat(names, 5), "v": np.arange(15.)})
+    shown = {}
+    for style in ("full", "short", "lineage"):
+        fig, ax = cs.figure((90, 50))
+        cs.plot(data, "type", "v", ax=ax)
+        cs.style_plot(fig, labels=style)
+        ax.figure.canvas.draw()
+        shown[style] = {tick.get_text().replace("\n", " ") for tick in ax.get_yticklabels()}
+        plt.close(ax.figure)
+    assert shown["full"] == set(names)
+    assert "pDC" in shown["short"] and "pDC" in shown["lineage"]
+    assert any(label.endswith("(exhausted)") for label in shown["lineage"])
+    with pytest.raises(ValueError):
+        cs.label_style("tiny")
+    cs.label_style("full")
+    ax = cs.plot(data, "type", "v")
+    ax.figure.canvas.draw()
+    cs.label_style("short")
+    assert {tick.get_text().replace("\n", " ") for tick in ax.get_yticklabels()} == set(names)
+    plt.close(ax.figure)

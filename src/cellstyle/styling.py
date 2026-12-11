@@ -123,7 +123,7 @@ def _one_legend(figure):
 
 
 def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, direct_labels=None, share_y=True,
-               share_x=True):
+               share_x=True, labels=None):
     """Style native axes or a figure, preserving its data and visual encodings.
 
     Text is capped at the figure's role sizes (cs.figure/cs.panels sizes, else
@@ -135,6 +135,7 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, d
     Panels in the same row with the same y label are read as a comparison, so they get one y range and one set
     of tick labels (share_y=False keeps each panel's own range); stacked panels with the same x label likewise
     share one x range labelled at the bottom (share_x=False), and panels repeating one legend get a single legend.
+    labels: "short", "full" or "lineage" for this figure (see cs.label_style).
     """
     _validate_recipe(recipe, verify=False)
     if isinstance(plot, Axes):
@@ -161,6 +162,10 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, d
         if len(figure.axes) == 1:
             figure.set_layout_engine("constrained")
     figure.patch.set_facecolor("white")
+    if labels is not None:
+        if labels not in ("full", "short", "lineage"):
+            raise ValueError('labels must be "full", "short" or "lineage"')
+        figure._cellstyle_label_style = labels
     _one_legend(figure)
     roles = getattr(figure, "_cellstyle_roles", MODES["manuscript"] | {"scale": 1, "mode": "manuscript"})
     slide = roles["mode"] == "presentation"
