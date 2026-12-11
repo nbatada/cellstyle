@@ -16,7 +16,7 @@ Install the optional PDF checker with `pip install 'cellstyle[export]'`.
 ```python
 from pathlib import Path
 import matplotlib.pyplot as plt
-from cellstyle import FigureLayout, PanelSlot, export_panel, assemble_svg
+from cellstyle.audit import FigureLayout, PanelSlot, export_panel, assemble_svg
 
 layout = FigureLayout(
     'example', 183, 130,

@@ -20,8 +20,38 @@ from .checks import check_plot
 from .provenance import _validate_recipe
 
 
-def style_plot(plot, *, size_mm=None, output=None, recipe=None):
-    """Style native axes or a figure, preserving its data and visual encodings."""
+_UNITS = {"h": "h", "min": "min", "s": "s", "ms": "ms", "days": "days", "mm": "mm", "um": "µm",
+          "nm": "nm", "au": "a.u.", "pct": "%", "percent": "%", "um2": "µm²", "mm2": "mm²"}
+_AMOUNTS = {"g", "mg", "ug", "ng", "pg", "mol", "mmol", "umol", "nmol", "cells"}
+_VOLUMES = {"l": "L", "ml": "mL", "ul": "µL"}
+
+
+def _readable(text):
+    """Turn a raw column identifier into words with units: il6_pg_ml -> il6 (pg/mL), time_h -> time (h).
+
+    Written labels (containing spaces or math) are left alone.
+    """
+    if "_" not in text or " " in text or "$" in text:
+        return text
+    words = text.split("_")
+    if len(words) > 2 and words[-2].lower() in _AMOUNTS and words[-1].lower() in _VOLUMES:
+        unit = f"{words[-2].replace('u', 'µ', 1) if words[-2].lower().startswith('u') else words[-2]}/{_VOLUMES[words[-1].lower()]}"
+        words = words[:-2]
+    elif len(words) > 1 and words[-1].lower() in _UNITS:
+        unit = _UNITS[words.pop().lower()]
+    else:
+        return " ".join(words)
+    return f"{' '.join(words)} ({unit})"
+
+
+def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False):
+    """Style native axes or a figure, preserving its data and visual encodings.
+
+    Text is capped at the figure's role sizes (cs.figure/cs.panels sizes, else
+    manuscript), raw column names become words, a legend that covers data or
+    labels moves to a free corner or outside, and crowded tick labels wrap or
+    rotate. receipt=True (or a recipe) writes a JSON layout receipt beside output.
+    """
     _validate_recipe(recipe, verify=False)
     if isinstance(plot, Axes):
         figure = plot.figure
@@ -37,7 +67,7 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None):
             for value in size_mm
         ):
             raise ValueError("size_mm must contain two positive finite numbers")
-    elif len(figure.axes) == 1:
+    elif len(figure.axes) == 1 and not hasattr(figure, "_cellstyle_roles"):
         size_mm = (90, 60)
 
     destination = _destination(output)
@@ -47,7 +77,7 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None):
         if len(figure.axes) == 1:
             figure.set_layout_engine("constrained")
     figure.patch.set_facecolor("white")
-    roles = MODES["manuscript"]
+    roles = getattr(figure, "_cellstyle_roles", MODES["manuscript"])
     family = _journal_sans()
 
     def fit(text, role):
@@ -58,13 +88,14 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None):
     for ax in figure.axes:
         for title in (ax.title, ax._left_title, ax._right_title):
             fit(title, "axes.titlesize")
-        fit(ax.xaxis.label, "axes.labelsize")
-        fit(ax.yaxis.label, "axes.labelsize")
-        ax.tick_params(axis="both", which="major", width=roles["xtick.major.width"])
+        for label in (ax.xaxis.label, ax.yaxis.label):
+            label.set_text(_readable(label.get_text()))
+            fit(label, "axes.labelsize")
+        ax.tick_params(axis="both", which="major", width=MODES["manuscript"]["xtick.major.width"])
         for label in ax.get_xticklabels() + ax.get_yticklabels():
             fit(label, "xtick.labelsize")
         for spine in ax.spines.values():
-            spine.set_linewidth(roles["axes.linewidth"])
+            spine.set_linewidth(MODES["manuscript"]["axes.linewidth"])
         if "top" in ax.spines and ax.xaxis.get_ticks_position() not in ("top", "both"):
             ax.spines["top"].set_visible(False)
         if "right" in ax.spines and ax.yaxis.get_ticks_position() not in ("right", "both"):
@@ -72,14 +103,23 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None):
         ax.grid(False)
         legend = ax.get_legend()
         if legend is not None:
+            size = max(5, min(legend.get_texts()[0].get_fontsize() if legend.get_texts() else roles["legend.fontsize"],
+                              roles["legend.fontsize"]))
+            if size != legend._fontsize:
+                # Handle spacing is fixed when a legend is built, so rebuild it at the new size.
+                legend = ax.legend(legend.legend_handles, [t.get_text() for t in legend.get_texts()],
+                                   title=legend.get_title().get_text() or None, loc=legend._loc,
+                                   bbox_to_anchor=legend._bbox_to_anchor, ncols=legend._ncols,
+                                   fontsize=size, handlelength=1, handletextpad=.4, borderaxespad=.3)
+            legend.set_frame_on(False)
             for label in legend.get_texts():
-                fit(label, "legend.fontsize")
-            if legend.get_title() is not None:
-                fit(legend.get_title(), "legend.title_fontsize")
+                label.set_fontfamily(family)
+            legend.get_title().set_text(_readable(legend.get_title().get_text()))
+            fit(legend.get_title(), "legend.title_fontsize")
 
     correct_layout(figure)
     if destination is not None:
-        _save_figure(figure, destination, recipe=recipe)
+        _save_figure(figure, destination, recipe=recipe, receipt=receipt)
     return plot
 
 
@@ -97,7 +137,7 @@ def _destination(output):
     return destination
 
 
-def _save_figure(figure, destination, *, recipe=None):
+def _save_figure(figure, destination, *, recipe=None, receipt=False):
     _validate_recipe(recipe)
     destination = _destination(destination)
     receipt_path = Path(str(destination) + ".cellstyle.json")
@@ -107,15 +147,16 @@ def _save_figure(figure, destination, *, recipe=None):
             inspection = check_plot(figure)
             figure.savefig(candidate, dpi=300)
         artifact = _artifact_dimensions(candidate)
-        receipt = {"schema": "cellstyle-save-1", "asset_sha256": hashlib.sha256(candidate.read_bytes()).hexdigest(),
+        record = {"schema": "cellstyle-save-1", "asset_sha256": hashlib.sha256(candidate.read_bytes()).hexdigest(),
                    "source_provenance": recipe.to_record(destination.parent.resolve()) if recipe is not None else "not supplied",
                    "inspection": inspection, "artifact": artifact,
                    "inspection_scope": "canvas geometry before export; saved-file dimensions when supported"}
         candidate_receipt = Path(temporary) / "report.json"
-        candidate_receipt.write_text(json.dumps(receipt, indent=2, allow_nan=False) + "\n")
+        candidate_receipt.write_text(json.dumps(record, indent=2, allow_nan=False) + "\n")
+        receipt = receipt or recipe is not None
         created = []
         try:
-            for source, target in ((candidate, destination), (candidate_receipt, receipt_path)):
+            for source, target in ((candidate, destination), (candidate_receipt, receipt_path))[:2 if receipt else 1]:
                 with target.open("xb") as stream:
                     created.append(target)
                     with source.open("rb") as input_stream:
@@ -125,8 +166,9 @@ def _save_figure(figure, destination, *, recipe=None):
                 path.unlink()
             raise
     if inspection['diagnostics']:
+        codes = sorted({d["code"] for d in inspection["diagnostics"]})
         warnings.warn(f"CellStyle saved {destination.name} with {len(inspection['diagnostics'])} "
-                      f"layout issue(s); see {receipt_path.name} for details.", UserWarning, stacklevel=3)
+                      f"layout issue(s): {', '.join(codes)}.", UserWarning, stacklevel=3)
 
 
 def _artifact_dimensions(path):

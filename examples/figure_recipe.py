@@ -42,20 +42,20 @@ def main():
                     "command": command}, indent=2) + "\n", encoding="utf-8")
 
     # Construct the recipe before reading the plotted data.
-    recipe = cs.FigureRecipe(script, inputs=[csv], asset_id="demo.figure1",
+    recipe = cs.audit.FigureRecipe(script, inputs=[csv], asset_id="demo.figure1",
                              revision=args.revision, command=command)
     data = pd.read_csv(csv)
     output = output_dir / "figure.pdf"
     ax = cs.pl.scatter(data["dose"], data["response"], output=output, recipe=recipe)
     plt.close(ax.figure)
-    current = cs.check_saved_plot(output)
+    current = cs.audit.check_saved_plot(output)
     assert current["freshness"]["status"] == "CURRENT", current
     (output_dir / "current-report.json").write_text(json.dumps(current, indent=2) + "\n")
     print("Before input edit:", current["freshness"])
 
     with csv.open("a", encoding="utf-8") as handle:
         handle.write("5,3.0\n")
-    stale = cs.check_saved_plot(output)
+    stale = cs.audit.check_saved_plot(output)
     assert stale["freshness"]["status"] == "STALE", stale
     (output_dir / "stale-report.json").write_text(json.dumps(stale, indent=2) + "\n")
     print("After input edit:", stale["freshness"])

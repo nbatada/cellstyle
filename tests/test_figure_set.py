@@ -11,7 +11,7 @@ def fixture():
     fig, axes = plt.subplots(1, 2)
     identity = [ax.scatter([0, 1], [1, 2], color='#1764AB') for ax in axes]
     quantity = [ax.scatter([2, 3], [2, 3], c=[.2, .8], cmap='Blues', vmin=0, vmax=1) for ax in axes]
-    project = cs.FigureSet(identity_colors={'A': '#1764AB'}, comparable_quantities={'signal'})
+    project = cs.audit.FigureSet(identity_colors={'A': '#1764AB'}, comparable_quantities={'signal'})
     for index in range(2):
         project.add_identity(f'p{index}', 'A', identity[index])
         project.add_quantity(f'p{index}', 'signal', quantity[index], unit='a.u.')
@@ -36,7 +36,7 @@ def test_actual_artist_mismatches_are_detected_without_repair():
 def test_scales_are_not_compared_without_explicit_comparability():
     fig, identities, quantities, _ = fixture()
     quantities[1].set_clim(0, 2)
-    group = cs.FigureSet()
+    group = cs.audit.FigureSet()
     for i, artist in enumerate(quantities):
         group.add_quantity(f'p{i}', 'signal', artist, unit='a.u.')
     report = group.check()
@@ -47,7 +47,7 @@ def test_scales_are_not_compared_without_explicit_comparability():
 
 def test_unknown_color_mapping_cannot_pass_as_constant_identity():
     fig, identities, quantities, _ = fixture()
-    group = cs.FigureSet(identity_colors={'A': '#1764AB'})
+    group = cs.audit.FigureSet(identity_colors={'A': '#1764AB'})
     group.add_identity('p1', 'A', quantities[0])
     assert group.check()['status'] == 'PARTIAL'
     plt.close(fig)
@@ -64,10 +64,10 @@ def test_units_and_actual_normalization_are_checked():
 
 
 def test_empty_or_incompletely_bound_set_is_not_pass():
-    assert cs.FigureSet().check()['status'] == 'PARTIAL'
+    assert cs.audit.FigureSet().check()['status'] == 'PARTIAL'
     fig, ax = plt.subplots()
     artist = ax.scatter([0], [0], c=[1], vmin=0, vmax=2)
-    group = cs.FigureSet(comparable_quantities={'signal'})
+    group = cs.audit.FigureSet(comparable_quantities={'signal'})
     group.add_quantity('p1', 'signal', artist, unit='a.u.')
     assert group.check()['status'] == 'PARTIAL'
     with pytest.raises(ValueError, match='already'):
@@ -86,7 +86,7 @@ def test_colormap_change_and_same_name_custom_colors_are_detected():
 
 def test_shared_artist_cannot_establish_two_panel_comparison():
     fig, identities, quantities, _ = fixture()
-    group = cs.FigureSet(comparable_quantities={'signal'})
+    group = cs.audit.FigureSet(comparable_quantities={'signal'})
     group.add_quantity('p1', 'signal', quantities[0], unit='a.u.')
     group.add_quantity('p2', 'signal', quantities[0], unit='a.u.')
     assert group.check()['status'] == 'PARTIAL'
@@ -106,7 +106,7 @@ def test_hidden_axes_cannot_verify_identity_or_scale():
 def test_empty_line_cannot_verify_identity_color():
     fig, ax = plt.subplots()
     line, = ax.plot([], [], color='red')
-    group = cs.FigureSet(identity_colors={'A': 'red'})
+    group = cs.audit.FigureSet(identity_colors={'A': 'red'})
     group.add_identity('p1', 'A', line)
     assert group.check()['status'] == 'PARTIAL'
     plt.close(fig)
@@ -114,15 +114,15 @@ def test_empty_line_cannot_verify_identity_color():
 
 def test_rgb_buffers_and_reused_or_masked_identity_cannot_verify_a_set():
     fig, axes = plt.subplots(1, 2)
-    group = cs.FigureSet(comparable_quantities={"expression"})
+    group = cs.audit.FigureSet(comparable_quantities={"expression"})
     for i, ax in enumerate(axes):
         group.add_quantity(str(i), "expression", ax.imshow(np.ones((2, 2, 3))), unit="counts")
     assert group.check()["status"] == "PARTIAL"
     dot = axes[0].scatter([0], [1], color="red")
-    group = cs.FigureSet()
+    group = cs.audit.FigureSet()
     for name in ["A", "B"]:
         group.add_identity(name, "T", dot)
     assert group.check()["status"] == "PARTIAL"
     hidden = axes[1].scatter([np.nan], [np.nan], color="red")
-    assert cs.FigureSet(identity_colors={"T":"red"}).add_identity("A","T",hidden).check()["status"] == "PARTIAL"
+    assert cs.audit.FigureSet(identity_colors={"T":"red"}).add_identity("A","T",hidden).check()["status"] == "PARTIAL"
     plt.close(fig)

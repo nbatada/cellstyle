@@ -4,7 +4,7 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import pytest
-from cellstyle import FigureLayout, PanelSlot, export_panel, assemble_svg, measure_panel, validate_assembly
+from cellstyle.audit import FigureLayout, PanelSlot, export_panel, assemble_svg, measure_panel, validate_assembly
 
 
 def layout():

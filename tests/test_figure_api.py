@@ -1,0 +1,48 @@
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import pytest
+
+import cellstyle as cs
+from cellstyle.styling import _readable
+
+
+def test_figure_uses_printed_size_and_journal_text():
+    fig, ax = cs.figure("nature-single", 60)
+    np.testing.assert_allclose(fig.get_size_inches() * 25.4, [89, 60])
+    ax.set_xlabel("dose_ug_ml", fontsize=12)
+    cs.style_plot(fig)
+    assert ax.xaxis.label.get_text() == "dose (µg/mL)" and ax.xaxis.label.get_fontsize() == 7
+    np.testing.assert_allclose(fig.get_size_inches() * 25.4, [89, 60])
+    with pytest.raises(ValueError, match="170"):
+        cs.figure("nature-double", 200)
+    plt.close("all")
+
+
+def test_panels_letter_every_panel_and_merge_legends():
+    fig, axes = cs.panels("ab")
+    for ax in axes.values():
+        ax.scatter([0, 1], [0, 1], label="Observed")
+        ax.legend()
+    cs.merge_legends(fig)
+    assert [t.get_text() for ax in axes.values() for t in ax.texts] == ["a", "b"]
+    assert all(ax.get_legend() is None for ax in axes.values()) and len(fig.legends) == 1
+    plt.close(fig)
+
+
+def test_plot_chooses_display_from_group_size():
+    rng = np.random.default_rng(0)
+    small = pd.DataFrame({"g": np.repeat(["A", "B"], 10), "v": rng.normal(size=20)})
+    large = pd.DataFrame({"g": np.repeat(["A", "B"], 300), "v": rng.normal(size=600)})
+    assert not cs.plot(small, "g", "v").patches
+    assert len(cs.plot(large, "g", "v").collections) > 2
+    dense = pd.DataFrame({"x": rng.normal(size=6000), "y": rng.normal(size=6000)})
+    assert len(cs.plot(dense, "x", "y").figure.axes) == 2
+    plt.close("all")
+
+
+def test_readable_labels():
+    assert [_readable(t) for t in ("il6_pg_ml", "time_h", "n_genes", "Extra sleep (h)")] == [
+        "il6 (pg/mL)", "time (h)", "n genes", "Extra sleep (h)"]

@@ -30,7 +30,7 @@ def main():
     parser.add_argument('output', type=Path)
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=False)
-    recipe = cs.FigureRecipe(__file__, inputs=[args.input],
+    recipe = cs.audit.FigureRecipe(__file__, inputs=[args.input],
         asset_id='cellstyle.visual-value.pbmc3k', revision=2,
         command=[sys.executable, str(Path(__file__).resolve()), str(args.input.resolve()), str(args.output.resolve())])
     data = sc.read_h5ad(args.input)
