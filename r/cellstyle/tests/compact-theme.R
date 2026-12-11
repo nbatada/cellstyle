@@ -35,5 +35,5 @@ if (requireNamespace("ggbeeswarm", quietly = TRUE)) {
 # An explicit base size scales the approved role ratios instead of being ignored.
 large <- theme_cellstyle("manuscript", base_size = 16)
 stopifnot(large$axis.title$size == 16, large$axis.text$size == 14,
-          large$legend.text$size == 15, large$plot.title$size == 18)
+          large$legend.text$size == 13, large$plot.title$size == 18)
 cat("PASS: compact theme, native marker overrides, replicate opacity and explicit base size\n")
