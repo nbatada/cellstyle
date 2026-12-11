@@ -21,6 +21,7 @@ from matplotlib.ticker import AutoLocator, FuncFormatter, LogFormatter, MaxNLoca
 
 from .theme import MODES, _journal_sans, theme_context, roles as _figure_roles
 from .layout import correct_layout
+from .labels import _repel
 from .checks import check_plot
 from .provenance import _validate_recipe
 
@@ -160,6 +161,12 @@ def _pack_groups(figure, scale):
         over = cells - drawn
         least = np.where(fixed, 0, np.minimum(share, tall + over))
         step = min(pitch, (cells.sum() - least.sum() - over[fixed].sum()) / groups[fixed].sum())
+        if step < .6 * pitch and not getattr(figure, "_cellstyle_cramped", False):
+            figure._cellstyle_cramped = True
+            needed = 25.4 * (cells.sum() + (pitch - step) * groups[fixed].sum())
+            warnings.warn(f"These panels need about {needed:.0f} mm at this text size and the figure is {25.4 * width:.0f} mm, so "
+                          "labels may collide. Use two rows (cs.panels(\"ab;cd\")), a wider figure or fewer groups; "
+                          "cs.check(fig) lists any overlap.", UserWarning, stacklevel=3)
         new = np.where(fixed, groups * step + over, least)
         # Other panels take the freed space, up to their first share or a 1.6:1 frame; the rest is trimmed.
         most = np.maximum(share, 1.6 * tall + over)[~fixed]
@@ -176,6 +183,35 @@ def _pack_groups(figure, scale):
             ax.set_box_aspect(box.height * figure.get_figheight() / wanted)
             ax.set_anchor("W")
             ax._cellstyle_packed = True
+
+
+def _clear_notes(figure):
+    """Fit and correlation notes that sit on data move to a free corner, else to one line above the panel."""
+    notes = [text for ax in figure.axes for text in ax.texts if hasattr(text, "_cellstyle_points")]
+    if not notes:
+        return
+    figure.canvas.draw()
+    renderer = figure.canvas.get_renderer()
+    for text in notes:
+        ax = text.axes
+        points = ax.transData.transform(text._cellstyle_points)
+        others = [other.get_window_extent(renderer) for other in ax.texts if other is not text and other.get_visible()]
+
+        def covered():
+            box = text.get_window_extent(renderer)
+            inside = (points[:, 0] > box.x0) & (points[:, 0] < box.x1) & (points[:, 1] > box.y0) & (points[:, 1] < box.y1)
+            crossed = any(line.get_path().transformed(line.get_transform()).intersects_bbox(box, filled=False) for line in ax.lines)
+            return inside.any() or crossed or any(box.overlaps(other) for other in others)
+
+        for px, py, ha, va in ((*text.get_position(), text.get_ha(), text.get_va()), (.03, .97, "left", "top"),
+                               (.97, .03, "right", "bottom"), (.97, .97, "right", "top"), (.03, .03, "left", "bottom")):
+            text.set(position=(px, py), ha=ha, va=va)
+            if not covered():
+                break
+        else:
+            above = sum(1 for other in ax.texts if getattr(other, "_cellstyle_above", False))
+            text.set(text=", ".join(text.get_text().split("\n")), position=(0, 1.02 + .09 * above), ha="left", va="bottom")
+            text._cellstyle_above = True
 
 
 def _one_legend(figure):
@@ -223,7 +259,7 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, d
         ):
             raise ValueError("size_mm must contain two positive finite numbers")
     elif len(figure.axes) == 1 and not hasattr(figure, "_cellstyle_roles"):
-        size_mm = (min(90, 30 + 14 * _groups(figure.axes[0])) if _groups(figure.axes[0]) else 90, 60)
+        size_mm = (min(90, 25 + 12 * _groups(figure.axes[0])) if _groups(figure.axes[0]) else 90, 60)
 
     destination = _destination(output)
 
@@ -278,6 +314,9 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, d
                 axis.set_major_formatter(_Thousands())
             if axis.get_scale() == "log":
                 axis.set_tick_params(which="minor", length=MODES["manuscript"]["xtick.minor.size"] * scale)
+            if numeric and not slide and type(axis.get_major_locator()) is AutoLocator:
+                # Whole steps of 1, 2 or 5: "0, 2, 4" reads faster than "0.0, 2.5, 5.0".
+                axis.set_major_locator(MaxNLocator(nbins="auto", steps=[1, 2, 5, 10], min_n_ticks=3))
             if numeric and slide:
                 # Slides: a few round values, faint gridlines along them, and no axis line to compete with the data.
                 if type(axis.get_major_locator()) is AutoLocator:
@@ -326,6 +365,10 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, d
     if share_x:
         _share_columns(figure)
     correct_layout(figure)
+    for ax in figure.axes:
+        if hasattr(ax, "_cellstyle_repel"):
+            _repel(ax)
+    _clear_notes(figure)
     if destination is not None:
         _save_figure(figure, destination, recipe=recipe, receipt=receipt)
     return plot

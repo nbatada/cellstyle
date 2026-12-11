@@ -6,9 +6,9 @@ from matplotlib import font_manager
 _active_mode = ContextVar("cellstyle_active_mode", default=None)
 # 'explore' and 'review' are kept for cellstyle.audit's semantic contracts; everyday use is manuscript or slide sizes.
 # One hierarchy for every size preset, as multiples of the axis label size, rounded to half points.
-RATIOS = {"letter": 1.25, "axes.titlesize": 1.1, "axes.labelsize": 1, "xtick.labelsize": .9, "ytick.labelsize": .9,
-          "legend.fontsize": .85, "legend.title_fontsize": .85, "annotation": .75}
-BASE_SIZE = 10
+RATIOS = {"letter": 1.25, "axes.titlesize": 1.1, "axes.labelsize": 1, "xtick.labelsize": .85, "ytick.labelsize": .85,
+          "legend.fontsize": .8, "legend.title_fontsize": .8, "annotation": .72}
+BASE_SIZE = 9
 
 
 def text_sizes(base=BASE_SIZE, low=0, high=float("inf")):

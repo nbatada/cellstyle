@@ -186,7 +186,8 @@ def fit_tick_labels(figure, ax, renderer):
         elif rotated:
             width, line_room = .3 * figure.bbox.height / abs(math.sin(math.radians(label.get_rotation()))), pixels
         else:
-            width, line_room = .92 * pixels, .3 * figure.bbox.height
+            # Neighbours keep at least a letter's width between them, so two names never read as one.
+            width, line_room = pixels - .6 * renderer.points_to_pixels(size), .3 * figure.bbox.height
         tails = [""] * len(texts)
         if rotated:
             # One line each: a second line (the group's n) follows the name and is never the part that is cut.

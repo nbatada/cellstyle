@@ -243,7 +243,7 @@ facet_plot <- function(data, x, y, row = NULL, col = NULL, kind = c("swarm","sca
   p <- p + ggplot2::facet_grid(rows = if (!is.null(row)) ggplot2::vars(.row),
                                cols = if (!is.null(col)) ggplot2::vars(.col), drop = FALSE) +
     ggplot2::geom_text(data = counts, ggplot2::aes(label = paste0("n = ", .data$Freq)),
-                       x = -Inf, y = Inf, hjust = -.1, vjust = 1.2, size = 7.5 / ggplot2::.pt, inherit.aes = FALSE) +
+                       x = -Inf, y = Inf, hjust = -.1, vjust = 1.2, size = 6.5 / ggplot2::.pt, inherit.aes = FALSE) +
     ggplot2::scale_y_continuous(expand = ggplot2::expansion(mult = c(.05,.18)), breaks = .readable_linear_breaks) +
     ggplot2::labs(x = x, y = y)
   style_plot(p, output = output)

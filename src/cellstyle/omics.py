@@ -84,7 +84,7 @@ def volcano(table, lfc, p, *, lfc_threshold=1, alpha=.05, label=10, ax=None, out
     handles = [Line2D([], [], ls="", marker="o", ms=3, color=color, label=name) for _, color, name in groups[::-1]]
     if zero.any():
         handles.append(Line2D([], [], ls="", marker="^", ms=3, color="#606060", label=f"{_readable(p)} = 0"))
-    ax.legend(handles=handles, loc="upper left")
+    ax.legend(handles=handles, loc="upper left", bbox_to_anchor=(1.01, 1), borderaxespad=0)  # beside the data: gene labels need the corners
     ax.set(xlabel=lfc, ylabel=f"−log$_{{10}}$ {_readable(p)}")
     names = table.index.astype(str)
     chosen = np.flatnonzero(up | down)[np.argsort(pvalues[up | down], kind="stable")][:label] \
@@ -251,7 +251,7 @@ def enrichment(table, term, x, *, p=None, size=None, group=None, top=15, ax=None
         area_by = size or x
     owned = ax is None
     if owned:
-        _, ax = figure((89 if group is None else 62 + 7 * len(columns), max(42, 14 + 5.5 * len(terms))))
+        _, ax = figure((89 if group is None else 62 + 7 * len(columns), max(48, 14 + 5.5 * len(terms))))
     ax._cellstyle_label_share = .4
     if area_by is not None:
         amount = table[area_by].to_numpy(dtype=float)

@@ -21,6 +21,7 @@ from .colors import EDITORIAL_VIVID, dot_cmap, marker_heatmap_cmap, positive_cma
 from .figure import colorbar
 from .provenance import _validate_recipe
 from .styling import _destination, _readable, _save_figure, style_plot
+from .project import project
 from .theme import roles, theme_context
 
 
@@ -287,7 +288,8 @@ def _tracks(ax, annotation, centres, side, colours, palette, size):
             if ordered:
                 shades = dict(zip(levels, plt.get_cmap("Greys")(np.linspace(.25, .9, len(levels)))))
             else:
-                shades = {level: (palette or {}).get(level) or next(colours, None) for level in levels}
+                shades = {level: (palette or {}).get(level) or project().get("colors", {}).get(str(level)) or next(colours, None)
+                          for level in levels}
                 if None in shades.values():
                     raise ValueError("annotation tracks have more unordered categories than the eight shared colours; "
                                      "pass palette={level: colour}, or make a track ordered, numeric or the split")

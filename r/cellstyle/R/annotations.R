@@ -50,6 +50,6 @@ add_comparisons <- function(plot, comparisons, y_start = NULL, step_fraction = .
     data.frame(x = x2, xend = x2, y = y + height, yend = y))
   text <- data.frame(x = (x1 + x2) / 2, y = y + height + .012 * span, label = labels)
   plot + ggplot2::geom_segment(data = segments, ggplot2::aes(x = .data$x, xend = .data$xend, y = .data$y, yend = .data$yend), inherit.aes = FALSE, colour = "#000000", linewidth = .3) +
-    ggplot2::geom_text(data = text, ggplot2::aes(x = .data$x, y = .data$y, label = .data$label), inherit.aes = FALSE, colour = "#000000", size = 7.5 / ggplot2::.pt, vjust = 0, parse = FALSE) +
+    ggplot2::geom_text(data = text, ggplot2::aes(x = .data$x, y = .data$y, label = .data$label), inherit.aes = FALSE, colour = "#000000", size = 6.5 / ggplot2::.pt, vjust = 0, parse = FALSE) +
     ggplot2::expand_limits(y = max(text$y) + .06 * span)
 }

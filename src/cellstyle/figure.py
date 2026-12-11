@@ -15,14 +15,14 @@ from .theme import _journal_sans, roles, text_sizes, theme_context
 
 # Nature final research artwork: 89 or 183 mm wide, at most 170 mm high, 5-7 pt text,
 # 8 pt bold lowercase panel letters (research-figure-guide.nature.com, checked 2026-09-28).
-# The shared hierarchy is clamped to that range: title 7, axis labels 6.5, ticks 6, legend and annotations 5.
+# The shared hierarchy is clamped to that range: title 7, axis labels 6.5, ticks 5.5, legend and annotations 5.
 _NATURE = {"max_height": 170, "sizes": text_sizes(6.5, 5, 7) | {"letter": 8}, "scale": 1, "mode": "manuscript"}
 # Slides: a 16:9 PowerPoint/Keynote/Google slide is 338.7 x 190.5 mm; "slide" fills it below a title,
 # "slide-half" fills one of two columns. Text is read from across a room, so marks and lines are 2.5x heavier.
 _SLIDE = {"max_height": 190, "sizes": text_sizes(18), "scale": 2.5, "mode": "presentation"}
 SIZES = {"nature-single": (89, _NATURE), "nature-double": (183, _NATURE),
          "slide": (300, _SLIDE | {"height": 150}), "slide-half": (150, _SLIDE | {"height": 150})}
-# Any (width, height): sizes that read comfortably on screen and in a notebook (10 pt axis labels).
+# Any (width, height): sizes that read comfortably on screen and in a notebook (9 pt axis labels).
 _MANUSCRIPT = {"max_height": None, "sizes": text_sizes(), "scale": 1, "mode": "manuscript"}
 
 
@@ -66,7 +66,7 @@ def _prepare(ax, roles):
 def figure(size=89, height_mm=None, *, nrows=1, ncols=1, **subplot_kw):
     """Create a figure at its printed size: a width or (width, height) in mm, or a preset.
 
-    A width in mm gives text that reads well day to day (10 pt axis labels). "nature-single" and "nature-double"
+    A width in mm gives text that reads well day to day (9 pt axis labels). "nature-single" and "nature-double"
     apply Nature's 5-7 pt artwork sizes, "slide" and "slide-half" slide sizes. Every size keeps one hierarchy:
     panel letter > title > axis labels > tick labels > legend and colour bar > annotations (cs.theme.RATIOS). Plot natively or with cs.pl, then call
     cs.style_plot(fig, output=...) to place guides, clean labels and save.
@@ -224,7 +224,7 @@ def plot(data, x, y, *, hue=None, pair=None, highlight=None, compare=None, unit=
             raise ValueError("compare tests the groups of x; facet or subset instead of combining it with hue")
         destination, owned = _destination(output), ax is None
         if owned:
-            _, ax = figure((30 + 14 * data[x].nunique(), 60))
+            _, ax = figure((25 + 12 * data[x].nunique(), 60))
         plot(data, x, y, pair=pair, highlight=highlight, ax=ax, _vertical=True)
         stats.compare(ax, data, x, y, pairs=compare, unit=unit, pair=pair, test=test)
         if owned:

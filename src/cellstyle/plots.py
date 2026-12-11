@@ -64,7 +64,7 @@ def replicate_distribution(data, x, y, order=None, palette=None, ax=None, alpha=
             _, ax = plt.subplots()
         sns.swarmplot(data=data, x=y if horizontal else x, y=x if horizontal else y, order=cats, hue=x, hue_order=cats,
                       palette=palette, legend=False, size=point_size, alpha=alpha, linewidth=0, ax=ax,
-                      orient="y" if horizontal else "x")
+                      orient="y" if horizontal else "x", clip_on=False)
         for category, label in zip(cats, pd.Index(cats).astype(str)):
             values = data.loc[data[x] == category, y].to_numpy(dtype=float)
             if len(values):
@@ -76,7 +76,7 @@ def replicate_distribution(data, x, y, order=None, palette=None, ax=None, alpha=
                            edgecolor="#000000", lw=.8, zorder=11)
     if owned and mode == "manuscript":
         style_plot(ax, size_mm=(90, max(45, 15 + 7 * len(cats))) if horizontal else
-                   (30 + 14 * len(cats), 60), output=destination, recipe=recipe)
+                   (25 + 12 * len(cats), 60), output=destination, recipe=recipe)
     elif destination is not None:
         _save_figure(ax.figure, destination, recipe=recipe)
     return ax

@@ -16,14 +16,18 @@
   a label, "short" (default) abbreviates and drops filler ("T cell activation" to "T activation") only when a label
   does not fit, "lineage" writes cell types lineage first with the state in brackets ("CD8 T (exhausted)").
 - Text, ticks and axis lines are black instead of dark grey.
-- Text sizes: the default is sized for day-to-day reading (10 pt axis labels) and `cs.figure()` / `cs.panels()`
+- Text sizes: the default is sized for day-to-day reading (9 pt axis labels) and `cs.figure()` / `cs.panels()`
   default to 89 and 183 mm at those sizes; journal sizes are presets (`"nature-single"`, `"nature-double"`).
   Every preset derives from one base with one hierarchy: panel letter 1.25, title 1.1, axis labels 1, tick
-  labels 0.9, legend and colour bar 0.85, annotations (P, n) 0.75, rounded to half points. Default
-  12.5/11/10/9/8.5/7.5 pt, slides 22.5/20/18/16/15.5/13.5 pt, Nature clamped to 5-7 pt (7/6.5/6/5.5/5, letter 8).
+  labels 0.85, legend and colour bar 0.8, annotations (P, n) 0.72, rounded to half points. Default
+  11/10/9/7.5/7/6.5 pt, slides 22.5/20/18/15.5/14.5/13 pt, Nature clamped to 5-7 pt (7/6.5/5.5/5/5, letter 8).
   R `theme_cellstyle("manuscript")` uses the same base and ratios.
-- Axis lines and ticks are 0.8 pt (were 0.5). Groups sit 1.55 mm apart per point of tick text (14 mm by default):
-  single plots are sized to their groups.
+- No overlapping text: P brackets are spaced by the text's printed height, fit and correlation notes move off
+  the data (to a free corner, else one line above the panel), gene and sample labels are repelled again once
+  the layout is final, neighbouring group names keep a letter's width between them, and `cs.check` reports
+  `TEXT_OVERLAP`. Panels that cannot fit their groups at the text size warn with the width they need.
+- Axis lines and ticks are 0.8 pt (were 0.5). Groups sit 1.55 mm apart per point of tick text (about 12 mm by
+  default): single plots are sized to their groups.
 - Panel widths follow content: in `cs.panels`, a column of group plots gets the width its groups need, other
   panels take the freed space (up to a 1.6:1 frame) and spare figure width is trimmed. Panels with the same
   groups come out identical in size, y range, group order and colours. `widths="equal"` (also on

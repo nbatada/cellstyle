@@ -448,7 +448,7 @@ def test_theme_handles_error_bars_and_keeps_highlight_grey(response_theme):
 def test_groups_are_packed_and_axes_are_thicker():
     data = pd.DataFrame({"g": np.repeat(["a", "b", "c"], 6), "v": np.arange(18.)})
     ax = cs.plot(data, "g", "v")
-    assert np.isclose(ax.figure.get_figwidth() * 25.4, 30 + 14 * 3) and ax.spines["left"].get_linewidth() == .8
+    assert np.isclose(ax.figure.get_figwidth() * 25.4, 25 + 12 * 3) and ax.spines["left"].get_linewidth() == .8
     plt.close(ax.figure)
     fig, axes = cs.panels("ab", size=(180, 60))
     cs.plot(data, "g", "v", ax=axes["a"])
@@ -530,8 +530,8 @@ def test_panels_are_sized_by_their_groups_and_repeated_panels_match():
 
 def test_text_sizes_keep_one_hierarchy_in_every_preset():
     from cellstyle.theme import text_sizes
-    assert text_sizes() == {"letter": 12.5, "axes.titlesize": 11, "axes.labelsize": 10, "xtick.labelsize": 9, "ytick.labelsize": 9,
-                            "legend.fontsize": 8.5, "legend.title_fontsize": 8.5, "annotation": 7.5}
+    assert text_sizes() == {"letter": 11, "axes.titlesize": 10, "axes.labelsize": 9, "xtick.labelsize": 7.5, "ytick.labelsize": 7.5,
+                            "legend.fontsize": 7, "legend.title_fontsize": 7, "annotation": 6.5}
     for size in (89, "nature-single", "slide"):
         fig, ax = cs.figure(size)
         roles = fig._cellstyle_roles
@@ -574,3 +574,59 @@ def test_standalone_compare_caption_does_not_claim_points_are_means():
     cs.compare(ax, data, "g", "v", unit="donor")
     assert "tested on the mean of each" in cs.caption(fig) and "points are" not in cs.caption(fig)
     plt.close(fig)
+
+
+def test_check_reports_overlapping_text_and_notes_avoid_data():
+    fig, ax = plt.subplots()
+    ax.text(.5, .5, "first label", transform=ax.transAxes)
+    ax.text(.52, .5, "second label", transform=ax.transAxes)
+    assert "TEXT_OVERLAP" in {item["code"] for item in cs.check(fig)["diagnostics"]}
+    plt.close(fig)
+    rng = np.random.default_rng(1)
+    x = rng.uniform(0, 1, 400)
+    data = pd.DataFrame({"x": x, "y": rng.uniform(0, 1, 400)})
+    fig, axes = cs.panels("ab", size=(80, 40))
+    for name in "ab":
+        cs.plot(data, "x", "y", ax=axes[name], fit="linear")
+    cs.style_plot(fig)
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    for ax in axes.values():
+        note = next(text for text in ax.texts if hasattr(text, "_cellstyle_points"))
+        box, points = note.get_window_extent(renderer), ax.transData.transform(note._cellstyle_points)
+        assert not ((points[:, 0] > box.x0) & (points[:, 0] < box.x1) & (points[:, 1] > box.y0) & (points[:, 1] < box.y1)).any()
+    assert "TEXT_OVERLAP" not in {item["code"] for item in cs.check(fig)["diagnostics"]}
+    plt.close(fig)
+
+
+def test_crowded_examples_have_no_overlapping_text():
+    rng = np.random.default_rng(1)
+    frame = lambda names, n: pd.DataFrame({"group": np.repeat(names, n), "Value": rng.normal(0, 1, n * len(names)) + np.repeat(np.arange(len(names)), n)})
+    x = rng.normal(5, 2, 60)
+    scatter = pd.DataFrame({"IFNG score": x, "CXCL9 (log2 TPM)": 1.2 * x + rng.normal(0, 1.5, 60)})
+    figures = [cs.plot(frame(["PR", "SD", "PD"], 8), "group", "Value", compare=True).figure,
+               cs.plot(frame(["A", "B", "C", "D"], 10), "group", "Value", compare=True).figure,
+               cs.plot(scatter, "IFNG score", "CXCL9 (log2 TPM)", fit="linear", corr="spearman").figure]
+    fig, axes = cs.panels("abcd", size=(183, 55))
+    cs.plot(frame(["PR", "SD", "PD"], 8), "group", "Value", ax=axes["a"], compare=True)
+    cs.plot(frame(["Vehicle", "Drug"], 8), "group", "Value", ax=axes["b"], compare=True)
+    cs.plot(scatter, "IFNG score", "CXCL9 (log2 TPM)", ax=axes["c"], fit="linear")
+    cs.plot(frame(["CD4 T", "CD8 T", "NK", "B", "Monocyte", "DC", "Treg"], 6), "group", "Value", ax=axes["d"])
+    cs.style_plot(fig)
+    fig2, ax = cs.figure("slide-half")
+    cs.plot(frame(["PR", "SD", "PD"], 8), "group", "Value", ax=ax, compare=True)
+    cs.style_plot(fig2)
+    for figure in [*figures, fig, fig2]:
+        codes = {item["code"] for item in cs.check(figure)["diagnostics"]}
+        assert not codes & {"TEXT_OVERLAP", "TICK_LABEL_OVERLAP"}
+    plt.close("all")
+
+
+def test_heatmap_tracks_use_theme_colours_like_their_legend(response_theme):
+    rng = np.random.default_rng(0)
+    matrix = pd.DataFrame(rng.normal(size=(8, 6)), index=[f"g{i}" for i in range(8)], columns=[f"s{i}" for i in range(6)])
+    samples = pd.DataFrame({"response": ["PR", "SD", "PD"] * 2}, index=matrix.columns)
+    ax = cs.pl.heatmap(matrix, col_annot=samples)
+    track = {matplotlib.colors.to_hex(patch.get_facecolor()) for child in ax.child_axes for patch in child.patches}
+    assert track == {"#009e73", "#cc79a7", "#e69f00"}
+    plt.close(ax.figure)

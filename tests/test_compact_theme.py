@@ -12,11 +12,11 @@ def test_manuscript_roles_and_context_restoration():
     keys = ("axes.labelsize", "xtick.labelsize", "legend.fontsize", "legend.title_fontsize", "axes.titlesize", "axes.linewidth", "xtick.major.width", "axes.grid")
     before = {key: mpl.rcParams[key] for key in keys}
     with theme_context("manuscript"):
-        assert mpl.rcParams["axes.labelsize"] == 10
-        assert mpl.rcParams["xtick.labelsize"] == 9
-        assert mpl.rcParams["legend.fontsize"] == 8.5
-        assert mpl.rcParams["legend.title_fontsize"] == 8.5
-        assert mpl.rcParams["axes.titlesize"] == 11
+        assert mpl.rcParams["axes.labelsize"] == 9
+        assert mpl.rcParams["xtick.labelsize"] == 7.5
+        assert mpl.rcParams["legend.fontsize"] == 7
+        assert mpl.rcParams["legend.title_fontsize"] == 7
+        assert mpl.rcParams["axes.titlesize"] == 10
         assert mpl.rcParams["axes.linewidth"] == .8
         assert mpl.rcParams["xtick.major.width"] == .8
         assert mpl.rcParams["axes.grid"] is False
@@ -68,7 +68,7 @@ def test_style_plot_caps_text_without_enlarging_guides():
     ax.set_title("Guide", fontsize=6)
     ax.set_xlabel("Dose", fontsize=14)
     style_plot(ax)
-    assert ax.title.get_fontsize() == 6 and ax.xaxis.label.get_fontsize() == 10
+    assert ax.title.get_fontsize() == 6 and ax.xaxis.label.get_fontsize() == 9
     plt.close(fig)
 
 

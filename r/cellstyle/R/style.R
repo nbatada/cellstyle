@@ -48,13 +48,13 @@ scale_fill_positive <- function(...) ggplot2::scale_fill_gradientn(colours = .bl
 scale_colour_marker <- function(...) ggplot2::scale_colour_gradientn(colours = .marker, ...)
 scale_fill_marker <- function(...) ggplot2::scale_fill_gradientn(colours = .marker, ...)
 
-# One hierarchy, as in Python: title 1.1, axis labels 1, tick labels .9, legend .85, annotations .75 of the base,
+# One hierarchy, as in Python: title 1.1, axis labels 1, tick labels .85, legend .8, annotations .72 of the base,
 # rounded to half points.
 .role_size <- function(base, ratio) round(base * ratio * 2) / 2
 
 theme_cellstyle <- function(mode = "review", base_size = NULL, base_family = "sans") {
   mode <- match.arg(mode, c("explore", "review", "manuscript", "presentation"))
-  if (is.null(base_size)) base_size <- c(explore = 9, review = 9, manuscript = 10, presentation = 12)[[mode]]
+  if (is.null(base_size)) base_size <- c(explore = 9, review = 9, manuscript = 9, presentation = 12)[[mode]]
   .scalar_number(base_size, "base_size", .Machine$double.eps)
   if (!is.character(base_family) || length(base_family) != 1L || is.na(base_family))
     stop("base_family must be one font family string.", call. = FALSE)
@@ -66,9 +66,9 @@ theme_cellstyle <- function(mode = "review", base_size = NULL, base_family = "sa
       axis.ticks = ggplot2::element_line(colour = "#000000", linewidth = if (mode == "manuscript") .8 / 2.845276 else .35),
       text = ggplot2::element_text(colour = "#000000"),
       axis.title = if (mode == "manuscript") ggplot2::element_text(size = base_size) else ggplot2::element_text(),
-      axis.text = if (mode == "manuscript") ggplot2::element_text(size = .role_size(base_size, .9)) else ggplot2::element_text(),
-      legend.text = if (mode == "manuscript") ggplot2::element_text(size = .role_size(base_size, .85)) else ggplot2::element_text(),
-      legend.title = if (mode == "manuscript") ggplot2::element_text(size = .role_size(base_size, .85)) else ggplot2::element_text(),
+      axis.text = if (mode == "manuscript") ggplot2::element_text(size = .role_size(base_size, .85)) else ggplot2::element_text(),
+      legend.text = if (mode == "manuscript") ggplot2::element_text(size = .role_size(base_size, .8)) else ggplot2::element_text(),
+      legend.title = if (mode == "manuscript") ggplot2::element_text(size = .role_size(base_size, .8)) else ggplot2::element_text(),
       plot.title = if (mode == "manuscript") ggplot2::element_text(size = .role_size(base_size, 1.1)) else ggplot2::element_text(),
       legend.key = ggplot2::element_rect(fill = "white", colour = NA),
       strip.background = ggplot2::element_rect(fill = "#F5F5F5", colour = NA))

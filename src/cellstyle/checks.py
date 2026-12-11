@@ -134,6 +134,15 @@ def check_plot(plot):
         if len({tuple(np.round(limits, 9)) for _, limits in members}) > 1:
             warn('SAME_QUANTITY_DIFFERENT_LIMITS', members[0][0], f'Panels {[i for i, _ in members]} show "{label}" on '
                  'different y ranges; give them one range (cs.style_plot does for panels in a row) or say so in the legend.')
+    boxes = [(text, text.get_window_extent(renderer)) for text in drawn
+             if text.get_rotation() % 90 == 0 and all(ax.name == 'rectilinear' for ax in figure.axes)]
+    for i, (first, a) in enumerate(boxes):
+        hit = next((second for second, b in boxes[i + 1:]
+                    if min(a.x1, b.x1) - max(a.x0, b.x0) > 1 and min(a.y1, b.y1) - max(a.y0, b.y0) > 1), None)
+        if hit is not None:
+            warn('TEXT_OVERLAP', None, f'"{first.get_text()[:30]}" overlaps "{hit.get_text()[:30]}"; enlarge the figure, '
+                 'use fewer panels per row or shorten the text.')
+            break
     for text in drawn:
         if text.get_fontsize() < 5:
             warn('TEXT_TOO_SMALL', None, f'"{text.get_text()[:30]}" is {text.get_fontsize():.1f} pt; print needs at least 5 pt. '
@@ -143,7 +152,7 @@ def check_plot(plot):
         warn('THEME_COLOUR_CONFLICT', index, f'"{label}" is drawn in {drawn} but the project theme (cellstyle.json) '
              f'gives it {expected}. Call cs.restyle(fig), or pass the theme colour when plotting.')
     report['coverage']['checked'].extend(['Legend colour count, rainbow colormaps, bar baselines, annotation tracks, '
-                                          'shared-quantity y ranges, minimum text size','Bars with error bars but no observations',
+                                          'shared-quantity y ranges, minimum text size, overlap between upright or vertical texts','Bars with error bars but no observations',
         'Visible rectilinear major tick-label overlap',
         'Axes legends against labels, scatter centres, lines and patch paths'])
     if figure.legends:
