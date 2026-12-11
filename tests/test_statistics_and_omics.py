@@ -760,3 +760,15 @@ def test_shared_log_panels_get_ticks_across_every_decade():
     ticks = axes["a"].get_yticks()
     assert list(ticks) == list(axes["b"].get_yticks()) and ticks.min() <= 10 and ticks.max() >= 1e5
     plt.close(fig)
+
+
+def test_caption_reports_complete_pairs_when_pairing_is_incomplete():
+    data = pd.DataFrame({"arm": np.repeat(["A", "B"], 5), "subject": [1, 2, 3, 4, 5, 3, 4, 5, 6, 7],
+                         "value": [1.0, 2, 3, 4, 5, 4, 6, 9, 8, 9]})
+    ax = cs.plot(data, "arm", "value", compare=True, pair="subject")
+    assert ax.cellstyle_stats.n_a[0] == 3 and "complete pairs tested: 3 for A vs B" in cs.caption(ax.figure)
+    plt.close(ax.figure)
+    full = data.assign(subject=[1, 2, 3, 4, 5] * 2)
+    ax = cs.plot(full, "arm", "value", compare=True, pair="subject")
+    assert "complete pairs" not in cs.caption(ax.figure)
+    plt.close(ax.figure)

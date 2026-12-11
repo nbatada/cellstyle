@@ -75,3 +75,7 @@ wells <- data.frame(time = rep(c("pre", "post"), 30), donor = rep(c("a", "b", "c
                     v = rnorm(60) + rep(c(0, 1), 30))
 nested <- compare_groups(ggplot2::ggplot(wells, ggplot2::aes(time, v)) + ggplot2::geom_point(), wells, "time", "v", unit = "donor", pair = "well")
 stopifnot(all(attr(nested, "cellstyle_stats")[c("n_a", "n_b")] == 3))
+
+incomplete <- data.frame(arm = rep(c("A", "B"), each = 5), subject = c(1:5, 3:7), value = c(1, 2, 3, 4, 5, 4, 6, 9, 8, 9))
+part <- compare_groups(replicate_distribution(incomplete, "arm", "value"), incomplete, "arm", "value", pair = "subject")
+stopifnot(attr(part, "cellstyle_stats")$n_a == 3, grepl("complete pairs tested: 3 for A vs B", figure_caption(part), fixed = TRUE))

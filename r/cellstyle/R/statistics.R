@@ -80,6 +80,9 @@ compare_groups <- function(plot, data, x, y, pairs = TRUE, unit = NULL, pair = N
                   if (nrow(table) > 1L) sprintf(" with Holm adjustment for %d comparisons", nrow(table))),
                 paste0("n = ", .listed(counts), if (!is.null(unit)) sprintf(" (%s; tested on the mean of each)", unit)
                        else if (!is.null(by)) sprintf(" (%s)", by), " for ", .listed(levels)))
+  # Unmatched replicates are drawn but not tested: say how many pairs each test used.
+  if (!is.null(pair) && !is.null(table) && any(table$n_a < counts[table$group_a] | table$n_a < counts[table$group_b]))
+    sentence <- c(sentence, paste0("complete pairs tested: ", .listed(sprintf("%d for %s vs %s", table$n_a, table$group_a, table$group_b))))
   attr(plot, "cellstyle_stats") <- table
   attr(plot, "cellstyle_caption") <- paste0(paste(sentence, collapse = "; "), ".")
   plot

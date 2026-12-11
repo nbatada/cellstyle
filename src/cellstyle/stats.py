@@ -154,6 +154,9 @@ def compare(ax, data, x, y, *, pairs=True, unit=None, pair=None, test=None):
     parts.append(f"n = {_listed(counts.values())}" + (f" ({replicate}; tested on the mean of each)" if unit is not None
                                                       else f" ({replicate})" if replicate is not None else "")
                  + f" for {_listed(levels)}")
+    if pair is not None and any(row.n_a < counts[row.group_a] or row.n_a < counts[row.group_b] for row in table.itertuples()):
+        # Unmatched replicates are drawn but not tested: say how many pairs each test used.
+        parts.append("complete pairs tested: " + _listed(f"{row.n_a} for {row.group_a} vs {row.group_b}" for row in table.itertuples()))
     ax.cellstyle_stats = table
     ax._cellstyle_methods = [*getattr(ax, "_cellstyle_methods", []), "; ".join(parts) + "."]
     return table
