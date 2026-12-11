@@ -92,7 +92,7 @@ def _observed_distribution(kind, data, x, y, hue, palette, ax, output, recipe, o
                       loc="upper left", bbox_to_anchor=(1.02, 1), borderaxespad=0)
         if owned:
             (ax.set_xticks if horizontal else ax.set_yticks)(_readable_linear_ticks(data[y]))
-            style_plot(ax, size_mm=(90, max(45, 15 + 7 * len(groups))) if horizontal else (90 if hue is not None else 24 + 11 * len(groups), 60),
+            style_plot(ax, size_mm=(90, max(45, 15 + 7 * len(groups))) if horizontal else (90 if hue is not None else 30 + 14 * len(groups), 60),
                        output=destination, recipe=recipe)
         elif destination is not None:
             _save_figure(ax.figure, destination, recipe=recipe)

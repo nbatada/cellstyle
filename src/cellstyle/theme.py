@@ -5,18 +5,30 @@ import matplotlib as mpl
 from matplotlib import font_manager
 _active_mode = ContextVar("cellstyle_active_mode", default=None)
 # 'explore' and 'review' are kept for cellstyle.audit's semantic contracts; everyday use is manuscript or slide sizes.
+# One hierarchy for every size preset, as multiples of the axis label size, rounded to half points.
+RATIOS = {"letter": 1.25, "axes.titlesize": 1.1, "axes.labelsize": 1, "xtick.labelsize": .9, "ytick.labelsize": .9,
+          "legend.fontsize": .85, "legend.title_fontsize": .85, "annotation": .75}
+BASE_SIZE = 10
+
+
+def text_sizes(base=BASE_SIZE, low=0, high=float("inf")):
+    """Point sizes of panel letter, title, axis labels, tick labels, legend and annotations for a base size."""
+    return {role: min(max(round(base * ratio * 2) / 2, low), high) for role, ratio in RATIOS.items()}
+
+
+def roles(figure):
+    """Text sizes, line scale and mode of a figure: its size preset's, else the defaults."""
+    return getattr(figure, "_cellstyle_roles", None) or text_sizes() | {"scale": 1, "mode": "manuscript"}
+
+
+_SIZES = text_sizes()
 MODES = {'explore': {'font.size': 9, 'axes.grid': False},
  'review': {'font.size': 9,
             'axes.grid': False,
             'axes.spines.top': False,
             'axes.spines.right': False},
- 'manuscript': {'font.size': 8,
-                'axes.labelsize': 8,
-                'xtick.labelsize': 7,
-                'ytick.labelsize': 7,
-                'legend.fontsize': 6.5,
-                'legend.title_fontsize': 6.5,
-                'axes.titlesize': 9,
+ 'manuscript': {key: value for key, value in _SIZES.items() if key not in ("letter", "annotation")} | {
+                'font.size': BASE_SIZE,
                 'axes.edgecolor': '#000000',
                 'axes.labelcolor': '#000000',
                 'text.color': '#000000',

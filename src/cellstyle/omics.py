@@ -9,6 +9,7 @@ from .embedding import _clean_embedding_axis, _embedding_coordinates
 from .figure import _palette, colorbar, figure
 from .labels import repel_labels
 from .plots import _category_order
+from .theme import roles
 from .styling import _destination, _readable, _save_figure, style_plot
 
 # Light grey (no signal, still visible on white) to dark blue: lightness falls monotonically.
@@ -89,7 +90,7 @@ def volcano(table, lfc, p, *, lfc_threshold=1, alpha=.05, label=10, ax=None, out
     chosen = np.flatnonzero(up | down)[np.argsort(pvalues[up | down], kind="stable")][:label] \
         if isinstance(label, int) else np.flatnonzero(names.isin([str(name) for name in label]))
     if len(chosen):
-        texts = [ax.text(x[i], y[i], names[i], fontsize=5.5, fontstyle="italic", color="#000000") for i in chosen]
+        texts = [ax.text(x[i], y[i], names[i], fontsize=roles(ax.figure)["annotation"], fontstyle="italic", color="#000000") for i in chosen]
         repel_labels(texts, ax)
     return _finish(ax, owned, destination)
 
@@ -117,7 +118,7 @@ def proportions(data, sample, group, *, order=None, group_order=None, palette=No
         ax.bar(positions, percent[name], bottom=bottom, width=.8, color=colors[name], label=str(name), linewidth=0)
         bottom += percent[name].to_numpy()
     for position, total in zip(positions, counts.sum(axis=1)):
-        ax.text(position, 101, f"{total:,}", ha="center", va="bottom", fontsize=5, color="#404040")
+        ax.text(position, 101, f"{total:,}", ha="center", va="bottom", fontsize=roles(ax.figure)["annotation"], color="#000000")
     ax.set_xticks(positions, counts.index.astype(str))
     ax.set(xlim=(-.6, len(counts) - .4), ylim=(0, 100), ylabel="Cells (%)", xlabel=sample)
     ax.spines["bottom"].set_visible(False)
@@ -197,7 +198,7 @@ def pca(data, *, meta=None, color=None, shape=None, label=None, components=(1, 2
     if handles:
         ax.legend(handles=handles, title=color, loc="upper left", bbox_to_anchor=(1.02, 1), borderaxespad=0)
     if label or (label is None and len(x) <= 20):
-        repel_labels([ax.text(px, py, str(name), fontsize=5.5, color="#404040") for px, py, name in zip(x, y, names)], ax)
+        repel_labels([ax.text(px, py, str(name), fontsize=roles(ax.figure)["annotation"], color="#000000") for px, py, name in zip(x, y, names)], ax)
     ax.margins(.1)
     ax.set_aspect("equal", adjustable="datalim")
     ax.set(xlabel=f"PC{first + 1} ({ratio[first]:.0%} of variance)", ylabel=f"PC{second + 1} ({ratio[second]:.0%} of variance)")

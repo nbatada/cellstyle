@@ -14,7 +14,7 @@ def test_figure_uses_printed_size_and_journal_text():
     np.testing.assert_allclose(fig.get_size_inches() * 25.4, [89, 60])
     ax.set_xlabel("dose_ug_ml", fontsize=12)
     cs.style_plot(fig)
-    assert ax.xaxis.label.get_text() == "Dose (µg/mL)" and ax.xaxis.label.get_fontsize() == 7
+    assert ax.xaxis.label.get_text() == "Dose (µg/mL)" and ax.xaxis.label.get_fontsize() == 6.5
     np.testing.assert_allclose(fig.get_size_inches() * 25.4, [89, 60])
     with pytest.raises(ValueError, match="170"):
         cs.figure("nature-double", 200)
@@ -73,7 +73,7 @@ def test_resized_legend_keeps_errorbar_symbol():
     ax.legend(fontsize=12)
     cs.style_plot(ax)
     legend = ax.get_legend()
-    assert legend.get_texts()[0].get_fontsize() == 6.5
+    assert legend.get_texts()[0].get_fontsize() == 8.5
     assert isinstance(ax.get_legend_handles_labels()[0][0], ErrorbarContainer) and len(legend.legend_handles) == 1
     ax.legend(fontsize=12).set_visible(False)
     cs.style_plot(ax)

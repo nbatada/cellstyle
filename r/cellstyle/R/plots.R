@@ -63,7 +63,7 @@ quantitative_scatter <- function(data, x, y, color = "#1764AB", alpha = 1, point
     p <- p + ggplot2::geom_smooth(method = "lm", formula = y ~ x, se = TRUE, level = .95, colour = "#000000", fill = "#000000",
                                   alpha = .12, linewidth = .5)
     if (fit) p <- p + ggplot2::annotate("text", x = if (note$left) -Inf else Inf, y = Inf, hjust = if (note$left) -.1 else 1.1, vjust = 1.2,
-                        label = note$label, size = 2.1, lineheight = 1, colour = "#000000")
+                        label = note$label, size = 7.5 / ggplot2::.pt, lineheight = 1, colour = "#000000")
   }
   attr(p, "cellstyle_size_mm") <- c(width = 90, height = 48)
   p <- style_plot(p, output = output)

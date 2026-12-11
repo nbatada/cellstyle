@@ -123,7 +123,7 @@ pca_plot <- function(data, meta = NULL, colour = NULL, shape = NULL, label = NUL
     p <- p + scale_colour_cellstyle(stats::setNames(editorial_vivid(length(groups)), groups))
   }
   if (isTRUE(label) || (is.null(label) && nrow(d) <= 20L))
-    p <- p + repel_labels(d, ggplot2::aes(x = .data$.x, y = .data$.y, label = .data$.name), size = 1.9, colour = "#404040")
+    p <- p + repel_labels(d, ggplot2::aes(x = .data$.x, y = .data$.y, label = .data$.name), size = 7.5 / ggplot2::.pt, colour = "#000000")
   attr(p, "cellstyle_size_mm") <- c(width = if (is.null(colour) && is.null(shape)) 58 else 75, height = 56)
   p <- style_plot(p, output = output)
   attr(p, "cellstyle_pca") <- list(scores = fit$x, variance_ratio = ratio, loadings = fit$rotation)
@@ -235,8 +235,8 @@ annotated_heatmap <- function(matrix, col_annot = NULL, row_annot = NULL, split 
       }
     }
     do.call(ComplexHeatmap::HeatmapAnnotation, c(arguments, list(col = track_colours, which = which, show_legend = unlist(legends),
-      simple_anno_size = grid::unit(2, "mm"), annotation_name_gp = grid::gpar(fontsize = 6), annotation_name_side = if (which == "column") "left" else "bottom",
-      annotation_legend_param = list(labels_gp = grid::gpar(fontsize = 6), title_gp = grid::gpar(fontsize = 6)))))
+      simple_anno_size = grid::unit(2, "mm"), annotation_name_gp = grid::gpar(fontsize = 8.5), annotation_name_side = if (which == "column") "left" else "bottom",
+      annotation_legend_param = list(labels_gp = grid::gpar(fontsize = 8.5), title_gp = grid::gpar(fontsize = 8.5)))))
   }
   take <- function(annotation, key, names) {
     if (is.null(key)) return(list(groups = NULL, rest = if (is.null(annotation)) NULL else annotation[names, , drop = FALSE]))
@@ -247,15 +247,15 @@ annotated_heatmap <- function(matrix, col_annot = NULL, row_annot = NULL, split 
   columns <- take(col_annot, split, colnames(values)); rows <- take(row_annot, row_split, rownames(values))
   marked <- !is.null(label_rows) || nrow(values) > 50L
   right <- if (!is.null(label_rows)) ComplexHeatmap::rowAnnotation(mark = ComplexHeatmap::anno_mark(at = match(label_rows, rownames(values)),
-    labels = label_rows, labels_gp = grid::gpar(fontsize = 6, fontface = "italic"), link_gp = grid::gpar(lwd = .4, col = "#606060"))) else NULL
+    labels = label_rows, labels_gp = grid::gpar(fontsize = 8.5, fontface = "italic"), link_gp = grid::gpar(lwd = .4, col = "#606060"))) else NULL
   ComplexHeatmap::Heatmap(values, name = scale_label, col = colours, na_col = "#D9D9D9",
     cluster_rows = cluster %in% list(TRUE, "rows"), cluster_columns = cluster %in% list(TRUE, "columns"),
     show_row_dend = FALSE, show_column_dend = FALSE, cluster_row_slices = FALSE, cluster_column_slices = FALSE,
     column_split = columns$groups, row_split = rows$groups, column_gap = grid::unit(1.5, "mm"), row_gap = grid::unit(1.5, "mm"),
     top_annotation = tracks(columns$rest, "column"), left_annotation = tracks(rows$rest, "row"), right_annotation = right,
     show_row_names = !marked, row_names_side = "left", show_column_names = ncol(values) <= 50L, column_names_rot = 45,
-    row_names_gp = grid::gpar(fontsize = 6), column_names_gp = grid::gpar(fontsize = 6),
-    column_title_gp = grid::gpar(fontsize = 7), row_title_gp = grid::gpar(fontsize = 7), border = FALSE,
-    heatmap_legend_param = list(title_gp = grid::gpar(fontsize = 6), labels_gp = grid::gpar(fontsize = 6),
+    row_names_gp = grid::gpar(fontsize = 9), column_names_gp = grid::gpar(fontsize = 9),
+    column_title_gp = grid::gpar(fontsize = 10), row_title_gp = grid::gpar(fontsize = 10), border = FALSE,
+    heatmap_legend_param = list(title_gp = grid::gpar(fontsize = 8.5), labels_gp = grid::gpar(fontsize = 8.5),
                                 grid_width = grid::unit(1.5, "mm"), legend_height = grid::unit(15, "mm")))
 }

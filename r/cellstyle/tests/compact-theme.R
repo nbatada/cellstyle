@@ -3,10 +3,10 @@ library(cellstyle)
 
 p <- ggplot(data.frame(x = 1, y = 2), aes(x, y)) + geom_point() + theme_cellstyle("manuscript")
 t <- ggplot2::calc_element("axis.text.x", p$theme)
-stopifnot(t$size == 7, ggplot2::calc_element("axis.title.x", p$theme)$size == 8,
-          ggplot2::calc_element("plot.title", p$theme)$size == 9,
-          ggplot2::calc_element("legend.text", p$theme)$size == 6.5,
-          ggplot2::calc_element("legend.title", p$theme)$size == 6.5,
+stopifnot(t$size == 9, ggplot2::calc_element("axis.title.x", p$theme)$size == 10,
+          ggplot2::calc_element("plot.title", p$theme)$size == 11,
+          ggplot2::calc_element("legend.text", p$theme)$size == 8.5,
+          ggplot2::calc_element("legend.title", p$theme)$size == 8.5,
           ggplot2::calc_element("axis.line.x", p$theme)$linewidth == .8 / 2.845276)
 
 original_theme <- ggplot2::theme_get()
@@ -34,6 +34,6 @@ if (requireNamespace("ggbeeswarm", quietly = TRUE)) {
 
 # An explicit base size scales the approved role ratios instead of being ignored.
 large <- theme_cellstyle("manuscript", base_size = 16)
-stopifnot(large$axis.title$size == 16, large$axis.text$size == 14,
-          large$legend.text$size == 13, large$plot.title$size == 18)
+stopifnot(large$axis.title$size == 16, large$axis.text$size == 14.5,
+          large$legend.text$size == 13.5, large$plot.title$size == 17.5)
 cat("PASS: compact theme, native marker overrides, replicate opacity and explicit base size\n")

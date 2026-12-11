@@ -19,7 +19,7 @@ from .project import apply_colors, project
 from matplotlib.figure import Figure
 from matplotlib.ticker import AutoLocator, FuncFormatter, LogFormatter, MaxNLocator, ScalarFormatter
 
-from .theme import MODES, _journal_sans, theme_context
+from .theme import MODES, _journal_sans, theme_context, roles as _figure_roles
 from .layout import correct_layout
 from .checks import check_plot
 from .provenance import _validate_recipe
@@ -114,7 +114,7 @@ def _share_columns(figure):
                 ax.tick_params(labelbottom=False)
 
 
-PITCH = 11  # mm per group: enough for a short name under each, no dead space between
+PITCH = 1.55  # mm per group for each point of tick label size: room for a short name, no dead space between
 
 
 def _groups(ax):
@@ -124,15 +124,58 @@ def _groups(ax):
 
 
 def _pack_groups(figure, scale):
-    """Panels wider than their groups need are narrowed to PITCH per group, kept at the left of their slot."""
-    if len(figure.axes) < 2 or not any(_groups(ax) for ax in figure.axes):
+    """Columns of panels get the width their groups need (PITCH each); other panels take the freed space.
+
+    Panels with the same number of groups come out the same size. A figure left with spare width is trimmed
+    rather than padded. figure._cellstyle_widths = "equal" keeps the grid as drawn.
+    """
+    counts = {ax: _groups(ax) for ax in figure.axes}
+    if len(figure.axes) < 2 or not any(counts.values()):
+        return
+    for ax in figure.axes:
+        if getattr(ax, "_cellstyle_packed", False):
+            ax.set_box_aspect(None)
+            ax._cellstyle_packed = False
+    pitch = PITCH * _figure_roles(figure)["xtick.labelsize"] / 25.4
+    grids = {ax.get_subplotspec().get_gridspec() for ax in figure.axes if ax.get_subplotspec() is not None}
+    fitted = len(grids) == 1 and getattr(figure, "_cellstyle_widths", "content") == "content"
+    for _ in range(3 if fitted else 0):
+        figure.canvas.draw()
+        grid, renderer, width = next(iter(grids)), figure.canvas.get_renderer(), figure.get_figwidth()
+        boxes = {ax: ax.get_tightbbox(renderer) for ax in counts if ax.get_subplotspec() is not None}
+        ratios = np.array(grid.get_width_ratios(), float)
+        cells = (max(box.x1 for box in boxes.values()) - min(box.x0 for box in boxes.values())) / figure.dpi * ratios / ratios.sum()
+        share = grid.__dict__.setdefault("_cellstyle_share", cells)
+        groups, drawn, tall, fixed = np.zeros(grid.ncols), np.zeros(grid.ncols), np.zeros(grid.ncols), np.ones(grid.ncols, bool)
+        for ax in boxes:
+            span, box = ax.get_subplotspec().colspan, ax.get_position()
+            if len(span) == 1:
+                groups[span.start] = max(groups[span.start], counts[ax])
+                drawn[span.start] = max(drawn[span.start], box.width * width)
+                tall[span.start] = max(tall[span.start], box.height * figure.get_figheight())
+                fixed[span.start] &= bool(counts[ax])
+        fixed &= groups > 0
+        if not fixed.any():
+            return
+        over = cells - drawn
+        least = np.where(fixed, 0, np.minimum(share, tall + over))
+        step = min(pitch, (cells.sum() - least.sum() - over[fixed].sum()) / groups[fixed].sum())
+        new = np.where(fixed, groups * step + over, least)
+        # Other panels take the freed space, up to their first share or a 1.6:1 frame; the rest is trimmed.
+        most = np.maximum(share, 1.6 * tall + over)[~fixed]
+        new[~fixed] = np.clip((cells.sum() - new[fixed].sum()) * share[~fixed] / share[~fixed].sum(), least[~fixed], most)
+        if getattr(figure, "_cellstyle_roles", {}).get("mode") != "presentation":
+            figure.set_size_inches(width - cells.sum() + new.sum(), figure.get_figheight(), forward=False)
+        grid.set_width_ratios(new)
+    if fitted:
         return
     figure.canvas.draw()
     for ax in figure.axes:
-        box, wanted = ax.get_position(), PITCH * scale * _groups(ax) / 25.4
+        box, wanted = ax.get_position(), pitch * counts[ax]
         if wanted and box.width * figure.get_figwidth() > 1.15 * wanted:
             ax.set_box_aspect(box.height * figure.get_figheight() / wanted)
             ax.set_anchor("W")
+            ax._cellstyle_packed = True
 
 
 def _one_legend(figure):
@@ -148,7 +191,7 @@ def _one_legend(figure):
 
 
 def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, direct_labels=None, share_y=True,
-               share_x=True, labels=None):
+               share_x=True, labels=None, widths=None):
     """Style native axes or a figure, preserving its data and visual encodings.
 
     Text is capped at the figure's role sizes (cs.figure/cs.panels sizes, else
@@ -161,6 +204,8 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, d
     of tick labels (share_y=False keeps each panel's own range); stacked panels with the same x label likewise
     share one x range labelled at the bottom (share_x=False), and panels repeating one legend get a single legend.
     labels: "short", "full" or "lineage" for this figure (see cs.label_style).
+    widths: "content" (default) sizes each column of panels to its number of groups, so panels with the same
+    groups stay identical and the rest take the freed space; "equal" keeps the grid as laid out.
     """
     _validate_recipe(recipe, verify=False)
     if isinstance(plot, Axes):
@@ -178,7 +223,7 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, d
         ):
             raise ValueError("size_mm must contain two positive finite numbers")
     elif len(figure.axes) == 1 and not hasattr(figure, "_cellstyle_roles"):
-        size_mm = (min(90, 24 + PITCH * _groups(figure.axes[0])) if _groups(figure.axes[0]) else 90, 60)
+        size_mm = (min(90, 30 + 14 * _groups(figure.axes[0])) if _groups(figure.axes[0]) else 90, 60)
 
     destination = _destination(output)
 
@@ -191,9 +236,13 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, d
         if labels not in ("full", "short", "lineage"):
             raise ValueError('labels must be "full", "short" or "lineage"')
         figure._cellstyle_label_style = labels
+    if widths is not None:
+        if widths not in ("content", "equal"):
+            raise ValueError('widths must be "content" or "equal"')
+        figure._cellstyle_widths = widths
     apply_colors(figure)
     _one_legend(figure)
-    roles = getattr(figure, "_cellstyle_roles", MODES["manuscript"] | {"scale": 1, "mode": "manuscript"})
+    roles = _figure_roles(figure)
     slide = roles["mode"] == "presentation"
     scale = roles["scale"]
     _pack_groups(figure, scale)

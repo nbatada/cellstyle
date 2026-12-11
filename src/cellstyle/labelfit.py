@@ -145,7 +145,7 @@ def _layout(texts, width, max_lines, measure, last, full=False):
     """Wrapped text for every label, abbreviating all of them if any needs it; None if they cannot fit."""
     short = ["\n".join(map(abbreviate, text.split("\n"))) for text in texts]
     # A shortened label on one line beats the full one wrapped: wrapped rows cost the panel its height.
-    for lines in dict.fromkeys((1, max_lines)):
+    for lines in range(1, max_lines + 1):
         for candidates in (texts,) if full else (texts, short, condense(short)):
             wrapped = [_wrap(text, width, measure) for text in candidates]
             if all(len(parts) <= lines and all(measure(line) <= width for line in parts) for parts in wrapped):

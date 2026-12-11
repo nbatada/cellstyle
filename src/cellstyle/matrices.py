@@ -21,7 +21,7 @@ from .colors import EDITORIAL_VIVID, dot_cmap, marker_heatmap_cmap, positive_cma
 from .figure import colorbar
 from .provenance import _validate_recipe
 from .styling import _destination, _readable, _save_figure, style_plot
-from .theme import theme_context
+from .theme import roles, theme_context
 
 
 def _table(value, name):
@@ -200,7 +200,7 @@ def dotplot(
             ax.plot([members[0] - .3, members[-1] + .3], [1.015, 1.015], transform=ax.get_xaxis_transform(), color="#000000",
                     lw=.5, clip_on=False)
             ax.annotate(str(name), (centre, 1.015), xycoords=ax.get_xaxis_transform(), xytext=(0, 2), textcoords="offset points",
-                        ha="center", va="bottom", fontsize=6, annotation_clip=False)
+                        ha="center", va="bottom", fontsize=roles(ax.figure)["legend.fontsize"], annotation_clip=False)
         colorbar(dots, ax, colour_label, extend=_extend(values, low, high))
         handles = [plt.Line2D([], [], marker="o", linestyle="", color="#000000", markeredgewidth=0,
                               markersize=np.sqrt(max_area * value),
@@ -209,7 +209,7 @@ def dotplot(
         if missing.any():
             handles.append(plt.Line2D([], [], marker="x", linestyle="", color="#8c8c8c", label="Missing"))
         ax.legend(handles=handles, title=textwrap.fill(size_label, 14, break_long_words=False), alignment="left",
-                  loc="upper left", bbox_to_anchor=(1, .55), frameon=False, fontsize=6, title_fontsize=6,
+                  loc="upper left", bbox_to_anchor=(1, .55), frameon=False, fontsize=roles(ax.figure)["legend.fontsize"], title_fontsize=roles(ax.figure)["legend.fontsize"],
                   handletextpad=.3, labelspacing=.6, borderaxespad=0)
     if owned:
         style_plot(ax, size_mm=(max(95, 55 + 6 * len(means.columns)), max(60, 24 + 5 * len(means.index))),
@@ -419,7 +419,7 @@ def heatmap(
                                           y[row_block[-1]] + .5, y[row_block[0]] - .5))
         _clean_matrix_axis(ax, table, x, y)
         ax.spines[["left", "bottom"]].set_visible(False)
-        size = getattr(ax.figure, "_cellstyle_roles", {}).get("legend.fontsize", 6)
+        size = roles(ax.figure)["legend.fontsize"]
         if len(x) > 50:
             ax.set_xticks([])
         if marked:
@@ -462,7 +462,7 @@ def heatmap(
         colourbar = colorbar(image, ax, scale_label, extend=extend, offset=beyond)
         if np.isnan(values).any():
             colourbar.ax.text(0, -.04, "Gray cells: missing", transform=colourbar.ax.transAxes,
-                              va="top", fontsize=6)
+                              va="top", fontsize=size)
         if sections:
             handles = []
             for name, levels in sections:

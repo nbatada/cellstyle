@@ -37,7 +37,7 @@ def test_plot_orders_by_value_flips_long_names_and_highlights():
                          "score": np.repeat([0., 2., 1.], 40) + np.random.default_rng(0).normal(0, .1, 120)})
     ax = cs.plot(data, "cell", "score", highlight=["Classical monocytes"])
     labels = [t.get_text().replace("\n", " ") for t in ax.get_yticklabels()]
-    assert labels == ["Classical monocytes", "B", "pDC"]
+    assert labels == ["Classical monocytes", "B", "Plasmacytoid dendritic cells"]
     colours = {tuple(np.round(c.get_facecolor()[0][:3], 2)) for c in ax.collections if len(c.get_offsets())}
     assert (.74, .74, .74) in colours and len(colours) == 2
     with pytest.raises(ValueError, match="highlight"):

@@ -118,7 +118,8 @@ def compare(ax, data, x, y, *, pairs=True, unit=None, pair=None, test=None):
     roles = _roles(ax)
     forward, inverse = (np.log10, lambda v: 10 ** v) if log else (lambda v: v, lambda v: v)
     low, high = forward(np.asarray(ax.get_ylim(), dtype=float))
-    step = .045 * (high - low)
+    room = 72 * ax.get_position().height * ax.figure.get_figheight()
+    step = max(.045, 1.5 * roles["annotation"] / room) * (high - low)
     tops = {level: forward(float(np.max(values[level]))) for level in levels}
     # Narrow brackets first, each just above everything it spans.
     for row in table.assign(span=[abs(positions[str(a)] - positions[str(b)]) for a, b in zip(table.group_a, table.group_b)]
@@ -130,7 +131,7 @@ def compare(ax, data, x, y, *, pairs=True, unit=None, pair=None, test=None):
         ax.plot([left + inset, right - inset], inverse(np.array([height, height])), color="#000000",
                 linewidth=.5 * roles["scale"], solid_capstyle="butt", clip_on=False, zorder=20)
         ax.text((left + right) / 2, inverse(height + .25 * step), format_p(row.p_adjusted), ha="center", va="bottom",
-                fontsize=roles["legend.fontsize"], color="#000000")
+                fontsize=roles["annotation"], color="#000000")
         for level in spanned:
             tops[level] = height + 1.6 * step
     if len(table):
@@ -166,7 +167,7 @@ def _note(ax, x, y, text, methods, table):
     roles = _roles(ax)
     ax._cellstyle_corners = [*getattr(ax, "_cellstyle_corners", []), _corner(ax, x, y, getattr(ax, "_cellstyle_corners", ()))]
     px, py, ha, va = ax._cellstyle_corners[-1]
-    ax.text(px, py, text, transform=ax.transAxes, ha=ha, va=va, fontsize=roles["legend.fontsize"], color="#000000",
+    ax.text(px, py, text, transform=ax.transAxes, ha=ha, va=va, fontsize=roles["annotation"], color="#000000",
             linespacing=1.3)
     # A fit and a correlation on one axis keep both rows.
     ax.cellstyle_stats = pd.concat([getattr(ax, "_cellstyle_note", None), table], ignore_index=True)

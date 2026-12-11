@@ -448,15 +448,15 @@ def test_theme_handles_error_bars_and_keeps_highlight_grey(response_theme):
 def test_groups_are_packed_and_axes_are_thicker():
     data = pd.DataFrame({"g": np.repeat(["a", "b", "c"], 6), "v": np.arange(18.)})
     ax = cs.plot(data, "g", "v")
-    assert np.isclose(ax.figure.get_figwidth() * 25.4, 24 + 11 * 3) and ax.spines["left"].get_linewidth() == .8
+    assert np.isclose(ax.figure.get_figwidth() * 25.4, 30 + 14 * 3) and ax.spines["left"].get_linewidth() == .8
     plt.close(ax.figure)
     fig, axes = cs.panels("ab", size=(180, 60))
     cs.plot(data, "g", "v", ax=axes["a"])
     axes["b"].plot([0, 1], [0, 1])
     cs.style_plot(fig)
     fig.canvas.draw()
-    widths = {name: ax.get_position().width * 180 for name, ax in axes.items()}
-    assert widths["a"] < 40 < widths["b"]
+    widths = {name: ax.get_position().width * fig.get_figwidth() * 25.4 for name, ax in axes.items()}
+    assert widths["a"] < 45 < widths["b"]
     plt.close(fig)
 
 
@@ -498,3 +498,46 @@ def test_dotplot_fraction_counts_only_measured_cells():
                             var=pd.DataFrame(index=["CD3E"]))
     mean, fraction, _ = _summarise(adata, ["CD3E"], "g", None)
     assert mean.loc["a", "CD3E"] == 2 and fraction.loc["a", "CD3E"] == 1 and fraction.loc["b", "CD3E"] == .5
+
+
+def test_panels_are_sized_by_their_groups_and_repeated_panels_match():
+    rng = np.random.default_rng(2)
+    sets = ["IFN", "Hypoxia", "EMT", "MYC", "E2F"]
+    fig, axes = cs.panels("abc", size=(183, 55))
+    for name in "abc":
+        cs.plot(pd.DataFrame({"gene set": np.repeat(sets, 5), "Score": rng.normal(0, 1, 25)}), "gene set", "Score", ax=axes[name])
+    cs.style_plot(fig)
+    fig.canvas.draw()
+    boxes = [ax.get_position() for ax in axes.values()]
+    assert np.allclose([box.width for box in boxes], boxes[0].width, atol=.002) and len({ax.get_ylim() for ax in axes.values()}) == 1
+    assert len({tuple(tick.get_text() for tick in ax.get_xticklabels()) for ax in axes.values()}) == 1
+    plt.close(fig)
+    widths = {}
+    for mode in ("content", "equal"):
+        fig, axes = cs.panels("abc", size=(183, 55), widths=mode)
+        cs.plot(pd.DataFrame({"arm": np.repeat(["Vehicle", "Drug"], 6), "Volume": rng.normal(5, 1, 12)}), "arm", "Volume", ax=axes["a"])
+        cs.plot(pd.DataFrame({"gene set": np.repeat(sets, 5), "Score": rng.normal(0, 1, 25)}), "gene set", "Score", ax=axes["b"])
+        axes["c"].scatter(rng.normal(0, 1, 30), rng.normal(0, 1, 30))
+        cs.style_plot(fig)
+        fig.canvas.draw()
+        widths[mode] = [ax.get_position().width * fig.get_figwidth() for ax in axes.values()]
+        plt.close(fig)
+    assert widths["content"][1] > 2 * widths["content"][0]
+    with pytest.raises(ValueError, match="widths"):
+        cs.style_plot(plt.figure(), widths="wide")
+    plt.close("all")
+
+
+def test_text_sizes_keep_one_hierarchy_in_every_preset():
+    from cellstyle.theme import text_sizes
+    assert text_sizes() == {"letter": 12.5, "axes.titlesize": 11, "axes.labelsize": 10, "xtick.labelsize": 9, "ytick.labelsize": 9,
+                            "legend.fontsize": 8.5, "legend.title_fontsize": 8.5, "annotation": 7.5}
+    for size in (89, "nature-single", "slide"):
+        fig, ax = cs.figure(size)
+        roles = fig._cellstyle_roles
+        ranked = [roles[key] for key in ("letter", "axes.titlesize", "axes.labelsize", "xtick.labelsize", "legend.fontsize", "annotation")]
+        assert ranked == sorted(ranked, reverse=True) and ax.xaxis.label.get_fontsize() == roles["axes.labelsize"]
+        plt.close(fig)
+    fig, _ = cs.figure("nature-single")
+    assert max(v for k, v in fig._cellstyle_roles.items() if k not in ("letter", "scale", "mode")) == 7 and fig._cellstyle_roles["annotation"] == 5
+    plt.close(fig)
