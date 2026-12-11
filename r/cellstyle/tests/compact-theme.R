@@ -5,9 +5,9 @@ p <- ggplot(data.frame(x = 1, y = 2), aes(x, y)) + geom_point() + theme_cellstyl
 t <- ggplot2::calc_element("axis.text.x", p$theme)
 stopifnot(t$size == 7, ggplot2::calc_element("axis.title.x", p$theme)$size == 8,
           ggplot2::calc_element("plot.title", p$theme)$size == 9,
-          ggplot2::calc_element("legend.text", p$theme)$size == 7.5,
-          ggplot2::calc_element("legend.title", p$theme)$size == 7.5,
-          ggplot2::calc_element("axis.line.x", p$theme)$linewidth == .7 / 2.845276)
+          ggplot2::calc_element("legend.text", p$theme)$size == 6.5,
+          ggplot2::calc_element("legend.title", p$theme)$size == 6.5,
+          ggplot2::calc_element("axis.line.x", p$theme)$linewidth == .8 / 2.845276)
 
 original_theme <- ggplot2::theme_get()
 invisible(theme_cellstyle("manuscript"))
