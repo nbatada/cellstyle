@@ -24,9 +24,18 @@ compare_groups <- function(plot, data, x, y, pairs = TRUE, unit = NULL, pair = N
   if (is.null(test)) test <- if (is.null(pair)) "welch" else "paired-t"
   if (!test %in% names(tests) || is.null(pair) != (test %in% c("welch", "mann-whitney")))
     stop("test must be one of ", paste(names(tests), collapse = ", "), ", and paired tests need pair.", call. = FALSE)
-  by <- if (!is.null(pair)) pair else unit
+  # Without a stated replicate nothing is tested: cells of one donor are not independent, and the data cannot say so.
+  # unit = "row" states that every row is one. Naming the unit does not make the test right for every design.
+  if (is.null(unit) && is.null(pair)) {
+    warning("No P values drawn: the independent replicate of ", x, " is not stated. Pass unit (the donor, mouse or ",
+            "culture column; unit = \"row\" when every row is one) or pair for matched samples. Cells, wells or spots ",
+            "of one donor are not independent, and cellstyle cannot tell from the data.", call. = FALSE)
+    return(plot)
+  }
+  per_row <- identical(unit, "row") && !"row" %in% names(data)
+  by <- if (!is.null(pair)) pair else if (per_row) NULL else unit
   # Matched measurements nested in fewer independent units: pair the unit means.
-  if (!is.null(pair) && !is.null(unit) && length(unique(data[[unit]])) < length(unique(data[[pair]]))) by <- unit
+  if (!is.null(pair) && !is.null(unit) && !per_row && length(unique(data[[unit]])) < length(unique(data[[pair]]))) by <- unit
   levels <- if (is.factor(data[[x]])) levels(droplevels(data[[x]])) else as.character(unique(data[[x]]))
   scale <- ggplot2::ggplot_build(plot)$layout$panel_scales_x[[1]]
   # A discrete axis: only the groups the plot shows are tested and labelled, in its order.
@@ -40,7 +49,7 @@ compare_groups <- function(plot, data, x, y, pairs = TRUE, unit = NULL, pair = N
   counts <- lengths(values)
   if (is.null(by) && max(counts) > max_replicates) {
     warning("No P values drawn: groups of ", x, " have up to ", max(counts), " observations, which are rarely ",
-            "independent replicates. Pass unit (the donor, mouse or culture column) to test one mean per replicate.", call. = FALSE)
+            "independent replicates, although unit = \"row\" says each row is one. Pass unit (the donor, mouse or culture column) to test one mean per replicate.", call. = FALSE)
     return(plot)
   }
   if (isTRUE(pairs)) {
@@ -79,8 +88,8 @@ compare_groups <- function(plot, data, x, y, pairs = TRUE, unit = NULL, pair = N
   plot <- suppressMessages(plot + ggplot2::scale_x_discrete(limits = levels, labels = labels))
   sentence <- c(if (!is.null(table)) paste0("Two-sided ", tests[[test]],
                   if (nrow(table) > 1L) sprintf(" with Holm adjustment for %d comparisons", nrow(table))),
-                paste0("n = ", .listed(counts), if (!is.null(unit)) sprintf(" (%s; tested on the mean of each)", unit)
-                       else if (!is.null(by)) sprintf(" (%s)", by), " for ", .listed(levels)))
+                paste0("n = ", .listed(counts), if (!is.null(unit) && !per_row) sprintf(" (%s; tested on the mean of each)", unit)
+                       else if (per_row && is.null(pair)) " (rows, stated as independent replicates)" else if (!is.null(by)) sprintf(" (%s)", by), " for ", .listed(levels)))
   # Unmatched replicates are drawn but not tested: say how many pairs each test used.
   if (!is.null(pair) && !is.null(table) && any(table$n_a < counts[table$group_a] | table$n_a < counts[table$group_b]))
     sentence <- c(sentence, paste0("complete pairs tested: ", .listed(sprintf("%d for %s vs %s", table$n_a, table$group_a, table$group_b))))
