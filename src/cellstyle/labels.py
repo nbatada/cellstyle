@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import warnings
 from collections.abc import Sequence
 from adjustText import adjust_text
 from matplotlib.axes import Axes
@@ -70,6 +71,11 @@ def _margin(ax):
         columns[side] = (genes, texts, max((text.get_window_extent(renderer).width for text in texts), default=0) / ax.bbox.width)
     # The data keeps the middle; each list takes the width of its longest name plus the leader's stub.
     left, right = (width + 4 * gap if width else gap for width in (columns["down"][2], columns["up"][2]))
+    if left + right > .6:
+        warnings.warn(f"The label lists need about {(left + right) / .6 * ax.bbox.width / figure.dpi * 25.4:.0f} mm of panel width and "
+                      f"this panel has {ax.bbox.width / figure.dpi * 25.4:.0f} mm, so they reach into the data. Use a wider panel or fewer labels.",
+                      UserWarning, stacklevel=2)
+        left, right = (.6 * side / (left + right) for side in (left, right))
     low, high = record["span"]
     unit = (high - low) / (1 - left - right)
     ax.set_xlim(low - left * unit, high + right * unit)

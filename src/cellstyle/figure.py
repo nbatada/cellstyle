@@ -138,7 +138,7 @@ def _palette(levels, highlight, palette=None):
         missing = [level for level in levels if level not in palette]
         if missing:
             raise ValueError(f"Palette missing identities: {missing}")
-        return {level: palette[level] for level in levels}
+        return {level: palette[level] if highlight is None or level in highlight else "#BDBDBD" for level in levels}
     if highlight is None:
         known = project().get("colors", {})
         others = sorted((level for level in levels if str(level) not in known), key=lambda level: (type(level).__name__, str(level)))

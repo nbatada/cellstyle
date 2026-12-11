@@ -681,6 +681,11 @@ def test_volcano_margin_lists_are_ordered_and_clear_of_the_data():
     cs.style_plot(fig)
     assert cs.label_map(fig).groupby("panel").size().to_dict() == {"a": 6, "b": 6}
     plt.close(fig)
+    fig, ax = cs.figure((40, 40))
+    with pytest.warns(UserWarning, match="label lists need"):
+        cs.pl.volcano(table.rename(index=lambda name: name + "-a-very-long-gene-name"), "lfc", "padj", margin=True, ax=ax)
+    assert ax.get_xlim()[0] < lfc.min() and ax.get_xlim()[1] > lfc.max()
+    plt.close(fig)
 
 
 def test_group_axis_titles_are_hidden_unless_asked_for():
@@ -707,4 +712,8 @@ def test_compare_keeps_the_explicit_palette():
     data = pd.DataFrame({"arm": np.repeat(["T", "C"], 6), "score": np.r_[np.linspace(2, 3, 6), np.linspace(6, 7, 6)]})
     ax = cs.plot(data, "arm", "score", palette={"T": "#a100ff", "C": "#245577"}, compare=True)
     assert {"#a100ff", "#245577"} <= {to_hex(color) for points in ax.collections for color in points.get_facecolors()}
+    plt.close(ax.figure)
+    ax = cs.plot(data, "arm", "score", palette={"T": "#a100ff", "C": "#245577"}, highlight=["T"])
+    colours = {to_hex(color) for points in ax.collections for color in points.get_facecolors()}
+    assert "#a100ff" in colours and "#bdbdbd" in colours and "#245577" not in colours
     plt.close(ax.figure)
