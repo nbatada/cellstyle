@@ -10,3 +10,4 @@ prune strategy
 prune design_evidence
 prune .github
 global-exclude __pycache__ *.py[cod] .DS_Store
+recursive-include src/cellstyle/fonts *

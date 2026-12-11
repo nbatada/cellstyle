@@ -12,11 +12,11 @@ ytick.labelsize : 16
 legend.fontsize : 14
 legend.title_fontsize : 14
 legend.frameon : False
-text.color : 202020
-axes.edgecolor : 202020
-axes.labelcolor : 202020
-xtick.color : 202020
-ytick.color : 202020
+text.color : 000000
+axes.edgecolor : 000000
+axes.labelcolor : 000000
+xtick.color : 000000
+ytick.color : 000000
 axes.linewidth : 1.25
 axes.spines.top : False
 axes.spines.right : False

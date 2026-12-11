@@ -40,7 +40,7 @@ def test_volcano_counts_thresholds_and_marks_zero_p():
     assert labels == ["Up (2)", "Down (1)", "Not significant", "adjusted P = 0"]
     triangle = [c for c in ax.collections if len(c.get_offsets()) and c.get_offsets()[0][0] == 4][0]
     assert triangle.get_offsets()[0][1] == 10
-    assert [t.get_text() for t in ax.texts] == ["A"]
+    assert [t.get_text() for t in ax.texts if t.get_text()] == ["A"]
     with pytest.raises(ValueError):
         cs.pl.volcano(table.assign(padj=[1.2, 0, 0, 0, 0]), "lfc", "padj")
     plt.close("all")

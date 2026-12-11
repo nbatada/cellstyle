@@ -104,7 +104,7 @@ cluster_outlines <- function(data, x, y, group, clusters = NULL, bandwidth = NUL
 #' @return A native ggplot layer.
 #' @export
 geom_cluster_outline <- function(paths = NULL, data = NULL, clusters = NULL, bandwidth = NULL, mass=.9, grid_size=160, method=c("density","territory"),
-                                 ..., mapping=NULL, colour="#202020", linewidth=.45, linetype=1, alpha=1) {
+                                 ..., mapping=NULL, colour="#000000", linewidth=.45, linetype=1, alpha=1) {
   if (!is.null(mapping)) {
     if (!is.null(paths)) stop("Supply paths or an aesthetic mapping.", call.=FALSE)
     paths <- mapping

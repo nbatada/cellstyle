@@ -7,7 +7,9 @@ import numpy as np, pandas as pd, seaborn as sns, matplotlib.pyplot as plt
 from .styling import style_plot, _destination, _save_figure
 from .theme import theme_context, _active_mode
 from .colors import editorial_vivid
+from .project import project
 from .provenance import _validate_recipe
+from .project import keeps_palette
 
 
 def _category_order(data, x, order):
@@ -26,6 +28,9 @@ def _category_order(data, x, order):
         return list(values.cat.categories)
 
     categories = list(values.dropna().unique())
+    known = project().get("order", {}).get(x, [])
+    if categories and set(map(str, categories)) <= set(known):
+        return sorted(categories, key=lambda level: known.index(str(level)))
     if pd.api.types.is_numeric_dtype(values) or all(
         isinstance(value, (Number, np.bool_)) for value in categories
     ):
@@ -33,6 +38,7 @@ def _category_order(data, x, order):
     return categories
 
 
+@keeps_palette
 def replicate_distribution(data, x, y, order=None, palette=None, ax=None, alpha=1, point_size=3.0, output=None, *, recipe=None,
                            horizontal=False):
     _validate_recipe(recipe, verify=False)
@@ -60,18 +66,19 @@ def replicate_distribution(data, x, y, order=None, palette=None, ax=None, alpha=
             _, ax = plt.subplots()
         sns.swarmplot(data=data, x=y if horizontal else x, y=x if horizontal else y, order=cats, hue=x, hue_order=cats,
                       palette=palette, legend=False, size=point_size, alpha=alpha, linewidth=0, ax=ax,
-                      orient="y" if horizontal else "x")
+                      orient="y" if horizontal else "x", clip_on=False)
         for category, label in zip(cats, pd.Index(cats).astype(str)):
             values = data.loc[data[x] == category, y].to_numpy(dtype=float)
             if len(values):
                 position = (ax.convert_yunits if horizontal else ax.convert_xunits)(label)
                 q1, median, q3 = np.quantile(values, (.25, .5, .75))
-                (ax.hlines if horizontal else ax.vlines)(position, q1, q3, color="#202020", lw=1.6, zorder=10)
-                ax.scatter(*((median, position) if horizontal else (position, median)), s=36, facecolor="white",
-                           edgecolor="#202020", lw=1.1, zorder=11)
+                # A small open median over a thin IQR line: the summary must not cover the observations.
+                (ax.hlines if horizontal else ax.vlines)(position, q1, q3, color="#000000", lw=1, zorder=10)
+                ax.scatter(*((median, position) if horizontal else (position, median)), s=14, facecolor="white",
+                           edgecolor="#000000", lw=.8, zorder=11)
     if owned and mode == "manuscript":
         style_plot(ax, size_mm=(90, max(45, 15 + 7 * len(cats))) if horizontal else
-                   (max(90, 90 + 15 * (len(cats) - 3)), 60), output=destination, recipe=recipe)
+                   (25 + 12 * len(cats), 60), output=destination, recipe=recipe)
     elif destination is not None:
         _save_figure(ax.figure, destination, recipe=recipe)
     return ax
@@ -98,11 +105,10 @@ def quantitative_scatter(x,y,ax=None,color="#1764AB",alpha=1,size=20,fit=False,o
     with theme_context(mode) if owned else nullcontext():
         if owned:
             _, ax = plt.subplots()
-        ax.scatter(x_values, y_values, s=size, color=color, alpha=alpha, marker="o", edgecolors="#202020", lw=.35)
+        ax.scatter(x_values, y_values, s=size, color=color, alpha=alpha, marker="o", edgecolors="#000000", lw=.35)
         if fit:
-            coefficients = np.polyfit(x_values, y_values, 1)
-            fit_x = np.linspace(x_values.min(), x_values.max(), 200)
-            ax.plot(fit_x, np.polyval(coefficients, fit_x), color="#222222", lw=1.2)
+            from .stats import fit as draw_fit
+            draw_fit(ax, x_values, y_values, "linear" if fit is True else fit)
         if owned:
             ax.set_xlabel(x_name)
             ax.set_ylabel(y_name)

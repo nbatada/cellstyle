@@ -22,7 +22,7 @@ def test_crowded_ticks_are_separated_without_changing_data():
     assert [label.get_text().replace('\n', ' ') for label in ax.get_xticklabels()] == labels
     np.testing.assert_array_equal(points.get_offsets(), offsets)
     assert (ax.get_xlim(), ax.get_ylim()) == limits
-    np.testing.assert_allclose(fig.get_size_inches() * 25.4, [90, 60])
+    np.testing.assert_allclose(fig.get_size_inches() * 25.4, [85, 60])
     plt.close(fig)
 
 

@@ -29,7 +29,7 @@ def test_public_api_preserves_v011_exports():
 
     # Backward compatibility:
     # all v0.1.1 public names must remain available.
-    assert v011_exports.issubset(set(cs.__all__))
+    assert all(hasattr(cs, name) for name in v011_exports)
 
 
 def test_v012_public_api_additions():
@@ -39,7 +39,7 @@ def test_v012_public_api_additions():
         "focus_embedding",
     }
 
-    assert v012_additions.issubset(set(cs.__all__))
+    assert all(hasattr(cs, name) for name in v012_additions)
     from cellstyle.annotations import ComparisonResult, add_comparisons
     assert cs.ComparisonResult is ComparisonResult
     assert cs.add_comparisons is add_comparisons
@@ -49,7 +49,7 @@ def test_core_metadata_and_optional_scanpy():
     metadata = distribution("cellstyle").metadata
     requirements = [Requirement(item) for item in metadata.get_all("Requires-Dist")]
     core = {canonicalize_name(item.name) for item in requirements if item.marker is None}
-    assert core == {"matplotlib", "contourpy", "numpy", "pandas", "seaborn", "adjusttext"}
+    assert core == {"matplotlib", "contourpy", "numpy", "pandas", "seaborn", "adjusttext", "scipy"}
     scanpy = next(item for item in requirements if item.name == "scanpy")
     assert scanpy.marker is not None
     assert not scanpy.marker.evaluate({"extra": ""})

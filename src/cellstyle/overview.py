@@ -162,7 +162,7 @@ def cell_overview(adata, markers, *, groupby, basis='X_umap', use_raw=None, laye
             for category, name in zip(categories, names):
                 points = data.obsm[key][np.asarray(data.obs[groupby] == category)]
                 x, y = np.median(points, axis=0)
-                texts.append(map_ax.text(x, y, name, fontsize=7, color='#202020', ha='center',
+                texts.append(map_ax.text(x, y, name, fontsize=7, color='#000000', ha='center',
                     bbox={'facecolor': 'white', 'edgecolor': 'none', 'alpha': .9, 'pad': .8}))
             random_state = np.random.get_state()
             try:

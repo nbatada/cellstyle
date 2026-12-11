@@ -12,6 +12,7 @@ from .plots import _category_order
 from .provenance import _validate_recipe
 from .styling import _destination, _save_figure, style_plot
 from .theme import theme_context
+from .project import keeps_palette
 
 
 def _readable_linear_ticks(values):
@@ -92,13 +93,14 @@ def _observed_distribution(kind, data, x, y, hue, palette, ax, output, recipe, o
                       loc="upper left", bbox_to_anchor=(1.02, 1), borderaxespad=0)
         if owned:
             (ax.set_xticks if horizontal else ax.set_yticks)(_readable_linear_ticks(data[y]))
-            style_plot(ax, size_mm=(90, max(45, 15 + 7 * len(groups))) if horizontal else (90, 60),
+            style_plot(ax, size_mm=(90, max(45, 15 + 7 * len(groups))) if horizontal else (90 if hue is not None else 25 + 12 * len(groups), 60),
                        output=destination, recipe=recipe)
         elif destination is not None:
             _save_figure(ax.figure, destination, recipe=recipe)
     return ax
 
 
+@keeps_palette
 def boxplot(data, x, y, *, hue=None, palette=None, order=None, horizontal=False, ax=None, output=None, recipe=None):
     """Draw median, quartiles and 1.5-IQR whiskers with every observation once.
 
@@ -108,6 +110,7 @@ def boxplot(data, x, y, *, hue=None, palette=None, order=None, horizontal=False,
     return _observed_distribution("box", data, x, y, hue, palette, ax, output, recipe, order, horizontal)
 
 
+@keeps_palette
 def violin(data, x, y, *, hue=None, palette=None, order=None, horizontal=False, ax=None, output=None, recipe=None):
     """Draw equal-width KDEs bounded to each observed range and raw points.
 

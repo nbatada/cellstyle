@@ -89,7 +89,7 @@ marker_heatmap <- function(values, value_label, scale = c("positive", "marker"),
   }
   p <- .matrix_plot(d) + ggplot2::geom_tile(ggplot2::aes(fill = .data$value)) + guide
   if (anyNA(values)) p <- p + ggplot2::geom_point(data = d[is.na(d$value), , drop = FALSE],
-        ggplot2::aes(shape = "Missing"), colour = "#202020", size = 2) +
+        ggplot2::aes(shape = "Missing"), colour = "#000000", size = 2) +
       ggplot2::scale_shape_manual(NULL, values = c(Missing = 4))
   style_plot(p, size_mm = c(max(95, 55 + 6*ncol(values)), max(60, 24 + 5*nrow(values))), output = output)
 }
@@ -243,7 +243,7 @@ facet_plot <- function(data, x, y, row = NULL, col = NULL, kind = c("swarm","sca
   p <- p + ggplot2::facet_grid(rows = if (!is.null(row)) ggplot2::vars(.row),
                                cols = if (!is.null(col)) ggplot2::vars(.col), drop = FALSE) +
     ggplot2::geom_text(data = counts, ggplot2::aes(label = paste0("n = ", .data$Freq)),
-                       x = -Inf, y = Inf, hjust = -.1, vjust = 1.2, size = 2.4, inherit.aes = FALSE) +
+                       x = -Inf, y = Inf, hjust = -.1, vjust = 1.2, size = 6 / ggplot2::.pt, inherit.aes = FALSE) +
     ggplot2::scale_y_continuous(expand = ggplot2::expansion(mult = c(.05,.18)), breaks = .readable_linear_breaks) +
     ggplot2::labs(x = x, y = y)
   style_plot(p, output = output)

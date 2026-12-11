@@ -1,0 +1,49 @@
+# cellstyle for agents
+
+Publication figures for biology in one call, checked before you hand them over.
+Every plotting verb takes (data, x, y, ...), an optional ax=, and output="file.pdf|svg|png".
+
+## Rules
+1. Use cs.plot or a cs.pl verb. Do not set fonts, sizes, colours, tick styles or legend positions yourself.
+2. Size is chosen once: cs.figure(width_mm | (width_mm, height_mm) | "nature-single" | "nature-double" | "slide") or
+   cs.panels("ab;cd"). Draw with ax=, then cs.style_plot(fig, output=...). A width in mm gives readable default
+   text (8 pt axis labels); the Nature presets give 5-7 pt. Panel widths follow their groups; the same plot
+   repeated across panels stays identical. widths="equal" keeps equal panels.
+3. Before reporting a figure, run report = cs.check(fig). If report["status"] == "WARN", apply each
+   diagnostic's message and check again. Never report a figure with unresolved diagnostics without listing them.
+4. When anything was tested or fitted, put cs.caption(fig) in the figure legend verbatim.
+5. P values need independent replicates. Cells, pixels and reads are not replicates: pass unit="donor" (or the
+   column that names the animal, patient or culture). If there is no such column, do not show P values.
+
+6. If the project has a cellstyle.json (found from the working directory), never pass colours or orders for the
+   values it names: they are applied for you. To add a recurring category, add it to that file, not to the code.
+7. For a figure that already exists (Matplotlib, seaborn, Scanpy), call cs.restyle(fig, output=...) instead of
+   rewriting it.
+
+## Project theme (cellstyle.json, shared by Python and R)
+{"colors": {"PR": "#009E73", "SD": "#CC79A7", "PD": "#E69F00"},      value -> colour, in every figure
+ "order": {"response": ["CR", "PR", "SD", "PD"]},                    column -> group order
+ "names": {"pfs_months": "Progression-free survival (months)"},      column -> axis label
+ "abbreviations": {"tumour-infiltrating lymphocytes": "TIL"},        used when a label must shrink
+ "labels": "short"}                                                  "short" | "full" | "lineage"
+cs.check(fig) reports THEME_COLOUR_CONFLICT when a labelled group is not in its theme colour.
+
+## Verbs
+cs.plot(df, x, y, hue=, pair=, compare=, unit=, fit=, corr=, highlight=)
+    groups -> points, box or violin by group size; two numeric columns -> scatter or density.
+    compare=True | "reference level" | [(a, b), ...] -> Welch t-test (paired t with pair=), Holm-adjusted exact P, n.
+    fit="linear" -> line, 95% band, R2, P, n.  fit="dose-response" -> 4PL curve, EC50 with 95% CI.
+cs.pl.pca(samples_by_features, meta=, color=, shape=)   variance share on the axes, equal scaling
+cs.pl.heatmap(matrix, zscore="rows", col_annot=, row_annot=, split=, row_split=, cluster=True, label_rows=[...])
+cs.pl.dotplot(adata, {"T cell": ["CD3E", ...]}, groupby="cell_type")
+cs.pl.enrichment(table, term, x, p=, size=, group=)     long GO terms are wrapped or abbreviated; cs.label_map(fig)
+cs.pl.volcano(table, lfc, p)   cs.pl.feature(adata, gene)   cs.pl.proportions(obs, sample, group)
+cs.pl.forest   cs.pl.paired   cs.pl.facet   cs.cluster_outline   cs.label_groups
+
+## Outputs you can read back
+ax.cellstyle_stats   table of tests or fits        cs.caption(fig)    legend sentence
+cs.check(fig)        {"status": "PASS" | "WARN" | "PARTIAL", "diagnostics": [{"code", "message", "axes"}]}
+                     each message ends with the fix; PASS or PARTIAL with no diagnostics is safe to report
+cs.label_map(fig)    labels shortened to fit, with their originals
+
+Output is deterministic: no random jitter, a bundled font with Arial's metrics, fixed physical sizes.

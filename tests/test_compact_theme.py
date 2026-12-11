@@ -14,11 +14,11 @@ def test_manuscript_roles_and_context_restoration():
     with theme_context("manuscript"):
         assert mpl.rcParams["axes.labelsize"] == 8
         assert mpl.rcParams["xtick.labelsize"] == 7
-        assert mpl.rcParams["legend.fontsize"] == 6
-        assert mpl.rcParams["legend.title_fontsize"] == 6
+        assert mpl.rcParams["legend.fontsize"] == 6.5
+        assert mpl.rcParams["legend.title_fontsize"] == 6.5
         assert mpl.rcParams["axes.titlesize"] == 9
-        assert mpl.rcParams["axes.linewidth"] == .5
-        assert mpl.rcParams["xtick.major.width"] == .5
+        assert mpl.rcParams["axes.linewidth"] == .8
+        assert mpl.rcParams["xtick.major.width"] == .8
         assert mpl.rcParams["axes.grid"] is False
     assert {key: mpl.rcParams[key] for key in keys} == before
 
@@ -31,7 +31,7 @@ def test_sparse_scatter_defaults_and_overrides():
     assert dots.get_sizes()[0] == 20
     assert dots.get_facecolors()[0, 3] == 1
     assert dots.get_linewidths()[0] == .35
-    assert tuple(dots.get_edgecolors()[0]) == to_rgba("#202020")
+    assert tuple(dots.get_edgecolors()[0]) == to_rgba("#000000")
     plt.close(ax.figure)
     ax = quantitative_scatter([1], [2], color="red", alpha=.3, size=42)
     dots = ax.collections[0]

@@ -48,3 +48,9 @@ stopifnot(file.exists(output), file.info(output)$size > 0)
 error_matches(style_plot(native, output = output), "exists")
 unlink(output)
 cat("PASS: one-shot styling, provenance and explicit PNG export\n")
+
+named <- style_plot(ggplot2::ggplot(data.frame(arm = c("Vehicle", "Drug"), value = 1:2), ggplot2::aes(arm, value)) + ggplot2::geom_point())
+stopifnot(inherits(ggplot2::calc_element("axis.title.x", named$theme), "element_blank"),
+          !inherits(ggplot2::calc_element("axis.title.y", named$theme), "element_blank"))
+kept <- style_plot(ggplot2::ggplot(data.frame(arm = c("Vehicle", "Drug"), value = 1:2), ggplot2::aes(arm, value)) + ggplot2::geom_point(), group_titles = TRUE)
+stopifnot(!inherits(ggplot2::calc_element("axis.title.x", kept$theme), "element_blank"))

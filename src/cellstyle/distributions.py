@@ -16,6 +16,7 @@ from .provenance import _validate_recipe
 from .styling import _destination, _save_figure, style_plot
 from .theme import theme_context
 from .shapes import _readable_linear_ticks
+from .project import keeps_palette
 
 
 def _require_columns(data, columns):
@@ -35,8 +36,8 @@ def _valid_values(data, columns, y):
 
 def _summary(ax, position, values):
     q1, median, q3 = np.quantile(values, (.25, .5, .75))
-    ax.vlines(position, q1, q3, color="#202020", lw=1.1, zorder=10)
-    ax.scatter(position, median, s=36, facecolor="white", edgecolor="#202020", lw=.9, zorder=11)
+    ax.vlines(position, q1, q3, color="#000000", lw=1, zorder=10)
+    ax.scatter(position, median, s=14, facecolor="white", edgecolor="#000000", lw=.8, zorder=11)
 
 
 def _set_readable_linear_ticks(ax, values):
@@ -107,12 +108,13 @@ def paired(data, pair, x, y, order=None, ax=None, color="#1764AB", point_size=4.
             ax.set_xlim(-.5, len(categories) - .5)
             _set_readable_linear_ticks(ax, data[y])
     if owned:
-        style_plot(ax, size_mm=(90, 60), output=destination, recipe=recipe)
+        style_plot(ax, output=destination, recipe=recipe)
     elif destination is not None:
         _save_figure(ax.figure, destination, recipe=recipe)
     return ax
 
 
+@keeps_palette
 def grouped_swarm(data, x, y, hue, order=None, hue_order=None, palette=None, ax=None,
                   alpha=1, point_size=4.25, output=None, *, recipe=None):
     """Draw a dodged true beeswarm with a median/IQR for every group combination.
@@ -164,7 +166,7 @@ def grouped_swarm(data, x, y, hue, order=None, hue_order=None, palette=None, ax=
             ax.legend(title=hue, frameon=False, handlelength=1, handletextpad=.35,
                       loc="upper left", bbox_to_anchor=(1.02, 1), borderaxespad=0)
     if owned:
-        style_plot(ax, size_mm=(90, 60), output=destination, recipe=recipe)
+        style_plot(ax, output=destination, recipe=recipe)
     elif destination is not None:
         _save_figure(ax.figure, destination, recipe=recipe)
     return ax

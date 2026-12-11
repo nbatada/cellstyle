@@ -1,5 +1,62 @@
 # Changelog
 
+## 0.5.0 — development
+
+- Python adds figures at printed size, automatic plot selection and shared legends. Explicit pairing takes precedence at every visit count.
+- Python automatic plots assign colors independently of row order and accept named palettes and identity registries. Shared legends validate the visible symbols against the current artists and across panels.
+- Python figure recipes, figure sets and panel export now live in `cellstyle.audit`. Request ordinary save receipts with `receipt=True` or a recipe.
+- Python and R use eight Okabe–Ito colors by default. Supply an existing identity registry to reproduce earlier assignments.
+- `cs.pl.volcano(..., margin=True)` lists the labelled genes in two columns beside the data (down-regulated left,
+  up-regulated right, most significant first, at most 15 per side) with thin leaders behind the points;
+  `cs.label_map(fig)` returns both lists in order.
+- An axis whose ticks are names (cell types, arms, gene sets) no longer shows its title; `group_titles=True` on
+  `cs.style_plot` / R `style_plot`, or `cs.group_titles(True)`, keeps it. Numeric axes keep their title.
+- Project theme: a `cellstyle.json` found from the working directory fixes the colour of each category value,
+  group order, axis names, abbreviations and label style for every figure, in Python (`cs.project`,
+  `cs.use_project`) and R (`project_theme`, `scale_colour_project`, `scale_fill_project`). Confusable colours warn on load.
+- `cs.restyle(fig)` and R `restyle(plot)` restyle an existing figure and apply the theme colours;
+  `cs.check` reports `THEME_COLOUR_CONFLICT`.
+- Compact by default: 1 mm figure margins, gutters only as wide as their labels, stacked panels share one x axis,
+  repeated legends merge into one, comparison plots are 10 mm per group.
+- Labels: Cell Ontology and cell-type wording shortens ("CD4-positive, alpha-beta T cell" to "CD4+ αβ T cell",
+  "plasmacytoid dendritic cell" to "pDC"), a closing "cells" is dropped when the set stays distinct, shortened
+  one-line labels are preferred to wrapped ones, cuts end on a whole word, `cs.abbreviations({...})` adds your own.
+- `cs.label_style("full" | "short" | "lineage")` and `cs.style_plot(fig, labels=...)`: "full" never rewords or cuts
+  a label, "short" (default) abbreviates and drops filler ("T cell activation" to "T activation") only when a label
+  does not fit, "lineage" writes cell types lineage first with the state in brackets ("CD8 T (exhausted)").
+- Text, ticks and axis lines are black instead of dark grey.
+- Text sizes: the default is sized for day-to-day reading (8 pt axis labels) and `cs.figure()` / `cs.panels()`
+  default to 89 and 183 mm at those sizes; journal sizes are presets (`"nature-single"`, `"nature-double"`).
+  Every preset derives from one base with one hierarchy: panel letter 1.25, title 1.1, axis labels 1, tick
+  labels 0.85, legend and colour bar 0.8, annotations (P, n) 0.72, rounded to half points. Default
+  10/9/8/7/6.5/6 pt, slides 22.5/20/18/15.5/14.5/13 pt, Nature clamped to 5-7 pt (7/6.5/5.5/5/5, letter 8).
+  R `theme_cellstyle("manuscript")` uses the same base and ratios.
+- No overlapping text: P brackets are spaced by the text's printed height, fit and correlation notes move off
+  the data (to a free corner, else one line above the panel), gene and sample labels are repelled again once
+  the layout is final, neighbouring group names keep a letter's width between them, and `cs.check` reports
+  `TEXT_OVERLAP`. Panels that cannot fit their groups at the text size warn with the width they need.
+- Axis lines and ticks are 0.8 pt (were 0.5). Groups sit 1.55 mm apart per point of tick text (about 12 mm by
+  default): single plots are sized to their groups.
+- Panel widths follow content: in `cs.panels`, a column of group plots gets the width its groups need, other
+  panels take the freed space (up to a 1.6:1 frame) and spare figure width is trimmed. Panels with the same
+  groups come out identical in size, y range, group order and colours. `widths="equal"` (also on
+  `cs.style_plot`) keeps the mosaic's widths.
+- Dot plots and enrichment dot plots use a vivid yellow-to-purple scale with monotonic lightness, and keep
+  short tick marks so names line up with rows and columns.
+
+- Statistics on plots: `cs.plot(compare=, unit=, test=, fit=, corr=)`, `cs.compare`, `cs.caption`; R `compare_groups`, `figure_caption`.
+  Welch or paired t-test by default, Holm-adjusted exact P, n under each group, no P for non-replicates without `unit=`.
+- `cs.pl.pca`, `cs.pl.enrichment`, `cs.pl.dotplot(adata, markers, groupby=)`; R `pca_plot`, `enrichment_dotplot`.
+- `cs.pl.heatmap`: `col_annot`, `row_annot`, `split`, `row_split`, `cluster`, `zscore`, `label_rows`; `scale_label` is optional;
+  signed values use a diverging scale automatically; clipped limits warn and mark the colorbar instead of raising.
+  R `annotated_heatmap` (ComplexHeatmap).
+- Panels in a row with the same y label share their y range (`style_plot(share_y=False)` to opt out).
+- `cs.check` (alias of `check_plot`) adds RAINBOW_COLORMAP, BAR_NOT_FROM_ZERO, TOO_MANY_COLOURS, TOO_MANY_TRACKS,
+  SAME_QUANTITY_DIFFERENT_LIMITS and TEXT_TOO_SMALL.
+- Outward ticks; minor ticks only on log axes. Smaller median marker on swarms.
+- Liberation Sans (SIL OFL) is bundled, so layout is the same with or without Arial. scipy is now a dependency.
+- `cellstyle.__all__` lists the everyday surface only; older names remain importable. `llms.txt` guides agents.
+
 ## 0.4.0 — GitHub development source
 
 - Add paired observations, grouped swarms, boxes, violins, marker matrices, facets and forest plots for Python and R.
