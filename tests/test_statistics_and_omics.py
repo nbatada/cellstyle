@@ -489,3 +489,12 @@ def test_compare_finds_groups_whose_names_hold_line_breaks_or_were_wrapped():
         ax = cs.plot(frame, x="group", y="value", compare=True)
         assert set(ax.cellstyle_stats[["group_a", "group_b"]].iloc[0]) == set(names)
         plt.close(ax.figure)
+
+
+def test_dotplot_fraction_counts_only_measured_cells():
+    anndata = pytest.importorskip("anndata")
+    from cellstyle.matrices import _summarise
+    adata = anndata.AnnData(np.array([[2.], [np.nan], [0.], [3.]]), obs=pd.DataFrame({"g": ["a", "a", "b", "b"]}, index=list("wxyz")),
+                            var=pd.DataFrame(index=["CD3E"]))
+    mean, fraction, _ = _summarise(adata, ["CD3E"], "g", None)
+    assert mean.loc["a", "CD3E"] == 2 and fraction.loc["a", "CD3E"] == 1 and fraction.loc["b", "CD3E"] == .5

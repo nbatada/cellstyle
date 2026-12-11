@@ -114,7 +114,8 @@ def _summarise(adata, markers, groupby, layer):
     values = cells.X if layer is None else cells.layers[layer]
     values = pd.DataFrame(values.toarray() if hasattr(values, "toarray") else np.asarray(values), columns=list(markers))
     by = adata.obs[groupby].to_numpy()
-    return values.groupby(by, observed=True).mean(), (values > 0).groupby(by, observed=True).mean(), groups
+    positive = (values > 0).where(values.notna())
+    return values.groupby(by, observed=True).mean(), positive.groupby(by, observed=True).mean(), groups
 
 
 def dotplot(
