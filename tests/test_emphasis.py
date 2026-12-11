@@ -66,3 +66,110 @@ def test_check_flags_bars_of_means_and_styles_load():
     plt.close(fig)
     with plt.style.context("cellstyle.presentation"):
         assert matplotlib.rcParams["axes.labelsize"] == 18
+
+
+def test_slides_handle_line_collections_and_categorical_lines():
+    fig, ax = cs.figure("slide-half")
+    ax.errorbar([0, 1], [1, 2], yerr=[.1, .2])
+    ax.plot(["before", "after"], [1, 2], label="Treatment")
+    ax.plot(["before", "after"], [2, 3], label="Control")
+    ax.legend()
+    cs.style_plot(fig)
+    assert {t.get_text() for t in ax.texts} == {"Treatment", "Control"}
+    plt.close(fig)
+
+
+def test_label_map_keeps_every_original_when_shortened_labels_collide():
+    names = [f"antigen processing and presentation of exogenous peptide antigen via MHC class {n}" for n in ("I", "II")]
+    fig, ax = cs.figure((40, 15))
+    ax.barh([0, 1], [1, 2])
+    ax.set_yticks([0, 1], names)
+    cs.style_plot(fig)
+    table = cs.label_map(fig)
+    assert set(table["original"]) == set(names) and table["shown"].nunique() == 1
+    plt.close(fig)
+
+
+def test_empty_series_keeps_legend_and_large_ticks_keep_precision():
+    fig, ax = cs.figure("slide-half")
+    ax.plot([], [], label="Treatment")
+    ax.legend()
+    cs.style_plot(fig)
+    assert ax.get_legend() is not None
+    plt.close(fig)
+    fig, ax = plt.subplots()
+    ax.plot([10000.002, 10000.006], [0, 1])
+    cs.style_plot(fig)
+    fig.canvas.draw()
+    labels = [t.get_text() for t in ax.get_xticklabels() if t.get_text()]
+    assert len(set(labels)) == len(labels)
+    fig, ax = plt.subplots()
+    ax.plot([0, 50000], [0, 1])
+    cs.style_plot(fig)
+    fig.canvas.draw()
+    assert "50,000" in [t.get_text() for t in ax.get_xticklabels()]
+    plt.close("all")
+
+
+def test_slide_dot_size_guide_matches_scaled_dots():
+    fig, ax = cs.figure("slide-half")
+    cs.pl.dotplot(pd.DataFrame([[1.]]), pd.DataFrame([[1.]]), colour_label="Mean", size_label="Fraction", ax=ax)
+    cs.style_plot(fig)
+    largest = ax.get_legend().legend_handles[3]
+    assert largest.get_markersize() ** 2 == pytest.approx(ax.collections[0].get_sizes()[0])
+    plt.close(fig)
+
+
+def test_hollow_markers_are_named_in_their_edge_colour():
+    fig, ax = cs.figure("slide-half")
+    ax.scatter([0, 1], [0, 1], facecolors="none", edgecolors="#D55E00", label="Hollow")
+    ax.legend()
+    cs.style_plot(fig)
+    assert [t.get_text() for t in ax.texts] == ["Hollow"]
+    plt.close(fig)
+
+
+def test_reference_line_label_stays_on_the_axes():
+    fig, ax = cs.figure("slide-half")
+    ax.plot([2020, 2025], [0, 2], label="Trend")
+    ax.axhline(1, label="Threshold")
+    ax.legend()
+    cs.style_plot(fig)
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    threshold = [t for t in ax.texts if t.get_text() == "Threshold"][0]
+    assert fig.bbox.contains(*threshold.get_window_extent(renderer).p0)
+    plt.close(fig)
+
+
+def test_restyling_a_slide_keeps_its_gridlines():
+    fig, ax = cs.figure("slide-half")
+    ax.plot([0, 1, 2], [0, 5, 3])
+    cs.style_plot(fig)
+    cs.style_plot(fig)
+    assert any(line.get_visible() for line in ax.yaxis.get_gridlines())
+    plt.close(fig)
+
+
+def test_slide_panel_letters_keep_their_size_and_colorbars_keep_precision():
+    fig, axes = cs.panels("ab", size="slide")
+    image = axes["a"].imshow([[10000.001, 10000.003]])
+    bar = cs.colorbar(image, axes["a"], "Score")
+    cs.style_plot(fig)
+    assert [t.get_fontsize() for t in axes["a"].texts] == [fig._cellstyle_roles["letter"]]
+    fig.canvas.draw()
+    labels = [t.get_text() for t in bar.ax.get_yticklabels()]
+    assert len(set(labels)) == len(labels)
+    plt.close(fig)
+
+
+def test_direct_labels_use_slide_size_and_stay_on_the_visible_data():
+    fig, ax = cs.figure("slide-half")
+    ax.plot(np.arange(101), np.arange(101), label="Visible")
+    ax.set_xlim(0, 10)
+    ax.legend()
+    cs.style_plot(fig)
+    label = [t for t in ax.texts if t.get_text() == "Visible"][0]
+    assert label.xy[0] <= 10
+    assert label.get_fontsize() == fig._cellstyle_roles["legend.fontsize"]
+    plt.close(fig)

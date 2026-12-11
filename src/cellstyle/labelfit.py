@@ -42,8 +42,8 @@ def abbreviate(text):
 
 def label_map(figure):
     """Labels CellStyle shortened to fit, as a table of what is shown and the full original."""
-    shown = getattr(figure, "_cellstyle_labels", {})
-    return pd.DataFrame({"shown": list(shown), "original": list(shown.values())})
+    originals = getattr(figure, "_cellstyle_labels", {})
+    return pd.DataFrame({"shown": list(originals.values()), "original": list(originals)})
 
 
 def _wrap(text, width, measure):
@@ -132,7 +132,7 @@ def fit_tick_labels(figure, ax, renderer):
         records = figure.__dict__.setdefault("_cellstyle_labels", {})
         for text, new in mapping.items():
             if new.replace("\n", " ") != text.replace("\n", " "):
-                records[new.replace("\n", " ")] = text
+                records[text] = new.replace("\n", " ")
         axis.set_major_formatter(FuncFormatter(lambda value, position, formatter=formatter, mapping=mapping:
                                                mapping.get(formatter(value, position), formatter(value, position))))
         axis.set_tick_params(labelsize=points)

@@ -1,6 +1,7 @@
 """Apply CellStyle manuscript typography to existing Matplotlib plots."""
 
 import math
+import re
 import hashlib
 import json
 import shutil
@@ -150,14 +151,17 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, d
             _thicken(ax, scale)
         ax.tick_params(axis="both", which="both", direction="out", width=.5 * scale)
         for axis, other in ((ax.xaxis, ax.yaxis), (ax.yaxis, ax.xaxis)):
+            if getattr(axis, "_cellstyle_grid", False):
+                axis.grid(True, color="#E3E3E3", linewidth=.4 * scale)
+                continue
             ticks = axis.get_major_ticks()
             if not ticks or ticks[0].tick1line.get_markersize() == 0:
                 continue
             axis.set_tick_params(which="major", length=3 * scale)
             numeric = axis.get_scale() == "linear" and isinstance(axis.get_major_formatter(), ScalarFormatter)
-            if numeric and max(abs(value) for value in axis.get_view_interval()) >= 1e4:
-                axis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:,.0f}" if value == int(value)
-                                                       else f"{value:,g}"))
+            if numeric and type(axis.get_major_formatter()) is ScalarFormatter \
+                    and max(abs(value) for value in axis.get_view_interval()) >= 1e4:
+                axis.set_major_formatter(_Thousands())
             if axis.get_scale() == "log":
                 axis.set_tick_params(which="minor", length=MODES["manuscript"]["xtick.minor.size"] * scale)
             if numeric and slide:
@@ -165,6 +169,7 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, d
                 if type(axis.get_major_locator()) is AutoLocator:
                     axis.set_major_locator(MaxNLocator(nbins=4))
                 axis.grid(True, color="#E3E3E3", linewidth=.4 * scale)
+                axis._cellstyle_grid = True
                 ax.set_axisbelow(True)
                 axis.set_tick_params(which="major", length=0)
                 ax.spines["left" if axis is ax.yaxis else "bottom"].set_visible(False)
@@ -178,8 +183,9 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, d
             ax.spines["right"].set_visible(False)
         legend = ax.get_legend()
         if legend is not None:
-            size = max(5, min(legend.get_texts()[0].get_fontsize() if legend.get_texts() else roles["legend.fontsize"],
-                              roles["legend.fontsize"]))
+            size = roles["legend.fontsize"] if slide else \
+                max(5, min(legend.get_texts()[0].get_fontsize() if legend.get_texts() else roles["legend.fontsize"],
+                           roles["legend.fontsize"]))
             if size != legend._fontsize and legend.get_visible():
                 # Handle spacing is fixed when a legend is built, so rebuild it at the new size.
                 labels = [t.get_text() for t in legend.get_texts()]
@@ -209,11 +215,18 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, d
     return plot
 
 
+class _Thousands(ScalarFormatter):
+    """Matplotlib's own tick text (precision, offsets) with thousands separators: 12000 -> 12,000."""
+
+    def __call__(self, value, position=None):
+        return re.sub(r"(?<![\d.,])\d{5,}", lambda match: f"{int(match.group()):,}", super().__call__(value, position))
+
+
 def _thicken(ax, scale):
     """Scale marks and lines drawn at manuscript weight to a larger canvas, once per axes."""
     ax._cellstyle_scaled = True
     for collection in ax.collections:
-        if len(collection.get_sizes()):
+        if hasattr(collection, "get_sizes") and len(collection.get_sizes()):
             collection.set_sizes(collection.get_sizes() * scale ** 2)
         collection.set_linewidths(collection.get_linewidths() * scale)
     for line in ax.lines:
@@ -221,8 +234,15 @@ def _thicken(ax, scale):
         line.set_markersize(line.get_markersize() * scale)
     for patch in ax.patches:
         patch.set_linewidth(patch.get_linewidth() * scale)
-    for text in ax.texts:
+    for text in [text for text in ax.texts if not getattr(text, "_cellstyle_final", False)]:
         text.set_fontsize(text.get_fontsize() * scale)
+    # Legend keys drawn from proxies (e.g. a dot-size guide) must keep matching the data they encode.
+    legend = ax.get_legend()
+    for handle in [] if legend is None else legend.legend_handles:
+        if hasattr(handle, "set_markersize"):
+            handle.set_markersize(handle.get_markersize() * scale)
+        elif hasattr(handle, "get_sizes") and len(handle.get_sizes()):
+            handle.set_sizes(handle.get_sizes() * scale ** 2)
 
 
 def _destination(output):
