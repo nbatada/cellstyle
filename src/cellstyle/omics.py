@@ -40,8 +40,10 @@ def feature(adata, gene, *, basis="umap", layer=None, label="Expression", vmax=N
     if owned:
         _, ax = figure((60, 55))
     order = np.argsort(values, kind="stable")
-    points = ax.scatter(*coordinates[order].T, c=values[order], cmap=FEATURE_CMAP, vmin=min(values.min(), 0),
-                        vmax=vmax, s=min(4, 6000 / len(values)), linewidths=0, rasterized=True)
+    low = min(values.min(), 0)
+    top = vmax if vmax is not None else values.max() if values.max() > low else low + 1
+    points = ax.scatter(*coordinates[order].T, c=values[order], cmap=FEATURE_CMAP, vmin=low,
+                        vmax=top, s=min(4, 6000 / len(values)), linewidths=0, rasterized=True)
     ax.set_aspect("equal", "datalim")
     _clean_embedding_axis(ax)
     ax.set_title(_readable(gene) if cells is None else gene, fontstyle="normal" if cells is None else "italic")

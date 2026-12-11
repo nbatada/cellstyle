@@ -26,6 +26,9 @@ def test_feature_draws_highest_values_last_with_italic_gene(tmp_path):
     ax = cs.pl.feature(adata, "n_genes", label="Genes detected", vmax=500)
     assert ax.get_title() == "n genes" and ax.title.get_fontstyle() == "normal"
     assert ax.collections[0].colorbar.extend == "max"
+    adata.X[:, 1] = 0
+    norm = cs.pl.feature(adata, "MS4A1").collections[0].norm
+    assert norm.vmin == 0 and norm(0) == 0
     plt.close("all")
 
 
