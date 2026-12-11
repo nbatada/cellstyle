@@ -11,6 +11,7 @@ from .labels import margin_labels, repel_labels
 from .plots import _category_order
 from .theme import roles
 from .styling import _destination, _readable, _save_figure, style_plot
+from .project import keeps_palette
 
 # Light grey (no signal, still visible on white) to dark blue: lightness falls monotonically.
 FEATURE_CMAP = LinearSegmentedColormap.from_list("cellstyle_feature", [context_color(), "#6BAED6", "#08306B"])
@@ -105,6 +106,7 @@ def volcano(table, lfc, p, *, lfc_threshold=1, alpha=.05, label=10, margin=False
     return _finish(ax, owned, destination)
 
 
+@keeps_palette
 def proportions(data, sample, group, *, order=None, group_order=None, palette=None, ax=None, output=None):
     """Stacked bars: the percentage of cells in each group, one bar per sample, n cells above each bar.
 

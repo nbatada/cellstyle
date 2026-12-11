@@ -169,14 +169,15 @@ def plot(data, x, y, *, hue=None, pair=None, palette=None, highlight=None, compa
     drawn and tested. fit: "linear" (R², P, n) or "dose-response" (EC50); corr: "spearman" or "pearson".
     cs.caption(ax.figure) returns the legend sentence for whatever was tested.
     """
-    from .project import EXPLICIT
+    from .project import EXPLICIT, INSIDE_PLOT
     # Colours the caller chose are kept: the project theme does not repaint them, now or when the figure is restyled.
-    token = EXPLICIT.set(palette is not None or EXPLICIT.get())
+    token, inside = EXPLICIT.set(palette is not None or EXPLICIT.get()), INSIDE_PLOT.set(True)
     try:
         ax = _draw(data, x, y, hue=hue, pair=pair, palette=palette, highlight=highlight, compare=compare, unit=unit,
                    test=test, fit=fit, corr=corr, ax=ax, output=output, _vertical=_vertical)
     finally:
         EXPLICIT.reset(token)
+        INSIDE_PLOT.reset(inside)
     if palette is not None:
         ax._cellstyle_explicit = True
     return ax

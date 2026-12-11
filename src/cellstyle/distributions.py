@@ -16,6 +16,7 @@ from .provenance import _validate_recipe
 from .styling import _destination, _save_figure, style_plot
 from .theme import theme_context
 from .shapes import _readable_linear_ticks
+from .project import keeps_palette
 
 
 def _require_columns(data, columns):
@@ -113,6 +114,7 @@ def paired(data, pair, x, y, order=None, ax=None, color="#1764AB", point_size=4.
     return ax
 
 
+@keeps_palette
 def grouped_swarm(data, x, y, hue, order=None, hue_order=None, palette=None, ax=None,
                   alpha=1, point_size=4.25, output=None, *, recipe=None):
     """Draw a dodged true beeswarm with a median/IQR for every group combination.

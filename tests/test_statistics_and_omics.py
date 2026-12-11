@@ -793,6 +793,15 @@ def test_explicit_palette_survives_the_theme_and_narrow_log_ranges_share(tmp_pat
         cs.restyle(fig)
         assert fig.legends and "#0000ff" in {to_hex(h.get_facecolor()[0]) for h in fig.legends[0].legend_handles}
         plt.close(fig)
+        cells = pd.DataFrame({"sample": ["s1"] * 4 + ["s2"] * 4, "arm": ["Treated", "Control"] * 4})
+        ax = cs.pl.proportions(cells, "sample", "arm", palette={"Treated": "#0000ff", "Control": "#808000"})
+        cs.restyle(ax.figure)
+        assert "#0000ff" in {to_hex(bar.get_facecolor()) for bar in ax.patches}
+        assert "#0000ff" in {to_hex(h.get_facecolor()) for h in ax.get_legend().legend_handles}
+        plt.close(ax.figure)
+        ax = cs.plot(data.assign(dose=data.arm), "dose", "score")
+        assert not getattr(ax, "_cellstyle_explicit", False)  # cs.plot's own colours still follow the theme
+        plt.close(ax.figure)
     finally:
         cs.use_project(None)
     fig, axes = cs.panels("ab")

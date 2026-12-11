@@ -12,6 +12,7 @@ from .plots import _category_order
 from .provenance import _validate_recipe
 from .styling import _destination, _save_figure, style_plot
 from .theme import theme_context
+from .project import keeps_palette
 
 
 def _readable_linear_ticks(values):
@@ -99,6 +100,7 @@ def _observed_distribution(kind, data, x, y, hue, palette, ax, output, recipe, o
     return ax
 
 
+@keeps_palette
 def boxplot(data, x, y, *, hue=None, palette=None, order=None, horizontal=False, ax=None, output=None, recipe=None):
     """Draw median, quartiles and 1.5-IQR whiskers with every observation once.
 
@@ -108,6 +110,7 @@ def boxplot(data, x, y, *, hue=None, palette=None, order=None, horizontal=False,
     return _observed_distribution("box", data, x, y, hue, palette, ax, output, recipe, order, horizontal)
 
 
+@keeps_palette
 def violin(data, x, y, *, hue=None, palette=None, order=None, horizontal=False, ax=None, output=None, recipe=None):
     """Draw equal-width KDEs bounded to each observed range and raw points.
 

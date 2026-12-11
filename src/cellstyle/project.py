@@ -76,7 +76,29 @@ def _hex(colour):
     return to_hex(colours[0][:3]) if len(colours) else None
 
 
-EXPLICIT = ContextVar("cellstyle_explicit_palette", default=False)  # set while cs.plot draws with palette=
+EXPLICIT = ContextVar("cellstyle_explicit_palette", default=False)  # set while a caller's palette= is drawn
+INSIDE_PLOT = ContextVar("cellstyle_inside_plot", default=False)  # cs.plot passes its own resolved palette on
+
+
+def keeps_palette(draw):
+    """A palette= the caller passes is kept: the project theme does not repaint it, now or on restyling."""
+    import functools
+    import inspect
+    signature = inspect.signature(draw)
+
+    @functools.wraps(draw)
+    def wrapper(*args, **kwargs):
+        if signature.bind(*args, **kwargs).arguments.get("palette") is None or INSIDE_PLOT.get():
+            return draw(*args, **kwargs)
+        token = EXPLICIT.set(True)
+        try:
+            result = draw(*args, **kwargs)
+        finally:
+            EXPLICIT.reset(token)
+        for ax in getattr(result, "axes", None) if hasattr(result, "savefig") else [result]:
+            ax._cellstyle_explicit = True
+        return result
+    return wrapper
 GREY = "#bdbdbd"  # cs.plot(highlight=...) context: left as drawn
 
 

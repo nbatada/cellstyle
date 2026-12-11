@@ -8,8 +8,10 @@ from .provenance import _validate_recipe
 from .styling import _destination, style_plot
 from .theme import text_sizes, theme_context
 from .shapes import _readable_linear_ticks
+from .project import keeps_palette
 
 
+@keeps_palette
 def facet(data, x, y, *, row=None, col=None, kind="swarm", palette=None, output=None, recipe=None):
     """Return a Figure of shared-scale scatter or swarm panels, retaining empty design cells.
 

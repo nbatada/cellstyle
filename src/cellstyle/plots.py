@@ -9,6 +9,7 @@ from .theme import theme_context, _active_mode
 from .colors import editorial_vivid
 from .project import project
 from .provenance import _validate_recipe
+from .project import keeps_palette
 
 
 def _category_order(data, x, order):
@@ -37,6 +38,7 @@ def _category_order(data, x, order):
     return categories
 
 
+@keeps_palette
 def replicate_distribution(data, x, y, order=None, palette=None, ax=None, alpha=1, point_size=3.0, output=None, *, recipe=None,
                            horizontal=False):
     _validate_recipe(recipe, verify=False)
