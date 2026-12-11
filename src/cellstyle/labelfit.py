@@ -11,6 +11,8 @@ import re
 import pandas as pd
 from matplotlib.ticker import FuncFormatter, LogFormatter, ScalarFormatter
 
+from .project import project
+
 # Collection prefixes and identifiers (MSigDB, GO, Reactome, KEGG, WikiPathways) and long GO phrasing.
 ABBREVIATIONS = [
     (r"^(GOBP|GOCC|GOMF|HALLMARK|REACTOME|KEGG|WP|BIOCARTA|PID)_", ""),
@@ -52,7 +54,8 @@ ABBREVIATIONS = [
 def abbreviate(text):
     """Shorten standard pathway and GO wording: 'positive regulation of T cell activation (GO:0050870)'
     becomes 'pos. reg. of T cell activation'."""
-    for pattern, replacement in ABBREVIATIONS:
+    own = [(rf"\b{re.escape(long)}\b", short.replace("\\", r"\\")) for long, short in project().get("abbreviations", {}).items()]
+    for pattern, replacement in [*own, *ABBREVIATIONS]:
         text = re.sub(pattern, replacement, text, flags=re.IGNORECASE)
     return text.strip()
 
@@ -63,7 +66,7 @@ def abbreviations(mapping):
     ABBREVIATIONS[:0] = [(rf"\b{re.escape(long)}\b", short.replace("\\", r"\\")) for long, short in mapping.items()]
 
 
-STYLE = "short"
+STYLE = None
 STATES = (r"na[iï]ve|central memory|effector memory|memory|effector|exhausted|activated|resting|proliferating|cycling|"
           r"regulatory|cytotoxic|tissue[- ]resident|non-classical|classical|intermediate|immature|mature|progenitor")
 
@@ -169,7 +172,7 @@ def fit_tick_labels(figure, ax, renderer):
         texts = [tick.label1.get_text() for tick in ticks]
         if not any(character.isalpha() for text in texts for character in text):
             continue
-        source, style = texts, getattr(figure, "_cellstyle_label_style", None) or STYLE
+        source, style = texts, getattr(figure, "_cellstyle_label_style", None) or STYLE or project().get("labels", "short")
         if style == "lineage":
             texts = [lineage("\n".join(map(abbreviate, text.split("\n")))) for text in texts]
         label = ticks[0].label1

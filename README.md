@@ -65,6 +65,20 @@ Annotation tracks ration colour: yes/no tracks are black marks, numbers are grey
 
 ![Enrichment dot plot with clipped labels beside the cellstyle version with fitted GO terms](docs/showcase/enrichment-before-after.png)
 
+## One theme for the whole manuscript
+
+Put a `cellstyle.json` beside the analysis. Python and R find it from the working directory, so every
+figure gives a value the same colour and order, whoever (or whichever agent) draws it.
+
+```json
+{"colors": {"PR": "#009E73", "SD": "#CC79A7", "PD": "#E69F00"},
+ "order": {"response": ["CR", "PR", "SD", "PD"]},
+ "names": {"pfs_months": "Progression-free survival (months)"}}
+```
+
+`cs.restyle(fig)` (R: `restyle(plot)`) applies the look and these colours to a figure that already exists,
+and `cs.check(fig)` reports any group drawn in a colour that breaks the theme.
+
 ## For analysis agents
 
 Few verbs with one signature, deterministic output (no random jitter, a bundled font with Arial's metrics, fixed physical sizes), and a checker an agent can loop on. `cs.check(fig)` returns JSON diagnostics such as `LEGEND_COVERS_DATA`, `RAINBOW_COLORMAP`, `BAR_NOT_FROM_ZERO`, `SAME_QUANTITY_DIFFERENT_LIMITS`, `TEXT_TOO_SMALL` and `TOO_MANY_TRACKS`, each with the fix. Give your agent [llms.txt](src/cellstyle/llms.txt).

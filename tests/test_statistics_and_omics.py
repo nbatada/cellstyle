@@ -1,3 +1,4 @@
+import json
 import warnings
 
 import matplotlib
@@ -358,3 +359,52 @@ def test_dose_response_needs_residual_degrees_of_freedom():
     with pytest.raises(ValueError, match="at least five"):
         cs.stats.fit(ax, [1, 10, 100, 1000], [0, 1, 3, 4], "dose-response")
     plt.close(fig)
+
+
+@pytest.fixture
+def response_theme(tmp_path, monkeypatch):
+    (tmp_path / "cellstyle.json").write_text(json.dumps({
+        "colors": {"PR": "#009E73", "SD": "#CC79A7", "PD": "#E69F00"},
+        "order": {"response": ["CR", "PR", "SD", "PD"]},
+        "names": {"pfs_months": "Progression-free survival (months)"},
+        "abbreviations": {"tumour-infiltrating lymphocytes": "TIL"}, "labels": "short"}))
+    (tmp_path / "analysis").mkdir()
+    monkeypatch.chdir(tmp_path / "analysis")
+
+
+def test_project_theme_sets_colours_order_names_and_abbreviations(response_theme):
+    data = pd.DataFrame({"response": np.repeat(["PD", "SD", "PR"], 6), "pfs_months": np.arange(18.)})
+    ax = cs.plot(data, "response", "pfs_months")
+    assert [tick.get_text() for tick in ax.get_xticklabels()] == ["PR", "SD", "PD"]
+    assert ax.get_ylabel() == "Progression-free survival (months)"
+    drawn = {matplotlib.colors.to_hex(collection.get_facecolor()[0]) for collection in ax.collections if len(collection.get_facecolor())}
+    assert {"#009e73", "#cc79a7", "#e69f00"} <= drawn
+    assert cs.abbreviate("tumour-infiltrating lymphocytes") == "TIL"
+    plt.close(ax.figure)
+
+
+def test_check_flags_and_restyle_fixes_colours_that_break_the_theme(response_theme):
+    fig, ax = plt.subplots()
+    for name in ("PR", "SD", "PD"):
+        ax.plot([0, 1], [0, 1], label=name)
+    ax.bar(["PR", "PD"], [3, 1])
+    ax.legend()
+    assert sum(d["code"] == "THEME_COLOUR_CONFLICT" for d in cs.check(fig)["diagnostics"]) == 5
+    cs.restyle(fig)
+    assert not [d for d in cs.check(fig)["diagnostics"] if d["code"] == "THEME_COLOUR_CONFLICT"]
+    assert matplotlib.colors.to_hex(ax.get_legend().legend_handles[0].get_color()) == "#009e73"
+    plt.close(fig)
+
+
+def test_project_theme_warns_about_confusable_colours_and_rejects_unknown_keys(tmp_path):
+    path = tmp_path / "cellstyle.json"
+    path.write_text(json.dumps({"colors": {"A": "#d62728", "B": "#2ca02c"}}))
+    cs.use_project(path)
+    with pytest.warns(UserWarning, match="hard to tell apart for A and B"):
+        cs.project()
+    other = tmp_path / "other.json"
+    other.write_text(json.dumps({"colours": {}}))
+    cs.use_project(other)
+    with pytest.raises(ValueError, match="unknown keys"):
+        cs.project()
+    cs.use_project(None)

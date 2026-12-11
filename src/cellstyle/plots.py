@@ -7,6 +7,7 @@ import numpy as np, pandas as pd, seaborn as sns, matplotlib.pyplot as plt
 from .styling import style_plot, _destination, _save_figure
 from .theme import theme_context, _active_mode
 from .colors import editorial_vivid
+from .project import project
 from .provenance import _validate_recipe
 
 
@@ -26,6 +27,9 @@ def _category_order(data, x, order):
         return list(values.cat.categories)
 
     categories = list(values.dropna().unique())
+    known = project().get("order", {}).get(x, [])
+    if categories and set(map(str, categories)) <= set(known):
+        return sorted(categories, key=lambda level: known.index(str(level)))
     if pd.api.types.is_numeric_dtype(values) or all(
         isinstance(value, (Number, np.bool_)) for value in categories
     ):

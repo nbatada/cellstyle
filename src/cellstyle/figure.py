@@ -10,6 +10,7 @@ from matplotlib.transforms import Affine2D, ScaledTranslation
 
 from .colors import EDITORIAL_VIVID, editorial_vivid, positive_cmap
 from .plots import _category_order
+from .project import project
 from .theme import MODES, _journal_sans, theme_context
 
 # Nature final research artwork: 89 or 183 mm wide, at most 170 mm high, 5-7 pt text,
@@ -147,7 +148,12 @@ def colorbar(mappable, ax, label, extend="neither", offset=2):
 def _palette(levels, highlight):
     """Okabe-Ito colours; with highlight, only those levels are coloured and the rest are grey."""
     if highlight is None:
-        return dict(zip(levels, editorial_vivid(len(levels))))
+        known = project().get("colors", {})
+        others = [level for level in levels if str(level) not in known]
+        free = [colour for colour in EDITORIAL_VIVID if colour.lower() not in known.values()] if len(others) < len(levels) else EDITORIAL_VIVID
+        if len(others) > len(free):
+            editorial_vivid(9)
+        return {level: known.get(str(level)) or free[others.index(level)] for level in levels}
     missing = [level for level in highlight if level not in list(levels)]
     if missing:
         raise ValueError(f"highlight names levels that are not in the data: {missing}")
@@ -231,7 +237,7 @@ def plot(data, x, y, *, hue=None, pair=None, highlight=None, compare=None, unit=
             raise ValueError("pair and hue cannot be combined")
         return pl.paired(data, pair, x, y, ax=ax, output=output)
     order = _category_order(data, x, None)
-    if not isinstance(data[x].dtype, pd.CategoricalDtype) and not pd.api.types.is_numeric_dtype(data[x]):
+    if not isinstance(data[x].dtype, pd.CategoricalDtype) and not pd.api.types.is_numeric_dtype(data[x]) and x not in project().get("order", {}):
         # Tukey: order nominal groups by value so the ranking is read directly.
         order = list(data.groupby(x)[y].median().sort_values(ascending=False).index)
     names = [str(level) for level in order]

@@ -13,6 +13,19 @@ Every plotting verb takes (data, x, y, ...), an optional ax=, and output="file.p
 5. P values need independent replicates. Cells, pixels and reads are not replicates: pass unit="donor" (or the
    column that names the animal, patient or culture). If there is no such column, do not show P values.
 
+6. If the project has a cellstyle.json (found from the working directory), never pass colours or orders for the
+   values it names: they are applied for you. To add a recurring category, add it to that file, not to the code.
+7. For a figure that already exists (Matplotlib, seaborn, Scanpy), call cs.restyle(fig, output=...) instead of
+   rewriting it.
+
+## Project theme (cellstyle.json, shared by Python and R)
+{"colors": {"PR": "#009E73", "SD": "#CC79A7", "PD": "#E69F00"},      value -> colour, in every figure
+ "order": {"response": ["CR", "PR", "SD", "PD"]},                    column -> group order
+ "names": {"pfs_months": "Progression-free survival (months)"},      column -> axis label
+ "abbreviations": {"tumour-infiltrating lymphocytes": "TIL"},        used when a label must shrink
+ "labels": "short"}                                                  "short" | "full" | "lineage"
+cs.check(fig) reports THEME_COLOUR_CONFLICT when a labelled group is not in its theme colour.
+
 ## Verbs
 cs.plot(df, x, y, hue=, pair=, compare=, unit=, fit=, corr=, highlight=)
     groups -> points, box or violin by group size; two numeric columns -> scatter or density.
@@ -27,7 +40,8 @@ cs.pl.forest   cs.pl.paired   cs.pl.facet   cs.cluster_outline   cs.label_groups
 
 ## Outputs you can read back
 ax.cellstyle_stats   table of tests or fits        cs.caption(fig)    legend sentence
-cs.check(fig)        {"status", "diagnostics": [{"code", "message", "axes"}]}
+cs.check(fig)        {"status": "PASS" | "WARN" | "PARTIAL", "diagnostics": [{"code", "message", "axes"}]}
+                     each message ends with the fix; PASS or PARTIAL with no diagnostics is safe to report
 cs.label_map(fig)    labels shortened to fit, with their originals
 
 Output is deterministic: no random jitter, a bundled font with Arial's metrics, fixed physical sizes.

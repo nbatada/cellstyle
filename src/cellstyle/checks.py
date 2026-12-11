@@ -11,6 +11,7 @@ from matplotlib.container import BarContainer, ErrorbarContainer
 from matplotlib.figure import Figure
 
 from .group_labels import _GroupLabels
+from .project import conflicts
 from .layout import _legend_covers_labels, _legend_covers_data, _ticklabels, _labels_overlap
 
 
@@ -138,6 +139,9 @@ def check_plot(plot):
             warn('TEXT_TOO_SMALL', None, f'"{text.get_text()[:30]}" is {text.get_fontsize():.1f} pt; print needs at least 5 pt. '
                  'Enlarge the figure or shorten the text.')
             break
+    for index, label, drawn, expected in conflicts(figure):
+        warn('THEME_COLOUR_CONFLICT', index, f'"{label}" is drawn in {drawn} but the project theme (cellstyle.json) '
+             f'gives it {expected}. Call cs.restyle(fig), or pass the theme colour when plotting.')
     report['coverage']['checked'].extend(['Legend colour count, rainbow colormaps, bar baselines, annotation tracks, '
                                           'shared-quantity y ranges, minimum text size','Bars with error bars but no observations',
         'Visible rectilinear major tick-label overlap',

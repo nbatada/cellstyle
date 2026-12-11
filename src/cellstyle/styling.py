@@ -14,6 +14,8 @@ import matplotlib as mpl
 import numpy as np
 
 from matplotlib.axes import Axes
+
+from .project import apply_colors, project
 from matplotlib.figure import Figure
 from matplotlib.ticker import AutoLocator, FuncFormatter, LogFormatter, MaxNLocator, ScalarFormatter
 
@@ -49,6 +51,8 @@ def _readable(text):
     Known Scanpy fields get their names (logfoldchanges -> log2 fold change). Written labels
     (containing spaces, capitals or math) are left alone.
     """
+    if text in project().get("names", {}):
+        return project()["names"][text]
     if text.lower() in _FIELDS:
         return _FIELDS[text.lower()]
     words = text.split("_")
@@ -166,6 +170,7 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, d
         if labels not in ("full", "short", "lineage"):
             raise ValueError('labels must be "full", "short" or "lineage"')
         figure._cellstyle_label_style = labels
+    apply_colors(figure)
     _one_legend(figure)
     roles = getattr(figure, "_cellstyle_roles", MODES["manuscript"] | {"scale": 1, "mode": "manuscript"})
     slide = roles["mode"] == "presentation"
@@ -347,3 +352,10 @@ def _artifact_dimensions(path):
         except (ImportError, ValueError) as exc:
             return {"format": kind, "inspection": "unverified", "reason": str(exc)}
     return {"format": kind, "inspection": "unverified"}
+
+
+def restyle(figure, **options):
+    """Restyle a figure drawn with plain Matplotlib, seaborn or Scanpy, without touching its plotting code:
+    the cellstyle look and sizes, readable axis names, fitted labels, placed legends and the project theme's
+    colours for every labelled group. Takes the options of cs.style_plot (size_mm=, output=, labels=, ...)."""
+    return style_plot(figure, **options)

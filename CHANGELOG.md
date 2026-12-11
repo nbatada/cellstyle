@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Project theme: a `cellstyle.json` found from the working directory fixes the colour of each category value,
+  group order, axis names, abbreviations and label style for every figure, in Python (`cs.project`,
+  `cs.use_project`) and R (`project_theme`, `scale_colour_project`, `scale_fill_project`). Confusable colours warn on load.
+- `cs.restyle(fig)` and R `restyle(plot)` restyle an existing figure and apply the theme colours;
+  `cs.check` reports `THEME_COLOUR_CONFLICT`.
 - Compact by default: 1 mm figure margins, gutters only as wide as their labels, stacked panels share one x axis,
   repeated legends merge into one, comparison plots are 10 mm per group.
 - Labels: Cell Ontology and cell-type wording shortens ("CD4-positive, alpha-beta T cell" to "CD4+ αβ T cell",
