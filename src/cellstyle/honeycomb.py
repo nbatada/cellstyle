@@ -77,6 +77,8 @@ def honeycomb(data, group, color, *, order=None, palette=None, balance="scale", 
             raise ValueError(f"{color} must not have missing values")
         levels = _category_order(cells.astype({color: "category"}), color, order)
         counts = pd.crosstab(groups, cells[color]).reindex(columns=levels, fill_value=0)
+        levels = [level for level in levels if counts[level].sum()]
+        counts = counts[levels]
     totals = counts.sum()
     depth = totals.min()
     balanced = balance is not None and not numeric and totals.nunique() > 1
@@ -95,6 +97,8 @@ def honeycomb(data, group, color, *, order=None, palette=None, balance="scale", 
         per = 1 if need <= 1 else next(step * 10 ** power for power in range(12) for step in (1, 2, 5) if step * 10 ** power >= need)
     dots = (counts.loc[shown] / per).round().astype(int)
     shown = shown[dots.sum(axis=1).to_numpy() > 0]
+    if not len(shown):
+        raise ValueError(f"no {group} group has {max(min_size, per)} or more cells; lower min_size or per")
     lattices = [_lattice(dots.loc[name].sum()) for name in shown]
     radii = np.array([np.hypot(*points.T).max() + 1.5 for points in lattices])
     owned = ax is None

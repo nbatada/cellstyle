@@ -32,6 +32,10 @@ def test_honeycomb_balances_depth_and_keeps_colour_blocks():
     drawn = cs.pl.honeycomb(cells, "type", "arm", balance="downsample", min_size=1).collections[0].get_offsets()
     assert len(drawn) == 32 and np.array_equal(drawn, cs.pl.honeycomb(cells, "type", "arm", balance="downsample", min_size=1).collections[0].get_offsets())
     assert len(cs.pl.honeycomb(cells, "type", "arm", balance=None, per=2, label=0).collections[0].get_offsets()) == 21
+    filtered = cells.astype({"arm": pd.CategoricalDtype(["ctrl", "stim", "unused"])})
+    assert len(cs.pl.honeycomb(filtered, "type", "arm").collections[0].get_offsets()) == 32
+    with pytest.raises(ValueError, match="min_size"):
+        cs.pl.honeycomb(cells, "type", "arm", min_size=100)
     with pytest.raises(ValueError, match="missing"):
         cs.pl.honeycomb(cells.assign(arm=None), "type", "arm")
     plt.close("all")
