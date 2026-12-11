@@ -106,11 +106,11 @@ def merge_legends(fig, title=None):
     return fig
 
 
-def colorbar(mappable, ax, label):
+def colorbar(mappable, ax, label, extend="neither"):
     """Add a slim colorbar beside ax: 60% of its height, four round ticks, label alongside."""
     from .styling import _readable
     roles = getattr(ax.figure, "_cellstyle_roles", _spec((90, 60), None)[2])
-    bar = ax.figure.colorbar(mappable, ax=ax, shrink=.6, aspect=15, pad=.03, anchor=(0, 1))
+    bar = ax.figure.colorbar(mappable, ax=ax, shrink=.6, aspect=15, pad=.03, anchor=(0, 1), extend=extend)
     if type(mappable.norm) is Normalize:
         bar.locator = MaxNLocator(nbins=4)
         bar.update_ticks()
