@@ -4,24 +4,29 @@ Label a cell map, outline clusters while colour shows gene expression, and expor
 
 ![Leiden assignments, ggforce hulls and CellStyle territories across 622,791 NSCLC T/NK cells](docs/showcase/nsclc-all-clusters.png)
 
-## Install the current Python or R source
+## Install a reviewed revision
 
-Python 3.10 or newer:
+This source tree builds **0.5.0**. From a checkout of the revision you want to use, install the local packages and record the exact commit alongside your figures. Python requires 3.10 or newer and R requires 4.1 or newer.
 
 ```bash
-python -m pip install "cellstyle[export] @ git+https://github.com/nbatada/cellstyle.git@main"
+git rev-parse HEAD
+python -m pip install '.[export]'
+R CMD INSTALL r/cellstyle
 ```
 
-Use `[scanpy,export]` for the AnnData helpers. In R 4.1 or newer:
+For AnnData helpers, use `.[scanpy,export]`. To install a published commit directly, substitute its full SHA for `COMMIT_SHA` in the Python or R command.
+
+```bash
+python -m pip install "cellstyle[export] @ git+https://github.com/nbatada/cellstyle.git@COMMIT_SHA"
+```
 
 ```r
-install.packages("remotes")  # once
-remotes::install_github("nbatada/cellstyle", ref = "main", subdir = "r/cellstyle")
+remotes::install_github("nbatada/cellstyle", ref = "COMMIT_SHA", subdir = "r/cellstyle")
 ```
 
-Current source version: **0.4.0**. [Tagged releases and downloadable archives](https://github.com/nbatada/cellstyle/releases).
+[Tagged releases and downloadable archives](https://github.com/nbatada/cellstyle/releases)
 
-## Choose the printed size; CellStyle handles the rest
+## Choose the printed size in Python
 
 ```python
 import cellstyle as cs
@@ -35,6 +40,20 @@ cs.style_plot(fig, output="figure1.pdf")
 ```
 
 Text follows the size's rules (Nature: 5–7 pt, 8 pt bold panel letters). `style_plot` turns column names such as `il6_pg_ml` into "il6 (pg/mL)", moves a legend that covers data to a free corner or outside, wraps or rotates crowded tick labels, and saves raster layers at 300 dpi. `cs.figure("nature-single")` gives one sized axes; `cs.merge_legends(fig)` replaces repeated panel legends with one. The default identity colours are the eight Okabe–Ito colours. Provenance receipts, recipes and semantic contracts are in `cellstyle.audit`.
+
+### Migrate figures from tagged v0.4.0
+
+In Python, import `FigureRecipe` and `FigureSet` from `cellstyle.audit`. To retain a save receipt, pass `receipt=True` or a recipe to `style_plot`. For an existing manuscript, reuse its saved identity colors across panels and subsets.
+
+```python
+import cellstyle as cs
+from cellstyle.audit import FigureRecipe  # previously cs.FigureRecipe
+colors = cs.ColorRegistry.from_tsv("identities.tsv")
+ax = cs.plot(samples, "dose", "response", hue="condition", palette=colors)
+cs.style_plot(ax, output="response.pdf", receipt=True)
+```
+
+The Python automatic plot selector honors an explicit subject column at any number of visits. With the same identity set, row order can change the display order while each group keeps its color. A shared legend requires consistent symbols and a common meaning across panels. If the keys conflict, the error identifies the affected panels or label and preserves the individual legends.
 
 ## Keep expression in colour and show a cluster outline
 

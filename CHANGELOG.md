@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 — development
+
+- Python adds figures at printed size, automatic plot selection and shared legends. Explicit pairing takes precedence at every visit count.
+- Python automatic plots assign colors independently of row order and accept named palettes and identity registries. Shared legends validate the visible symbols against the current artists and across panels.
+- Python figure recipes, figure sets and panel export now live in `cellstyle.audit`. Request ordinary save receipts with `receipt=True` or a recipe.
+- Python and R use eight Okabe–Ito colors by default. Supply an existing identity registry to reproduce earlier assignments.
+
 ## 0.4.0 — GitHub development source
 
 - Add paired observations, grouped swarms, boxes, violins, marker matrices, facets and forest plots for Python and R.
