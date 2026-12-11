@@ -28,8 +28,9 @@ compare_groups <- function(plot, data, x, y, pairs = TRUE, unit = NULL, pair = N
   # Matched measurements nested in fewer independent units: pair the unit means.
   if (!is.null(pair) && !is.null(unit) && length(unique(data[[unit]])) < length(unique(data[[pair]]))) by <- unit
   levels <- if (is.factor(data[[x]])) levels(droplevels(data[[x]])) else as.character(unique(data[[x]]))
-  shown <- as.character(ggplot2::layer_scales(plot)$x$get_limits())
-  levels <- c(intersect(shown, levels), setdiff(levels, shown))
+  scale <- ggplot2::ggplot_build(plot)$layout$panel_scales_x[[1]]
+  # A discrete axis: only the groups the plot shows are tested and labelled, in its order.
+  if (inherits(scale, "ScaleDiscrete")) levels <- intersect(as.character(scale$get_limits()), levels)
   data <- data[!is.na(data[[y]]), , drop = FALSE]
   if (!is.null(by)) data <- stats::aggregate(data[y], data[c(x, by)], mean)
   values <- lapply(stats::setNames(levels, levels), function(level) {

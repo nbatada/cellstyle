@@ -79,3 +79,8 @@ stopifnot(all(attr(nested, "cellstyle_stats")[c("n_a", "n_b")] == 3))
 incomplete <- data.frame(arm = rep(c("A", "B"), each = 5), subject = c(1:5, 3:7), value = c(1, 2, 3, 4, 5, 4, 6, 9, 8, 9))
 part <- compare_groups(replicate_distribution(incomplete, "arm", "value"), incomplete, "arm", "value", pair = "subject")
 stopifnot(attr(part, "cellstyle_stats")$n_a == 3, grepl("complete pairs tested: 3 for A vs B", figure_caption(part), fixed = TRUE))
+
+three <- data.frame(arm = rep(c("A", "B", "C"), each = 4), value = c(1, 2, 3, 4, 5, 6, 7, 8, 2, 3, 4, 5))
+limited <- replicate_distribution(three, "arm", "value") + ggplot2::scale_x_discrete(limits = c("A", "B"))
+shown <- suppressWarnings(compare_groups(limited, three, "arm", "value"))
+stopifnot(nrow(attr(shown, "cellstyle_stats")) == 1, identical(ggplot2::layer_scales(shown)$x$get_limits(), c("A", "B")))
