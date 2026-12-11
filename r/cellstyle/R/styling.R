@@ -34,7 +34,7 @@ style_plot <- function(plot, size_mm = NULL, output = NULL, group_titles = FALSE
     if (file.exists(output)) stop("output already exists; choose a new path.", call. = FALSE)
     if (extension == "svg") .require_optional("svglite")
   }
-  styled <- plot + theme_cellstyle("manuscript")
+  styled <- plot + theme_cellstyle("manuscript") + attr(plot, "cellstyle_theme")
   if (!group_titles) {
     layout <- ggplot2::ggplot_build(plot)$layout
     named <- c(layout$panel_scales_x[[1]]$is_discrete(), layout$panel_scales_y[[1]]$is_discrete())

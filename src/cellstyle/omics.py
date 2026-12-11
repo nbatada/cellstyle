@@ -25,6 +25,16 @@ def _finish(ax, owned, destination):
     return ax
 
 
+def _cell_values(adata, gene, layer=None):
+    """Per-cell values of a gene (from X or layer) or an obs column, and whether it was a gene."""
+    measured = hasattr(adata, "var_names") and gene in adata.var_names
+    column = (adata[:, gene].X if layer is None else adata[:, gene].layers[layer]) if measured else getattr(adata, "obs", adata)[gene]
+    values = np.asarray(column.toarray() if hasattr(column, "toarray") else column, dtype=float).ravel()
+    if not np.isfinite(values).all():
+        raise ValueError(f"{gene} has missing or infinite values")
+    return values, measured
+
+
 def feature(adata, gene, *, basis="umap", layer=None, label="Expression", vmax=None, ax=None, output=None):
     """Colour an embedding by one gene (or obs column), highest values drawn on top.
 
@@ -33,11 +43,7 @@ def feature(adata, gene, *, basis="umap", layer=None, label="Expression", vmax=N
     """
     destination = _destination(output)
     coordinates = _embedding_coordinates(adata, basis)[:, :2]
-    cells = adata[:, gene] if gene in adata.var_names else None
-    column = adata.obs[gene] if cells is None else cells.X if layer is None else cells.layers[layer]
-    values = np.asarray(column.toarray() if hasattr(column, "toarray") else column, dtype=float).ravel()
-    if not np.isfinite(values).all():
-        raise ValueError(f"{gene} has missing or infinite values")
+    values, measured = _cell_values(adata, gene, layer)
     owned = ax is None
     if owned:
         _, ax = figure((60, 55))
@@ -48,7 +54,7 @@ def feature(adata, gene, *, basis="umap", layer=None, label="Expression", vmax=N
                         vmax=top, s=min(4, 6000 / len(values)), linewidths=0, rasterized=True)
     ax.set_aspect("equal", "box")
     _clean_embedding_axis(ax)
-    ax.set_title(_readable(gene) if cells is None else gene, fontstyle="normal" if cells is None else "italic")
+    ax.set_title(gene if measured else _readable(gene), fontstyle="italic" if measured else "normal")
     colorbar(points, ax, label, extend="max" if vmax is not None and values.max() > vmax else "neither")
     return _finish(ax, owned, destination)
 

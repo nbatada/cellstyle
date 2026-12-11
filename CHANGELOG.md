@@ -2,6 +2,12 @@
 
 ## 0.5.0 — development
 
+- `cs.pl.honeycomb(obs, group, color)`: one packed hexagon of cells per group (cell type, cluster, clonotype), largest
+  in the middle, split into colour blocks by condition or shaded by a value. Colours are balanced to equal depth by
+  default (`balance="scale"` or `"downsample"`), small groups are counted rather than drawn, one dot can stand for
+  several cells, and `cs.caption` states n and the balancing. Options: `replicate=` shades each colour block by donor, `arrange="bias"`
+  or a lineage mapping, `facet=` keeps positions across panels, `outline=`, `label_by=` (CDR3, V gene) and `mark=`.
+  R: `honeycomb()` with the same options except a numeric colour from a gene (use a numeric column).
 - Python adds figures at printed size, automatic plot selection and shared legends. Explicit pairing takes precedence at every visit count.
 - Python automatic plots assign colors independently of row order and accept named palettes and identity registries. Shared legends validate the visible symbols against the current artists and across panels.
 - Python figure recipes, figure sets and panel export now live in `cellstyle.audit`. Request ordinary save receipts with `receipt=True` or a recipe.
