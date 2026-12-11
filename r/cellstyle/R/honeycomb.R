@@ -72,6 +72,8 @@ honeycomb <- function(data, group, color, replicate = NULL, outline = NULL, face
   if (anyNA(data[keys])) stop(paste(keys, collapse = ", "), " must not have missing values.", call. = FALSE)
   numeric <- is.numeric(data[[color]])
   levels <- if (numeric) "cells" else if (!is.null(order)) order else if (is.factor(data[[color]])) levels(droplevels(data[[color]])) else sort(unique(as.character(data[[color]])))
+  if (!numeric && !is.null(order) && !all(unique(as.character(data[[color]])) %in% order))
+    stop("order must include every observed ", color, " value.", call. = FALSE)
   data$.level <- if (numeric) "cells" else as.character(data[[color]])
   data$.rep <- if (is.null(replicate)) "" else as.character(data[[replicate]])
   data$.ring <- if (is.null(outline)) FALSE else as.logical(data[[outline]])
@@ -145,6 +147,7 @@ honeycomb <- function(data, group, color, replicate = NULL, outline = NULL, face
     free <- setdiff(.editorial, tolower(known))
     stats::setNames(ifelse(levels %in% names(known), known[levels], free[seq_along(levels)]), levels)
   } else .identity_values(palette)[levels]
+  if (anyNA(colours)) stop("Supply a colour for each ", color, " value (palette =).", call. = FALSE)
   replicates <- sort(unique(data$.rep))
   tints <- stats::setNames(if (length(replicates) > 1) seq(0, .6, length.out = length(replicates)) else 0, replicates)
   counts <- counts[order(match(counts$.panel, panels), match(counts$.group, shown), match(counts$.level, levels), counts$.rep, counts$.ring), ]

@@ -23,3 +23,6 @@ stopifnot(grepl("Downsampled \\(seed 0\\) to 1 cells each", figure_caption(singl
 confounded <- honeycomb(data.frame(g = rep("A", 4), arm = c("x", "x", "y", "y"), donor = c("p", "p", "q", "q")), "g", "arm",
                         replicate = "donor", balance = NULL, label = 0)
 stopifnot(length(ggplot2::ggplot_build(confounded)$plot$scales$get_scales("fill")$get_breaks()) == 2)
+stopifnot(inherits(try(honeycomb(cells, "clone", "arm", order = "x"), silent = TRUE), "try-error"),
+          inherits(try(honeycomb(cells, "clone", "arm", palette = c(x = "#000000")), silent = TRUE), "try-error"),
+          inherits(try(honeycomb(data.frame(g = "A", arm = letters[1:9]), "g", "arm", min_size = 1), silent = TRUE), "try-error"))
