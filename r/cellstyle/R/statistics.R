@@ -199,7 +199,7 @@ annotated_heatmap <- function(matrix, col_annot = NULL, row_annot = NULL, split 
   values <- as.matrix(matrix)
   if (!is.null(zscore)) {
     values <- if (zscore == "rows") t(scale(t(values))) else scale(values)
-    values[!is.finite(values)] <- 0
+    values[!is.finite(values) & !is.na(as.matrix(matrix))] <- 0
     if (is.null(scale_label)) scale_label <- if (zscore == "rows") "Row z-score" else "Column z-score"
   }
   if (is.null(scale_label)) scale_label <- "Value"

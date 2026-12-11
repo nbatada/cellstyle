@@ -308,3 +308,18 @@ def test_two_points_get_no_inference_and_units_keep_their_pairing():
     ax = cs.plot(data, "time", "v", pair="donor", unit="sample", compare=True)
     assert ax.cellstyle_stats.n_a[0] == 4
     plt.close(ax.figure)
+
+
+def test_legends_with_different_colours_stay_separate_and_clipped_dots_are_marked():
+    fig, axes = cs.panels("ab", size=(120, 50))
+    for ax, colours in zip(axes.values(), (("C0", "C1"), ("C1", "C0"))):
+        for name, colour in zip("AB", colours):
+            ax.plot([0, 1], [0, 1], color=colour, label=name)
+        ax.legend()
+    cs.style_plot(fig)
+    assert not fig.legends
+    plt.close(fig)
+    means = pd.DataFrame([[0., 5.], [1., 2.]], index=["a", "b"], columns=["g1", "g2"])
+    ax = cs.pl.dotplot(means, means / 5, vmax=2, allow_clipping=True)
+    assert any(getattr(child, "_colorbar", None) is not None and child._colorbar.extend == "max" for child in ax.child_axes)
+    plt.close(ax.figure)

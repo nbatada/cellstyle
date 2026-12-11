@@ -83,6 +83,12 @@ def _reject_hidden_clipping(values, low, high, allow_clipping):
                       "(allow_clipping=True silences this)", UserWarning, stacklevel=3)
 
 
+def _extend(values, low, high):
+    finite = values[np.isfinite(values)]
+    return {(False, False): "neither", (True, False): "min", (False, True): "max", (True, True): "both"}[
+        (bool((finite < low).any()), bool((finite > high).any()))]
+
+
 def _clean_matrix_axis(ax, table, x=None, y=None):
     x = np.arange(len(table.columns)) if x is None else x
     y = np.arange(len(table.index)) if y is None else y
@@ -194,7 +200,7 @@ def dotplot(
                     lw=.5, clip_on=False)
             ax.annotate(str(name), (centre, 1.015), xycoords=ax.get_xaxis_transform(), xytext=(0, 2), textcoords="offset points",
                         ha="center", va="bottom", fontsize=6, annotation_clip=False)
-        colorbar(dots, ax, colour_label)
+        colorbar(dots, ax, colour_label, extend=_extend(values, low, high))
         handles = [plt.Line2D([], [], marker="o", linestyle="", color="#000000", markeredgewidth=0,
                               markersize=np.sqrt(max_area * value),
                               label=f"{value:.0%}" if size_guide_unit == "percent" else f"{value:g}")
@@ -365,8 +371,7 @@ def heatmap(
     finite = values[np.isfinite(values)]
     if zscore is None:
         _reject_hidden_clipping(values, low, high, allow_clipping)
-    extend = {(False, False): "neither", (True, False): "min", (False, True): "max", (True, True): "both"}[
-        (bool((finite < low).any()), bool((finite > high).any()))]
+    extend = _extend(finite, low, high)
     default = {"positive": positive_cmap(), "marker": marker_heatmap_cmap(), "diverging": plt.get_cmap("RdBu_r")}[scale]
     selected = (default if cmap is None else plt.get_cmap(cmap)).with_extremes(bad="#d9d9d9")
 

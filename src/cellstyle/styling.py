@@ -114,7 +114,10 @@ def _one_legend(figure):
     """Panels that repeat the same legend share one."""
     from .figure import merge_legends
     legends = [ax.get_legend() for ax in figure.axes if ax.get_legend() is not None]
-    keys = {(legend.get_title().get_text(), *(text.get_text() for text in legend.get_texts())) for legend in legends}
+    colour = lambda handle: [*map(mpl.colors.to_hex, mpl.colors.to_rgba_array(
+        handle.get_color() if hasattr(handle, "get_color") else handle.get_facecolor())), ""][0]
+    keys = {(legend.get_title().get_text(), *(text.get_text() for text in legend.get_texts()),
+             *map(colour, legend.legend_handles)) for legend in legends}
     if len(legends) > 1 and len(keys) == 1:
         merge_legends(figure)
 
