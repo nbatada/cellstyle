@@ -31,7 +31,7 @@ m[1:5, 1:10] <- m[1:5, 1:10] + 4
 meta <- data.frame(condition = rep(c("A", "B"), each = 5), row.names = rownames(m))
 pc <- pca_plot(m, meta, colour = "condition")
 ratio <- attr(pc, "cellstyle_pca")$variance_ratio
-stopifnot(identical(pc$labels$x, sprintf("PC1 (%.0f%% of variance)", 100 * ratio[1])), inherits(pc$coordinates, "CoordFixed"))
+stopifnot(identical(pc$labels$x, sprintf("PC1 (%.0f%% of variance)", 100 * ratio[1])), isTRUE(pc$coordinates$ratio == 1))
 
 terms <- c("positive regulation of T cell activation (GO:0050870)", "ribosome biogenesis (GO:0042254)",
            "antigen processing and presentation of exogenous peptide antigen via MHC class II (GO:0019886)")
