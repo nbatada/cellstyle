@@ -136,7 +136,8 @@ def plot(data, x, y, *, hue=None, pair=None, ax=None, output=None):
         if owned:
             _, ax = figure((90, 60))
         if len(data) <= 5000:
-            levels = [None] if hue is None else _category_order(data, hue, None)
+            levels = [None] if hue is None else [level for level in _category_order(data, hue, None)
+                                                 if (data[hue] == level).any()]
             for level, color in zip(levels, editorial_vivid(len(levels))):
                 part = data if level is None else data.loc[data[hue] == level]
                 pl.scatter(part[x], part[y], ax=ax, color=color, size=12)

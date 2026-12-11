@@ -20,8 +20,10 @@ from .checks import check_plot
 from .provenance import _validate_recipe
 
 
+# Case-sensitive: mM is a concentration, mm a length.
 _UNITS = {"h": "h", "min": "min", "s": "s", "ms": "ms", "days": "days", "mm": "mm", "um": "µm",
-          "nm": "nm", "au": "a.u.", "pct": "%", "percent": "%", "um2": "µm²", "mm2": "mm²"}
+          "nm": "nm", "au": "a.u.", "pct": "%", "percent": "%", "um2": "µm²", "mm2": "mm²",
+          "M": "M", "mM": "mM", "uM": "µM", "nM": "nM", "pM": "pM"}
 _AMOUNTS = {"g", "mg", "ug", "ng", "pg", "mol", "mmol", "umol", "nmol", "cells"}
 _VOLUMES = {"l": "L", "ml": "mL", "ul": "µL"}
 
@@ -34,11 +36,11 @@ def _readable(text):
     if "_" not in text or " " in text or "$" in text:
         return text
     words = text.split("_")
-    if len(words) > 2 and words[-2].lower() in _AMOUNTS and words[-1].lower() in _VOLUMES:
-        unit = f"{words[-2].replace('u', 'µ', 1) if words[-2].lower().startswith('u') else words[-2]}/{_VOLUMES[words[-1].lower()]}"
+    if len(words) > 2 and words[-2] in _AMOUNTS and words[-1].lower() in _VOLUMES:
+        unit = f"{'µ' + words[-2][1:] if words[-2].startswith('u') else words[-2]}/{_VOLUMES[words[-1].lower()]}"
         words = words[:-2]
-    elif len(words) > 1 and words[-1].lower() in _UNITS:
-        unit = _UNITS[words.pop().lower()]
+    elif len(words) > 1 and words[-1] in _UNITS:
+        unit = _UNITS[words.pop()]
     else:
         return " ".join(words)
     return f"{' '.join(words)} ({unit})"

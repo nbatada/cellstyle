@@ -44,12 +44,13 @@ def test_plot_chooses_display_from_group_size():
 
 
 def test_readable_labels():
-    assert [_readable(t) for t in ("il6_pg_ml", "time_h", "n_genes", "Extra sleep (h)")] == [
-        "il6 (pg/mL)", "time (h)", "n genes", "Extra sleep (h)"]
+    assert [_readable(t) for t in ("il6_pg_ml", "time_h", "n_genes", "Extra sleep (h)", "dose_uM", "length_mm")] == [
+        "il6 (pg/mL)", "time (h)", "n genes", "Extra sleep (h)", "dose (µM)", "length (mm)"]
 
 
 def test_plot_continuous_keeps_hue_and_labels_supplied_axes():
-    data = pd.DataFrame({"dose": np.arange(20.), "response": np.arange(20.) ** .5, "condition": ["a", "b"] * 10})
+    data = pd.DataFrame({"dose": np.arange(20.), "response": np.arange(20.) ** .5,
+                         "condition": pd.Categorical(["a", "b"] * 10, categories=["a", "b", "unused"])})
     fig, ax = cs.figure((90, 60))
     cs.plot(data, "dose", "response", hue="condition", ax=ax)
     assert (ax.get_xlabel(), ax.get_ylabel()) == ("dose", "response")
