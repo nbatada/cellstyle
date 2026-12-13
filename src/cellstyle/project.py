@@ -22,7 +22,6 @@ from matplotlib.container import BarContainer
 from matplotlib.colors import to_hex, to_rgb, to_rgba_array
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
-from matplotlib.ticker import FixedFormatter
 
 NAME = "cellstyle.json"
 KEYS = {"colors", "order", "names", "abbreviations", "labels"}
@@ -168,13 +167,17 @@ def _names(axis):
     """(group name, tick position) for each labelled tick: the name the data carries, not the text shown, which
     may be wrapped, abbreviated or carry n (recorded in axis._cellstyle_shown). Empty for a numeric axis."""
     shown = getattr(axis, "_cellstyle_shown", None)
-    # Only an axis of groups names groups: categorical, fixed tick labels or cellstyle's record. Numeric ticks
-    # ("0", "1") are coordinates even when a theme names clusters "0" and "1".
+    ticks = [(t.get_text(), p) for t, p in zip(axis.get_ticklabels(), axis.get_ticklocs()) if t.get_text()]
+    # Only an axis of groups names groups: categorical, cellstyle's record, or tick labels that are not all numbers.
+    # Numeric ticks ("0", "1") are coordinates even when a theme names clusters "0" and "1".
     if shown is None and not isinstance(axis.get_converter() if hasattr(axis, "get_converter") else axis.converter,
-                                        StrCategoryConverter) and not isinstance(axis.get_major_formatter(), FixedFormatter):
+                                        StrCategoryConverter) and all(_numeric(text) for text, _ in ticks):
         return []
-    shown = shown or {}
-    return [(shown.get(t.get_text(), t.get_text()), p) for t, p in zip(axis.get_ticklabels(), axis.get_ticklocs()) if t.get_text()]
+    return [((shown or {}).get(text, text), p) for text, p in ticks]
+
+
+def _numeric(text):
+    return text.replace("\u2212", "-").replace(".", "", 1).lstrip("-").isdigit()
 
 
 def _at_ticks(ax):
@@ -253,7 +256,7 @@ def conflicts(figure):
             if name in colors:
                 if len(drawn - {GREY}) <= 1 and drawn and judge(index, name, drawn):
                     verified.add(name)
-            elif len(drawn) > 1 and not name.replace("\u2212", "-").replace(".", "", 1).lstrip("-").isdigit():
+            elif len(drawn) > 1 and not _numeric(name):
                 unnamed += [n for colour in drawn for n in by_colour.get(colour, [])]
         # Labels of the source handles count too: a legend merged into the figure must not erase them.
         legend = [l for _, l in handles] + shown(index, ax.get_legend())

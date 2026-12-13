@@ -1083,3 +1083,11 @@ def test_numeric_ticks_are_coordinates_not_theme_clusters(tmp_path, monkeypatch)
     assert [matplotlib.colors.to_hex(line.get_color()) for line in series.lines] == ["#009e73", "#cc79a7"]
     assert cs.check(fig)["status"] == "PASS"
     plt.close(fig)
+
+
+def test_names_set_with_set_xticks_are_groups(response_theme):
+    fig, ax = plt.subplots()
+    ax.bar([0, 1], [1, 2])
+    ax.set_xticks([0, 1], ["PR", "SD"])
+    assert sum(d["code"] == "THEME_COLOUR_CONFLICT" for d in cs.check(fig)["diagnostics"]) == 2
+    plt.close(fig)
