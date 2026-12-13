@@ -16,11 +16,13 @@ from itertools import combinations
 from pathlib import Path
 
 import numpy as np
+from matplotlib.category import StrCategoryConverter
 from matplotlib.collections import Collection, PathCollection
 from matplotlib.container import BarContainer
 from matplotlib.colors import to_hex, to_rgb, to_rgba_array
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
+from matplotlib.ticker import FixedFormatter
 
 NAME = "cellstyle.json"
 KEYS = {"colors", "order", "names", "abbreviations", "labels"}
@@ -164,8 +166,14 @@ def _colours(artist):
 
 def _names(axis):
     """(group name, tick position) for each labelled tick: the name the data carries, not the text shown, which
-    may be wrapped, abbreviated or carry n (recorded in axis._cellstyle_shown)."""
-    shown = getattr(axis, "_cellstyle_shown", {})
+    may be wrapped, abbreviated or carry n (recorded in axis._cellstyle_shown). Empty for a numeric axis."""
+    shown = getattr(axis, "_cellstyle_shown", None)
+    # Only an axis of groups names groups: categorical, fixed tick labels or cellstyle's record. Numeric ticks
+    # ("0", "1") are coordinates even when a theme names clusters "0" and "1".
+    if shown is None and not isinstance(axis.get_converter() if hasattr(axis, "get_converter") else axis.converter,
+                                        StrCategoryConverter) and not isinstance(axis.get_major_formatter(), FixedFormatter):
+        return []
+    shown = shown or {}
     return [(shown.get(t.get_text(), t.get_text()), p) for t, p in zip(axis.get_ticklabels(), axis.get_ticklocs()) if t.get_text()]
 
 
@@ -180,23 +188,28 @@ def _at_ticks(ax):
         for name in names:
             found.setdefault(name, set())
 
-        def add(centre, colour):
-            nearest = np.argmin(abs(positions - centre))
-            if abs(positions[nearest] - centre) < .5 and colour[-1] and to_hex(colour[:3]) != "#ffffff":
-                found[names[nearest]].add(to_hex(colour[:3]))
+        def add(centres, faces):
+            centres, faces = np.atleast_1d(centres), np.resize(faces, (len(np.atleast_1d(centres)), 4))
+            nearest = abs(centres[:, None] - positions[None, :]).argmin(axis=1)
+            near = (abs(positions[nearest] - centres) < .5) & (faces[:, 3] > 0)
+            for k, rgb in {(k, tuple(f[:3])) for k, f in zip(nearest[near], faces[near])}:
+                if to_hex(rgb) != "#ffffff":
+                    found[names[k]].add(to_hex(rgb))
         for artist in ax.collections:
             faces = to_rgba_array(artist.get_facecolor())
+            if not len(faces):
+                continue
             if isinstance(artist, PathCollection) and artist.get_offset_transform() == ax.transData:
-                for k, offset in enumerate(np.asarray(artist.get_offsets())):
-                    if len(faces):
-                        add(offset[i], faces[k % len(faces)])
-            elif len(faces):
+                offsets = np.asarray(artist.get_offsets(), dtype=float).reshape(-1, 2)
+                if len(offsets):
+                    add(offsets[:, i], faces)
+            else:
                 limits = artist.get_datalim(ax.transData)
-                add((limits.min[i] + limits.max[i]) / 2, faces[0])
+                add((limits.min[i] + limits.max[i]) / 2, faces[:1])
         for patch in ax.patches:
             box = patch.get_window_extent().transformed(ax.transData.inverted())
             if box.width * box.height:
-                add((box.min[i] + box.max[i]) / 2, to_rgba_array(patch.get_facecolor())[0])
+                add((box.min[i] + box.max[i]) / 2, to_rgba_array(patch.get_facecolor()))
     return found
 
 
@@ -207,6 +220,8 @@ def conflicts(figure):
     violin, Scanpy), groups on ticks whose marks carry several colours or none, and theme colours that encode
     groups no label names (dodged hue without a legend). Highlight grey is intentional and never a conflict."""
     colors, found, unverified, everywhere = project().get("colors", {}), [], [], set()
+    if not colors:
+        return found, unverified
     by_colour = {}
     for name, colour in colors.items():
         by_colour.setdefault(colour, []).append(name)

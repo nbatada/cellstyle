@@ -1066,3 +1066,20 @@ def test_highlight_keeps_the_theme_colour(response_theme):
     ax = cs.plot(data, "arm", "y", highlight=["PR"])
     assert cs.check(ax.figure)["status"] == "PASS"
     plt.close(ax.figure)
+
+
+def test_numeric_ticks_are_coordinates_not_theme_clusters(tmp_path, monkeypatch):
+    (tmp_path / "cellstyle.json").write_text(json.dumps({"colors": {"0": "#009E73", "1": "#CC79A7"}}))
+    monkeypatch.chdir(tmp_path)
+    rng = np.random.default_rng(0)
+    fig, (scatter, series) = plt.subplots(1, 2)
+    scatter.scatter(rng.uniform(0, 1, 50), rng.uniform(0, 1, 50), color="#444444")
+    scatter.set_xticks([0, 1])
+    for name in ("0", "1"):
+        series.plot([0, 1], rng.normal(size=2), label=name)
+    series.legend()
+    assert not cs.check(fig)["unverified_colours"]
+    cs.restyle(fig)
+    assert [matplotlib.colors.to_hex(line.get_color()) for line in series.lines] == ["#009e73", "#cc79a7"]
+    assert cs.check(fig)["status"] == "PASS"
+    plt.close(fig)
