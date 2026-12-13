@@ -404,7 +404,8 @@ def test_check_flags_and_restyle_fixes_colours_that_break_the_theme(response_the
         ax.plot([0, 1], [0, 1], label=name)
     ax.bar(["PR", "PD"], [3, 1])
     ax.legend()
-    assert sum(d["code"] == "THEME_COLOUR_CONFLICT" for d in cs.check(fig)["diagnostics"]) == 5
+    # 3 lines, their 3 legend symbols and 2 bars
+    assert sum(d["code"] == "THEME_COLOUR_CONFLICT" for d in cs.check(fig)["diagnostics"]) == 8
     cs.restyle(fig)
     report = cs.check(fig)
     assert not [d for d in report["diagnostics"] if d["code"] == "THEME_COLOUR_CONFLICT"] and report["status"] == "PASS"
@@ -981,4 +982,87 @@ def test_pca_scaled_drops_constant_features():
     ax = cs.pl.pca(matrix, scale=True)
     assert "z" not in ax.cellstyle_pca["loadings"].index and np.isfinite(ax.cellstyle_pca["loadings"]).all().all()
     assert "1 constant features dropped" in cs.caption(ax.figure)
+    plt.close(ax.figure)
+
+
+@pytest.fixture
+def arm_theme(tmp_path, monkeypatch):
+    (tmp_path / "cellstyle.json").write_text(json.dumps({"colors": {"Treated": "#009E73", "Control": "#CC79A7"}}))
+    monkeypatch.chdir(tmp_path)
+
+
+def test_check_reads_groups_behind_annotated_and_wrapped_ticks(arm_theme):
+    rng = np.random.default_rng(0)
+    cells = pd.DataFrame({"arm": np.repeat(["Treated", "Control"], 30), "donor": np.repeat(list("abcdef"), 10),
+                          "y": rng.normal(size=60)})
+    ax = cs.plot(cells, "arm", "y", compare=True, unit="donor")
+    assert "Treated\nn = 3" in [t.get_text() for t in ax.get_xticklabels()] and cs.check(ax.figure)["status"] == "PASS"
+    next(c for c in ax.collections if len(c.get_offsets()) > 1).set_facecolor("black")
+    assert cs.check(ax.figure)["status"] == "WARN"
+    plt.close(ax.figure)
+    fig, ax = plt.subplots()
+    ax.bar(["Treated", "Control"], [1, 2], color=["#009E73", "#000000"])
+    ax.set_xticks([0, 1], ["Treat-\ned", "Ctrl"])
+    ax.xaxis._cellstyle_shown = {"Treat-\ned": "Treated", "Ctrl": "Control"}  # as labelfit records a wrapped or short name
+    assert [d for d in cs.check(fig)["diagnostics"] if d["code"] == "THEME_COLOUR_CONFLICT"][0]["message"].startswith('"Control"')
+    plt.close(fig)
+
+
+def test_check_reads_the_legend_symbols_shown(arm_theme):
+    fig, ax = plt.subplots()
+    ax.scatter([1, 2], [1, 2], label="Treated", color="#009E73")
+    legend = ax.legend(loc="upper left")
+    assert cs.check(fig)["status"] == "PASS"
+    legend.legend_handles[0].set_facecolor("black")
+    assert cs.check(fig)["status"] == "WARN"
+    plt.close(fig)
+
+
+def test_check_reads_every_bar_of_a_labelled_container(arm_theme):
+    fig, ax = plt.subplots()
+    bars = ax.bar(["x", "y", "z"], [1, 2, 3], color="#009E73", label="Treated")
+    ax.legend()
+    assert cs.check(fig)["status"] == "PASS"
+    bars.patches[1].set_facecolor("black")
+    assert cs.check(fig)["status"] == "WARN"
+    plt.close(fig)
+
+
+def test_dodged_theme_colours_without_names_are_unverified(response_theme):
+    sns = pytest.importorskip("seaborn")
+    data = pd.DataFrame({"arm": np.repeat(["PR", "SD", "PD"], 20), "g": np.tile(["a", "b"], 30),
+                         "y": np.random.default_rng(0).normal(size=60)})
+    fig, ax = plt.subplots()
+    sns.boxplot(data, x="g", y="y", hue="arm", palette=cs.project()["colors"], saturation=1, legend=False, ax=ax)
+    ax.patches[0].set_facecolor("black")
+    report = cs.check(fig)
+    assert report["status"] == "PARTIAL" and {c["label"] for c in report["unverified_colours"]} == {"PR", "SD", "PD"}
+    plt.close(fig)
+
+
+def test_restyle_leaves_a_shared_identity_unless_every_panel_can_follow(response_theme):
+    sns = pytest.importorskip("seaborn")
+    rng = np.random.default_rng(0)
+    data = pd.DataFrame({"arm": np.repeat(["PR", "SD", "PD"], 20), "g": np.tile(["a", "b"], 30), "y": rng.normal(size=60)})
+    original = {"PR": "#1f77b4", "SD": "#ff7f0e", "PD": "#2ca02c"}
+    fig, (boxes, lines) = plt.subplots(1, 2)
+    sns.boxplot(data, x="g", y="y", hue="arm", palette=original, saturation=1, ax=boxes)
+    for name, colour in original.items():
+        lines.plot([0, 1], rng.normal(size=2), color=colour, label=name)
+    handles, labels = boxes.get_legend_handles_labels()
+    boxes.get_legend().remove()
+    fig.legend(handles, labels)
+    with pytest.warns(UserWarning, match="cs.restyle left"):
+        cs.restyle(fig)
+    hexes = matplotlib.colors.to_hex
+    assert [hexes(line.get_color()) for line in lines.lines] == list(original.values())
+    assert [hexes(h.get_facecolor()) for h in fig.legends[0].legend_handles] == list(original.values())
+    assert cs.check(fig)["status"] == "WARN"
+    plt.close(fig)
+
+
+def test_highlight_keeps_the_theme_colour(response_theme):
+    data = pd.DataFrame({"arm": np.repeat(["PR", "SD", "PD"], 8), "y": np.random.default_rng(0).normal(size=24)})
+    ax = cs.plot(data, "arm", "y", highlight=["PR"])
+    assert cs.check(ax.figure)["status"] == "PASS"
     plt.close(ax.figure)

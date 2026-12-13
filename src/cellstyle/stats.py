@@ -162,6 +162,8 @@ def compare(ax, data, x, y, *, pairs=True, unit=None, pair=None, test=None):
         ax.spines["left"].set_bounds(ax.get_ylim()[0], max(ticks, default=inverse(high)))
     ax.set_xticks([positions[str(level)] for level in levels],
                   [f"{level}\nn = {counts[level]}" for level in levels])
+    # The group behind each annotated tick stays machine-readable (cs.check, colour theme, later compare calls).
+    ax.xaxis._cellstyle_shown = {**shown, **{f"{level}\nn = {counts[level]}": str(level) for level in levels}}
     replicate = by if by is not None else None
     parts = [f"Two-sided {TESTS[test][0]}" + (" on log values" if log else "")
              + (f" with Holm adjustment for {len(table)} comparisons" if len(table) > 1 else "")] if len(table) else []

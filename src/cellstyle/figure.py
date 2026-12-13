@@ -149,7 +149,9 @@ def _palette(levels, highlight, palette=None):
     missing = [level for level in highlight if level not in list(levels)]
     if missing:
         raise ValueError(f"highlight names levels that are not in the data: {missing}")
-    colors = dict(zip(highlight, editorial_vivid(len(highlight))))
+    # Highlighted groups keep their project theme colour; only groups the theme does not name take a vivid one.
+    known = project().get("colors", {})
+    colors = {level: known.get(str(level)) or colour for level, colour in zip(highlight, editorial_vivid(len(highlight)))}
     return {level: colors.get(level, "#BDBDBD") for level in levels}
 
 
