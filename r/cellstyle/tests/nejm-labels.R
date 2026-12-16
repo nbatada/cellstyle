@@ -86,3 +86,7 @@ stopifnot(z$x[z$label == "y"] < z$xend[z$label == "y"])
 # A zoomed plot keeps its legend: names beside the data would need the panel unclipped.
 zoomed <- direct_labels(ggplot(lines, aes(x, y, colour = arm)) + geom_line() + coord_cartesian(xlim = c(1, 2)))
 stopifnot(length(zoomed$layers) == 1L, !identical(zoomed$coordinates$clip, "off"))
+
+# A second call keeps the axis title the first one moved into the guide.
+twice <- counts_under(k, c("0" = 1, "6" = 2, "12" = 3), title = "Events")
+stopifnot("Months" %in% texts(ggplotGrob(twice)), all(c("No. at risk", "Events") %in% texts(ggplotGrob(twice))))

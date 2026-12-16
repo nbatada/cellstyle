@@ -252,7 +252,7 @@ counts_under <- function(plot, counts, title = NULL, colours = NULL) {
   guide$params$counts <- rbind(guide$params$counts, counts)
   guide$params$colours <- as.list(colours)
   # The axis title moves below the group names, above the counts.
-  guide$params$under_title <- built$plot$labels$x
+  guide$params$under_title <- built$plot$labels$x %||% guide$params$under_title
   plot <- plot + ggplot2::guides(x = guide) + ggplot2::labs(x = NULL)
   # Row names sit left of the panel: widen the left margin where the y axis leaves too little room.
   current <- grDevices::dev.cur()
