@@ -1179,3 +1179,12 @@ def test_unit_row_is_refused_when_a_row_column_exists():
     with pytest.raises(ValueError, match='column named "row"'):
         cs.plot(data.assign(row=[1, 1, 2, 2, 3, 3] * 2), "arm", "y", compare=True, unit="row")
     plt.close("all")
+
+
+def test_a_readable_labelled_point_does_not_hide_a_wrong_bar(ab_theme):
+    fig, ax = plt.subplots()
+    ax.bar(["A", "B"], [1, 2], color=["#000000", "#cc79a7"])
+    ax.scatter(["A"], [1.5], color="#009e73", label="A")
+    report = cs.check(fig)
+    assert report["status"] == "WARN" and any('"A" is drawn in #000000' in d["message"] for d in report["diagnostics"])
+    plt.close(fig)

@@ -181,7 +181,7 @@ def _numeric(text):
     return text.replace("\u2212", "-").replace(".", "", 1).lstrip("-").isdigit()
 
 
-def _at_ticks(ax):
+def _at_ticks(ax, skip=()):
     """{group name on a categorical tick: colours of the filled marks drawn at that tick} (white ignored)."""
     found = {}
     for i, axis in enumerate((ax.xaxis, ax.yaxis)):
@@ -212,7 +212,7 @@ def _at_ticks(ax):
                 add((limits.min[i] + limits.max[i]) / 2, faces[:1])
         for patch in ax.patches:
             box = patch.get_window_extent().transformed(ax.transData.inverted())
-            if box.width * box.height:
+            if box.width * box.height and patch not in skip:
                 add((box.min[i] + box.max[i]) / 2, to_rgba_array(patch.get_facecolor()))
     return found
 
@@ -287,14 +287,22 @@ def conflicts(figure):
             group = str(getattr(artist, "_cellstyle_group", None))
             if group in colors and judge(index, group, _colours(artist), grey):
                 marks.add(group)
-        for name, drawn in _at_ticks(ax).items():
+        bars = _bar_names(ax, colors)
+        for patch, name in bars:
+            if judge(index, name, _colours(patch), grey):
+                marks.add(name)
+        ambiguous = set()
+        for name, drawn in _at_ticks(ax, skip=[patch for patch, _ in bars]).items():
             if name in colors:
                 if len(drawn - {GREY}) <= 1 and drawn and judge(index, name, drawn, grey):
                     marks.add(name)
+                elif len(drawn - {GREY}) > 1:
+                    ambiguous.add(name)
             elif len(drawn) > 1:
                 unnamed += [n for colour in drawn for n in _near(colour, colors)]
-        # A label is verified by marks cellstyle can attribute, or by labelled marks when no stand-in of it hides others.
-        verified = marks | (read - proxied)
+        # A label is verified by marks cellstyle can attribute, or by labelled marks when no stand-in of it hides
+        # others; marks of several colours at its tick keep it unverified, whatever else reads correctly.
+        verified = (marks | (read - proxied)) - ambiguous
         # Labels of the source handles count too: a legend merged into the figure must not erase them.
         legend = [l for _, l in handles] + shown(index, ax.get_legend(), grey, read | marks)
         ticks = [n for axis in (ax.xaxis, ax.yaxis) for n, _ in _names(axis)]
