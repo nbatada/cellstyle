@@ -21,9 +21,6 @@ compare_groups <- function(plot, data, x, y, pairs = TRUE, unit = NULL, pair = N
   .columns(data, x, y)
   tests <- c(welch = "Welch's t-test", "mann-whitney" = "Mann-Whitney U test", "paired-t" = "paired t-test",
              wilcoxon = "Wilcoxon signed-rank test")
-  if (is.null(test)) test <- if (is.null(pair)) "welch" else "paired-t"
-  if (!test %in% names(tests) || is.null(pair) != (test %in% c("welch", "mann-whitney")))
-    stop("test must be one of ", paste(names(tests), collapse = ", "), ", and paired tests need pair.", call. = FALSE)
   # Without a stated replicate nothing is tested: cells of one donor are not independent, and the data cannot say so.
   # unit = "row" states that every row is one. Naming the unit does not make the test right for every design.
   if (is.null(unit) && is.null(pair)) {
@@ -37,6 +34,20 @@ compare_groups <- function(plot, data, x, y, pairs = TRUE, unit = NULL, pair = N
     stop("unit = \"row\" means every row is an independent replicate, but the data also has a column named \"row\". ",
          "Rename that column to use it as the replicate, or drop it.", call. = FALSE)
   per_row <- identical(unit, "row")
+  # The same donor in several groups (blood and lung of each patient): the groups are matched, not independent.
+  shared <- is.null(pair) && !per_row && any(tapply(as.character(data[[x]])[!is.na(data[[y]])], data[[unit]][!is.na(data[[y]])],
+                                                    function(g) length(unique(g))) > 1, na.rm = TRUE)
+  if (shared && (is.null(test) || test %in% c("paired-t", "wilcoxon"))) {
+    pair <- unit
+    if (is.null(test)) warning("The same ", unit, " appears in several groups of ", x, ": tested as paired (one mean per ", unit,
+                               " and group). Pass test to choose the paired test.", call. = FALSE)
+  } else if (shared) {
+    warning("The same ", unit, " appears in several groups of ", x, ", but test = \"", test, "\" treats the groups as ",
+            "independent; a paired test (pair) fits matched samples.", call. = FALSE)
+  }
+  if (is.null(test)) test <- if (is.null(pair)) "welch" else "paired-t"
+  if (!test %in% names(tests) || is.null(pair) != (test %in% c("welch", "mann-whitney")))
+    stop("test must be one of ", paste(names(tests), collapse = ", "), ", and paired tests need pair.", call. = FALSE)
   by <- if (!is.null(pair)) pair else if (per_row) NULL else unit
   # Matched measurements nested in fewer independent units: pair the unit means.
   if (!is.null(pair) && !is.null(unit) && !per_row && length(unique(data[[unit]])) < length(unique(data[[pair]]))) by <- unit

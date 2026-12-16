@@ -71,9 +71,6 @@ def compare(ax, data, x, y, *, pairs=True, unit=None, pair=None, test=None):
     Holm-adjusted over the brackets drawn, on log values when the axis is logarithmic.
     Returns the table of results, also kept as ax.cellstyle_stats; cs.caption(fig) writes the legend sentence.
     """
-    test = test or ("paired-t" if pair is not None else "welch")
-    if test not in TESTS or (pair is None) != (test in ("welch", "mann-whitney")):
-        raise ValueError(f"test must be one of {list(TESTS)}, and paired tests need pair=")
     if unit is None and pair is None:
         warnings.warn(f"No P values drawn: the independent replicate of {x} is not stated. Pass unit= (the donor, mouse "
                       'or culture column; unit="row" when every row is one) or pair= for matched samples. Cells, wells '
@@ -81,6 +78,19 @@ def compare(ax, data, x, y, *, pairs=True, unit=None, pair=None, test=None):
                       UserWarning, stacklevel=2)
         return None
     per_row = _per_row(data, unit)
+    if pair is None and not per_row and test in (None, "paired-t", "wilcoxon") and \
+            (data.dropna(subset=[y]).groupby(unit, observed=True)[x].nunique() > 1).any():
+        # The same donor in several groups (blood and lung of each patient): the groups are matched, not independent.
+        pair = unit
+        if test is None:
+            warnings.warn(f"The same {unit} appears in several groups of {x}: tested as paired (one mean per {unit} "
+                          "and group). Pass test= to choose the paired test.", UserWarning, stacklevel=2)
+    elif pair is None and not per_row and (data.dropna(subset=[y]).groupby(unit, observed=True)[x].nunique() > 1).any():
+        warnings.warn(f"The same {unit} appears in several groups of {x}, but test={test!r} treats the groups as "
+                      "independent; a paired test (pair=) fits matched samples.", UserWarning, stacklevel=2)
+    test = test or ("paired-t" if pair is not None else "welch")
+    if test not in TESTS or (pair is None) != (test in ("welch", "mann-whitney")):
+        raise ValueError(f"test must be one of {list(TESTS)}, and paired tests need pair=")
     by = pair if pair is not None else None if per_row else unit
     if pair is not None and unit is not None and not per_row and data[unit].nunique() < data[pair].nunique():
         by = unit  # matched measurements nested in fewer independent units: pair the unit means

@@ -1,6 +1,7 @@
 """Bounded, rendered figure checks; never infer scientific meaning."""
 import hashlib
 import json
+import re
 from pathlib import Path
 import numpy as np
 from matplotlib.axes import Axes
@@ -11,11 +12,27 @@ from matplotlib.container import BarContainer, ErrorbarContainer
 from matplotlib.figure import Figure
 
 from .group_labels import _GroupLabels
-from .project import conflicts
+from .project import _names, conflicts
+from .stats import MAX_REPLICATES
 from .layout import _legend_covers_labels, _legend_covers_data, _ticklabels, _labels_overlap
 
 
 _RAINBOW = {'jet', 'rainbow', 'hsv', 'gist_rainbow', 'nipy_spectral', 'gist_ncar', 'turbo'}
+
+
+_P_TEXT = re.compile(r'^\s*(\*{1,4}|n\.?s\.?|(adj(usted)?\.?\s*)?[pP](\s*adj\.?|\s*value)?\s*[=<\u2264]\s*[\d.]+.*)\s*$')
+
+
+def _many_observations(ax):
+    """A violin (a smoothed distribution of many values) or more than MAX_REPLICATES points at one group tick."""
+    if any(type(c).__name__ in ('PolyCollection', 'FillBetweenPolyCollection') and
+           max((len(p.vertices) for p in c.get_paths()), default=0) > 40 for c in ax.collections):
+        return True
+    points = [np.asarray(c.get_offsets(), dtype=float).reshape(-1, 2) for c in ax.collections if isinstance(c, PathCollection)]
+    if not points or not _names(ax.xaxis):
+        return False
+    x = np.rint(np.concatenate(points)[:, 0])
+    return np.unique(x, return_counts=True)[1].max() > MAX_REPLICATES
 
 
 def check_plot(plot):
@@ -56,10 +73,17 @@ def check_plot(plot):
     finally:
         renderer.draw_text = original
     report['coverage']['checked'].append('Bounds of text emitted by the canvas renderer')
+    legends = [legend for legend in [*(ax.get_legend() for ax in figure.axes), *figure.legends] if legend is not None]
     for text in drawn:
         box = text.get_window_extent(renderer)
         if (box.x0 < figure.bbox.x0 - 1 or box.y0 < figure.bbox.y0 - 1 or
                 box.x1 > figure.bbox.x1 + 1 or box.y1 > figure.bbox.y1 + 1):
+            if any(text in legend.get_texts() or text is legend.get_title() for legend in legends):
+                # A legend placed beside the panel (Scanpy's default) is kept by bbox_inches="tight", as Scanpy saves.
+                note = 'A legend lies outside the canvas: it is kept only when saved with bbox_inches="tight".'
+                if note not in report['coverage']['limitations']:
+                    report['coverage']['limitations'].append(note)
+                continue
             report['diagnostics'].append({'code': 'TEXT_OUTSIDE_CANVAS', 'text': text.get_text(),
                 'message': 'Text extends beyond the canvas; move it or increase size_mm.'})
     unsupported = False
@@ -126,6 +150,15 @@ def check_plot(plot):
                 if (ax.get_yscale() if vertical else ax.get_xscale()) == 'linear' and axis_low > 0:
                     warn('BAR_NOT_FROM_ZERO', index, 'Bar length encodes the value, so the value axis must start at zero; '
                          'start at zero or draw points instead.')
+        if getattr(ax, 'cellstyle_stats', None) is None and any(_P_TEXT.match(t.get_text()) for t in ax.texts if t.get_visible()):
+            # A P value cellstyle did not compute: what was tested, and on which n, cannot be read from the figure.
+            if _many_observations(ax):
+                warn('P_VALUE_FROM_CELLS', index, 'A P value is drawn over a distribution of many observations (a violin, '
+                     f'or more than {MAX_REPLICATES} points per group): it usually comes from testing cells, which are not '
+                     'independent. Test one value per donor (cs.plot(..., compare=True, unit=...)).')
+            else:
+                unsupported = True
+                report['coverage']['limitations'].append(f'Axes {index}: P values drawn by hand; the test and its n are not verified.')
         if getattr(ax, '_cellstyle_tracks', 0) > 6:
             warn('TOO_MANY_TRACKS', index, 'More than six annotation tracks; make the main grouping the split and '
                  'drop tracks the text does not discuss.')

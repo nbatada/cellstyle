@@ -19,7 +19,7 @@ from matplotlib.patheffects import withStroke
 from .figure import _SLIDE
 from .layout import _correct_axes_layout, _warn_if_clipped
 from adjustText import adjust_text
-from .project import _at_ticks, _hex, _lab, _look, _names, conflicts, group_colours, library_default, project
+from .project import _at_ticks, _hex, _lab, _library_palettes, _look, _names, conflicts, group_colours, library_default, project
 from .styling import _destination, _groups, _handles, _readable, _save_figure, style_plot
 from .theme import roles, text_sizes
 
@@ -30,6 +30,11 @@ _EMBEDDING = re.compile(r"^(x_)?(umap|tsne|t-sne|phate|fdl|fa|draw_graph_fr|draw
 def _plain(colour):
     """White, black and greys carry no group: edges, medians, missing values."""
     return np.hypot(*_lab(np.array(to_rgb(colour)))[1:]) < 3
+
+
+# Mid greys a library palette uses for a group (tab10's seventh colour); not black edges or white.
+_GREYS = {to_hex(c) for palette in _library_palettes() for c in palette
+          if np.hypot(*_lab(np.array(to_rgb(c)))[1:]) < 3 and 40 < _lab(np.array(to_rgb(c)))[0] < 85}
 
 
 def _fills(ax):
@@ -62,6 +67,26 @@ def _on_data(ax):
     return pairs if len({colour for _, colour in pairs}) == len(pairs) else []
 
 
+def _name_groups(ax):
+    """An embedding whose legend names one colour per group (Scanpy's default right-margin legend) gets each name at
+    the median of its group's points, as legend_loc="on data", and loses the legend. Left alone: names already on
+    the data, more than 20 groups, or legend colours that are not each the colour of some points."""
+    legend = ax.get_legend()
+    if legend is None or not _embedding(ax) or _on_data(ax):
+        return
+    points = [c for c in ax.collections if isinstance(c, PathCollection) and len(c.get_offsets()) >= 20 and c.get_array() is None]
+    pairs = [(t.get_text(), _hex(_look(h))) for h, t in zip(legend.legend_handles, legend.get_texts())]
+    if len(points) != 1 or not 2 <= len(pairs) <= 20 or len({c for _, c in pairs}) != len(pairs):
+        return
+    xy, faces = np.asarray(points[0].get_offsets()), to_rgba_array(points[0].get_facecolor())
+    faces = np.array([to_hex(c[:3]) for c in faces]) if len(faces) == len(xy) else np.array([])
+    if not all((faces == colour).any() for _, colour in pairs):
+        return
+    for name, colour in pairs:
+        ax.text(*np.median(xy[faces == colour], axis=0), name, ha="center", va="center")
+    legend.remove()
+
+
 def _leaders(figure, ax, pairs, scale):
     """A name that does not touch its group (a small or scattered one) gets a thin line to its nearest point."""
     figure.canvas.draw()
@@ -90,7 +115,8 @@ def _encodings(figure):
         if legend is not None:
             found.append(([ax], [(t.get_text(), _hex(_look(h))) for h, t in zip(legend.legend_handles, legend.get_texts())]))
         ticks = [name for axis in (ax.xaxis, ax.yaxis) for name, _ in _names(axis)]
-        drawn = {name: {c for c in colours if not _plain(c)} for name, colours in _at_ticks(ax).items()}
+        # A group drawn in a library palette's grey (tab10's seventh colour) is told from edges by that palette.
+        drawn = {name: {c for c in colours if not _plain(c)} or {c for c in colours if c in _GREYS} for name, colours in _at_ticks(ax).items()}
         if len(ticks) > 1 and all(len(drawn.get(name, ())) == 1 for name in ticks):
             found.append(([ax], [(name, next(iter(drawn[name]))) for name in ticks]))
         on_data = _on_data(ax)
@@ -152,8 +178,9 @@ def _recolour(figure):
     # The widest encodings first; a mark is repainted only by a mapping that covers all its colours.
     for axes, pairs in sorted(_encodings(figure), key=lambda e: -len(e[1])):
         names, drawn = [n for n, _ in pairs], [c for _, c in pairs]
-        # A group drawn in black, white or grey cannot be told from edges and reference lines: leave it as drawn.
-        if len(set(drawn)) != len(drawn) or len(set(names)) != len(names) or any(_plain(c) for c in drawn):
+        # A group drawn in black, white or grey cannot be told from edges and reference lines: leave it as drawn,
+        # unless a library's default palette gave it that grey (tab10's seventh colour).
+        if len(set(drawn)) != len(drawn) or len(set(names)) != len(names) or any(_plain(c) and c not in _GREYS for c in drawn) or (any(_plain(c) for c in drawn) and not library_default(drawn)):
             continue
         if not library_default(drawn):
             # A palette the plot chose wins over cellstyle.json, as in R: the panel keeps its colours.
@@ -437,8 +464,9 @@ def restyle(figure, target="paper", *, size_mm=None, print_mm=None, **options):
     be printed at, when the canvas is saved larger and shrunk later: text and lines are drawn size_mm / print_mm
     times larger so they print at their sizes.
     Colours: a palette the plot chose is kept, also for groups cellstyle.json names (as in R). Groups drawn in a library's default colours take their
-    cellstyle.json colour, else the colour the group got earlier in this session (cs.group_colours), else a new
-    one; legends follow cellstyle.json's order. A group whose colour cannot be tied to its marks keeps its colours
+    cellstyle.json colour, else a new one, which is saved to cellstyle.json so later scripts (Python or R) reuse it
+    (cs.group_colours; "NS" or "Other" get grey); legends follow cellstyle.json's order. An embedding whose legend
+    names its groups gets the names on the data instead. A group whose colour cannot be tied to its marks keeps its colours
     in the data and the legend alike, and is named in a warning.
     Fitting: tick labels wrap or rotate only where they collide; a legend outside one panel goes at the side or
     below, whichever leaves the larger panel; a legend repeating an axis is dropped; embedding axes lose their
@@ -483,6 +511,8 @@ def restyle(figure, target="paper", *, size_mm=None, print_mm=None, **options):
         if " " not in ax.get_title() and ax.get_title():
             ax.set_title(_readable(ax.get_title()))
     _recolour(figure)
+    for ax in figure.axes:
+        _name_groups(ax)
     _redundant_legends(figure)
     _order_legends(figure)
     if single and size_mm is None:

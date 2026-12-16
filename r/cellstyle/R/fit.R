@@ -167,10 +167,16 @@
 # and moved apart where names collide (ggrepel, when installed). A size the plot sets is kept.
 .fit_data_text <- function(plot, size_pt) {
   embedding <- .is_embedding(plot)
+  if (embedding) plot <- .name_groups(plot, size_pt * .87 / ggplot2::.pt)
   for (i in seq_along(plot$layers)) {
     layer <- plot$layers[[i]]
-    if (embedding && inherits(layer$geom, "GeomTextRepel")) {
-      plot$layers[[i]] <- .haloed(layer, names(c(as.list(plot$mapping), as.list(layer$mapping))))
+    if (inherits(layer$geom, "GeomTextRepel")) {
+      # Labels already repelled (ggrepel, Seurat's LabelClusters) at a library's default size are set at the
+      # annotation size; on an embedding they also get the bold face and white halo.
+      size <- layer$aes_params$size
+      if (!"size" %in% names(layer$mapping) && (is.null(size) || size %in% c(layer$geom$default_aes$size, 4)))
+        layer <- .resized(layer, size_pt * (if (embedding) .87 else 1) / ggplot2::.pt)
+      plot$layers[[i]] <- if (embedding) .haloed(layer, names(c(as.list(plot$mapping), as.list(layer$mapping)))) else layer
       next
     }
     if (!inherits(layer$geom, "GeomText") || inherits(layer$geom, "GeomTextRepel")) next
@@ -211,6 +217,31 @@
   extra <- extra[setdiff(names(extra), c(names(layer$aes_params), mapped))]
   copy$aes_params <- c(layer$aes_params, extra)
   copy
+}
+
+# A lone embedding coloured by named groups (DimPlot without label = TRUE) gets each name at the median of its
+# group's points, as Scanpy's legend_loc = "on data"; the legend naming the same colours is then dropped. Left
+# alone: a hidden legend, a plot that already writes text, more than 20 groups, or colours not tied to names.
+.name_groups <- function(plot, size) {
+  if (!requireNamespace("ggrepel", quietly = TRUE)) return(plot)
+  if (any(vapply(plot$layers, function(l) inherits(l$geom, c("GeomText", "GeomLabel")), logical(1)))) return(plot)
+  built <- ggplot2::ggplot_build(plot)
+  scale <- built$plot$scales$get_scales("colour")
+  points <- which(vapply(plot$layers, function(l) inherits(l$geom, "GeomPoint"), logical(1)))
+  if (is.null(scale) || !scale$is_discrete() || identical(.current_guide(plot, "colour"), "none") || length(points) != 1L) return(plot)
+  groups <- stats::na.omit(scale$get_limits())
+  if (length(groups) < 2L || length(groups) > 20L) return(plot)
+  colours <- scale$map(groups)
+  if (anyDuplicated(colours)) return(plot)
+  data <- built$data[[points]]
+  at <- do.call(rbind, lapply(seq_along(groups), function(k) {
+    own <- data[data$colour == colours[k], c("x", "y")]
+    if (nrow(own)) data.frame(x = stats::median(own$x), y = stats::median(own$y), label = groups[k])
+  }))
+  if (is.null(at) || nrow(at) != length(groups)) return(plot)
+  plot + ggrepel::geom_text_repel(ggplot2::aes(.data$x, .data$y, label = .data$label), data = at, inherit.aes = FALSE,
+                                  size = size, fontface = "bold", bg.colour = "white", bg.r = .12, box.padding = .1,
+                                  min.segment.length = 0, segment.colour = "#777777", segment.size = .2, max.overlaps = Inf, seed = 1)
 }
 
 .is_embedding <- function(plot) {
@@ -312,8 +343,37 @@ fit_to_size <- function(plot, size_mm, min_pt = 5) {
   else grDevices::pdf(NULL, width = size_mm[[1]] / 25.4, height = size_mm[[2]] / 25.4)
   on.exit({ grDevices::dev.off(); unlink(scratch); if (current > 1) grDevices::dev.set(current) })
   plot <- .embedding_axes(plot, size_mm)
+  plot <- .fit_point_sizes(plot, size_mm)
   plot <- .fit_legend(plot, size_mm)
   plot <- .fit_axis(plot, size_mm, "x", min_pt)
   plot <- .fit_axis(plot, size_mm, "y", min_pt)
   .edge_margin(plot, size_mm)
+}
+
+# Dots sized by a value (enrichment and marker dot plots) at ggplot2's default range of 1 to 6 mm overlap their
+# neighbours on a small canvas, and the largest is cut at the panel edge. Unless the plot sets its own size scale,
+# the largest dot is made to fit one row (or column) of a discrete axis, and a continuous axis is widened by its
+# radius.
+.fit_point_sizes <- function(plot, size_mm) {
+  built <- ggplot2::ggplot_build(plot)
+  scale <- built$plot$scales$get_scales("size")
+  if (is.null(scale) || scale$is_discrete() || !is.null(plot$scales$get_scales("size"))) return(plot)
+  measured <- .panel_mm(plot, size_mm)
+  params <- built$layout$panel_params[[1]]
+  flip <- inherits(plot$coordinates, "CoordFlip")
+  extent <- c(x = measured$panel[[1]], y = measured$panel[[2]])
+  discrete <- c(x = built$layout$panel_scales_x[[1]]$is_discrete(), y = built$layout$panel_scales_y[[1]]$is_discrete())
+  if (flip) discrete <- stats::setNames(rev(discrete), c("x", "y"))
+  pitch <- min(c(Inf, vapply(names(which(discrete)), function(a) extent[[a]] / max(1, length(params[[a]]$get_breaks())), numeric(1))))
+  largest <- min(6, .9 * pitch)
+  plot <- plot + ggplot2::scale_size_continuous(range = c(min(1, largest / 3), largest))
+  for (a in names(which(!discrete))) {
+    aesthetic <- if (flip) setdiff(c("x", "y"), a) else a
+    if (!is.null(plot$scales$get_scales(aesthetic))) next
+    span <- diff(params[[a]]$continuous_range) / 1.1  # the range without ggplot2's default 5% each side
+    add <- largest / 2 / extent[[a]] * span * 1.1
+    plot <- plot + (if (aesthetic == "x") ggplot2::scale_x_continuous else ggplot2::scale_y_continuous)(
+      expand = ggplot2::expansion(mult = .05, add = add))
+  }
+  plot
 }

@@ -25,7 +25,7 @@ jobs:
       - name: Install system libraries for native exports
         run: sudo apt-get update && sudo apt-get install -y libfontconfig1-dev libfreetype6-dev libharfbuzz-dev libfribidi-dev libxml2-dev libpng-dev ghostscript poppler-utils fonts-dejavu-core
       - name: Install backend dependencies
-        run: Rscript -e 'install.packages(c("ggplot2", "rlang", "ggbeeswarm", "ggrepel", "jsonlite", "digest", "systemfonts", "xml2", "svglite"))'
+        run: Rscript -e 'install.packages(c("ggplot2", "rlang", "ggbeeswarm", "ggrepel", "jsonlite", "digest", "systemfonts", "xml2", "svglite", "patchwork"))'
       - name: Build package
         run: R CMD build r/cellstyle
       - name: Install independently built package

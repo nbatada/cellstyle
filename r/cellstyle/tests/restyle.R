@@ -1,5 +1,7 @@
 library(cellstyle)
 library(ggplot2)
+# restyle writes the colours it picks to cellstyle.json in the working directory: use a fresh one.
+work <- tempfile(); dir.create(work); setwd(work)
 fills <- function(p) toupper(ggplot_build(p)$data[[1]]$fill)
 
 # An explicit palette is kept.
@@ -156,3 +158,27 @@ stopifnot(max(measured$widths) / min(measured$widths) > 4)
 
 # Installed font families not registered with pdfFonts() are measured without error where Cairo is available.
 if (isTRUE(capabilities("cairo"))) restyle(ggplot(d, aes(g, n)) + geom_col() + theme(text = element_text(family = "DejaVu Sans")))
+
+# Multi-panel figures (Seurat's VlnPlot of several features returns a patchwork) are restyled panel by panel.
+if (requireNamespace("patchwork", quietly = TRUE)) {
+  panel <- ggplot(data.frame(g = c("a", "b"), v = 1:2), aes(g, v, fill = g)) + geom_col()
+  both <- restyle(patchwork::wrap_plots(panel, panel, ncol = 2), size_mm = c(120, 50))
+  stopifnot(inherits(both, "patchwork"), identical(unname(attr(both, "cellstyle_size_mm")), c(120, 50)),
+            identical(unname(attr(both$patches$plots[[1]], "cellstyle_size_mm")), c(60, 50)))
+}
+# Repelled labels at ggrepel's default size are set at the annotation size; a backdrop group is grey.
+if (requireNamespace("ggrepel", quietly = TRUE)) {
+  genes <- data.frame(x = c(-2, 0, 2), y = 1:3, sig = c("Down", "NS", "Up"), gene = c("A", "B", "C"))
+  volcano <- restyle(ggplot(genes, aes(x, y, colour = sig)) + geom_point() + ggrepel::geom_text_repel(aes(label = gene)))
+  stopifnot(volcano$layers[[2]]$aes_params$size < 3, "#BDBDBD" %in% toupper(ggplot_build(volcano)$data[[1]]$colour))
+}
+# Dots sized by a value fit one row, and the axis leaves room for the largest.
+terms <- data.frame(ratio = c(.02, .05, .08), term = c("t1", "t2", "t3"), n = c(5, 15, 35))
+dots <- restyle(ggplot(terms, aes(ratio, term, size = n)) + geom_point(), size_mm = c(80, 20))
+stopifnot(max(dots$scales$get_scales("size")$palette(1)) < 6)
+# A lone embedding coloured by groups gets their names on the data instead of a legend.
+if (requireNamespace("ggrepel", quietly = TRUE)) {
+  cells <- data.frame(UMAP_1 = c(stats::rnorm(50), stats::rnorm(50, 6)), UMAP_2 = stats::rnorm(100), type = rep(c("T", "B"), each = 50))
+  named <- restyle(ggplot(cells, aes(UMAP_1, UMAP_2, colour = type)) + geom_point())
+  stopifnot(inherits(named$layers[[2]]$geom, "GeomTextRepel"), identical(sort(named$layers[[2]]$data$label), c("B", "T")))
+}

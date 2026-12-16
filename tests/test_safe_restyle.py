@@ -1,0 +1,101 @@
+import json
+import sys
+import warnings
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import pytest
+from matplotlib.colors import to_hex
+
+import cellstyle as cs
+
+project = sys.modules["cellstyle.project"]
+
+
+def test_picked_colours_are_saved_and_reused_by_a_later_script(tmp_path):
+    with pytest.warns(UserWarning, match="saved colours for B, NK"):
+        first = cs.group_colours(["B", "NK"])
+    assert json.loads((tmp_path / "cellstyle.json").read_text())["colors"]["NK"].lower() == first["NK"]
+    project._session.clear()  # a new script: only the file remembers
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert cs.group_colours(["NK", "B"]) == {"NK": first["NK"], "B": first["B"]}
+
+
+def test_backdrop_groups_are_grey():
+    with pytest.warns(UserWarning):
+        colours = cs.group_colours(["Up", "NS", "Other", "Down"])
+    assert colours["NS"] == colours["Other"] == "#bdbdbd" and colours["Up"] != "#bdbdbd"
+
+
+def _embedding(n=8, legend=True):
+    rng = np.random.default_rng(0)
+    fig, ax = plt.subplots()
+    tab = plt.get_cmap("tab10").colors
+    groups = np.repeat(np.arange(n), 40)
+    xy = rng.normal(size=(len(groups), 2)) * .3 + np.c_[groups % 4, groups // 4] * 3
+    ax.scatter(*xy.T, c=[tab[g] for g in groups], s=4)
+    if legend:
+        for g in range(n):
+            ax.scatter([], [], color=tab[g], label=f"G{g}")
+        ax.legend(loc="center left", bbox_to_anchor=(1, .5))
+    ax.set_xlabel("UMAP1")
+    ax.set_ylabel("UMAP2")
+    return fig, ax, xy, groups
+
+
+def test_embedding_legend_becomes_names_on_the_data_and_tab10_grey_is_recoloured():
+    fig, ax, xy, groups = _embedding()
+    with pytest.warns(UserWarning, match="saved colours"):
+        cs.restyle(fig)
+    assert ax.get_legend() is None and {t.get_text() for t in ax.texts} == {f"G{g}" for g in range(8)}
+    faces = {to_hex(c[:3]) for c in ax.collections[0].get_facecolor()}
+    assert "#7f7f7f" not in faces and len(faces) == 8  # the seventh group's tab10 grey took its project colour
+    assert cs.check(fig)["status"] == "PASS"
+
+
+def test_compare_tests_the_same_donors_in_both_groups_as_paired():
+    rng = np.random.default_rng(1)
+    data = pd.DataFrame({"tissue": np.tile(["Blood", "Lung"], 40), "patient": np.repeat([f"P{i}" for i in range(4)], 20),
+                         "v": rng.normal(size=80)})
+    fig, ax = plt.subplots()
+    ax.scatter(data.tissue, data.v)
+    with pytest.warns(UserWarning, match="tested as paired"):
+        cs.stats.compare(ax, data, "tissue", "v", unit="patient")
+    assert "paired t-test" in cs.caption(fig)
+    with pytest.warns(UserWarning, match="treats the groups as independent"):
+        other = plt.subplots()[1]
+        other.scatter(data.tissue, data.v)
+        cs.stats.compare(other, data, "tissue", "v", unit="patient", test="welch")
+
+
+def test_hand_drawn_p_over_a_violin_is_flagged_and_elsewhere_unverified():
+    rng = np.random.default_rng(2)
+    fig, ax = plt.subplots()
+    ax.violinplot([rng.normal(size=500), rng.normal(size=500)], positions=[0, 1])
+    ax.set_xticks([0, 1], ["Blood", "Lung"])
+    ax.text(.5, 3, "P = 5.8e-03")
+    assert "P_VALUE_FROM_CELLS" in {d["code"] for d in cs.check(fig)["diagnostics"]}
+    fig, ax = plt.subplots()
+    ax.scatter(["a"] * 4 + ["b"] * 4, range(8))
+    ax.text(.5, 8, "P = 0.03")
+    report = cs.check(fig)
+    assert report["status"] == "PARTIAL" and any("P values drawn by hand" in l for l in report["coverage"]["limitations"])
+
+
+def test_no_false_alarms_on_a_side_legend_a_dot_matrix_or_points_coloured_by_donor(tmp_path):
+    fig, ax, *_ = _embedding()
+    assert "TEXT_OUTSIDE_CANVAS" not in {d["code"] for d in cs.check(fig)["diagnostics"]}
+    (tmp_path / "cellstyle.json").write_text(json.dumps({"colors": {"Blood": "#D55E00", "Lung": "#0072B2"}}))
+    fig, ax = plt.subplots()
+    ax.scatter(np.tile([0, 1], 3), np.repeat([0, 1, 2], 2), c=plt.get_cmap("Reds")(np.linspace(0, 1, 6)))
+    ax.set_xticks([0, 1], ["Blood", "Lung"])
+    ax.set_yticks([0, 1, 2], ["CD3E", "LYZ", "NKG7"])
+    assert cs.check(fig)["unverified_colours"] == []
+    fig, ax = plt.subplots()
+    for i, colour in enumerate(["#1f77b4", "#ff7f0e", "#2ca02c"]):
+        ax.plot(["Blood", "Lung"], [i, i + 1], marker="o", color=colour)
+    assert cs.check(fig)["status"] == "PASS"
