@@ -135,9 +135,9 @@ def _repaint(artist, mapping):
 
 def _drawn(artist):
     """The group colours a mark is drawn in (greys, white and black carry none)."""
-    colours = [artist.get_color()] if hasattr(artist, "set_markerfacecolor") else \
+    colours = to_rgba_array(artist.get_color()) if hasattr(artist, "set_markerfacecolor") else \
         [*to_rgba_array(getattr(artist, "get_facecolor", lambda: [])()), *to_rgba_array(getattr(artist, "get_edgecolor", lambda: [])())]
-    return {to_hex(c, keep_alpha=False) for c in colours if to_rgba_array(c)[0][-1] and not _plain(to_hex(c))}
+    return {to_hex(c) for c in colours if c[-1] and not _plain(c[:3])}  # "none" gives no colour at all
 
 
 def _recolour(figure):

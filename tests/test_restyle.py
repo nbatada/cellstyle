@@ -383,3 +383,13 @@ def test_reordered_error_bar_legend_keeps_its_markers_and_bars(tmp_path):
     legend = ax.get_legend() or fig.legends[0]
     assert [t.get_text() for t in legend.get_texts() if t.get_text()] == ["B", "A"]
     assert len([l for l in legend.findobj(matplotlib.lines.Line2D) if l.get_marker() == "o"]) >= 2
+
+
+def test_colourless_line_does_not_block_restyle():
+    fig, ax = plt.subplots()
+    for name in "AB":
+        ax.plot([0, 1], [0, 1], label=name)
+    ax.plot([0, 1], [1, 0], color="none")
+    ax.legend()
+    cs.restyle(fig)
+    assert [to_hex(h.get_color()) for h in ax.get_legend().legend_handles] == [to_hex(l.get_color()) for l in ax.lines[:2]]
