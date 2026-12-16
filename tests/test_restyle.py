@@ -393,3 +393,16 @@ def test_colourless_line_does_not_block_restyle():
     ax.legend()
     cs.restyle(fig)
     assert [to_hex(h.get_color()) for h in ax.get_legend().legend_handles] == [to_hex(l.get_color()) for l in ax.lines[:2]]
+
+
+def test_notes_on_an_ordinary_scatter_are_not_group_names():
+    fig, ax = plt.subplots()
+    rng = np.random.default_rng(0)
+    xy = np.r_[rng.normal(size=(20, 2)), rng.normal(size=(20, 2)) + 6]
+    tab = plt.get_cmap("tab10").colors
+    points = ax.scatter(*xy.T, color=[tab[0]] * 20 + [tab[1]] * 20)
+    ax.text(0, 0, "S1"); ax.text(6, 6, "S2")
+    ax.set(xlabel="Dose", ylabel="Response")
+    before = points.get_facecolor().copy()
+    cs.restyle(fig)
+    assert np.allclose(points.get_facecolor(), before)

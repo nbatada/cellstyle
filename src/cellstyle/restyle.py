@@ -46,6 +46,8 @@ def _on_data(ax):
     """(text, colour) for group names Scanpy writes on an embedding (legend_loc="on data"): Scanpy writes each name at
     the median of its group's points, so a name goes with the colour whose median is nearest. Names that would share
     a colour are left unassociated."""
+    if not _embedding(ax):  # notes on an ordinary scatter plot are not group names
+        return []
     points = [c for c in ax.collections if isinstance(c, PathCollection) and len(c.get_offsets()) >= 20 and c.get_array() is None]
     texts = [t for t in ax.texts if t.get_transform() == ax.transData and t.get_text() and not getattr(t, "_cellstyle_final", False)]
     if len(points) != 1 or len(texts) < 2:
