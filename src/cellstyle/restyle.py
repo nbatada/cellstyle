@@ -501,10 +501,12 @@ def restyle(figure, target="paper", *, size_mm=None, print_mm=None, **options):
     pairs = {ax: _on_data(ax) for ax in figure.axes if _embedding(ax)}
     names = {ax: [text for text, _ in pairs[ax]] for ax in pairs}
     for ax in names:
-        # Embedding coordinates mean nothing: no axes at all. A lone embedding's title repeats its legend or names.
+        # Embedding coordinates mean nothing: no axes at all. A lone embedding whose groups are named (on the data or
+        # in a legend) loses its title, which only repeats them; a colour scale keeps the title that names it.
         # Points large enough that clusters read as filled shapes.
         ax.set_axis_off()
-        if len(names) == 1:
+        named = names[ax] or ax.get_legend() is not None or figure.legends
+        if len(names) == 1 and named and not any(c.get_array() is not None for c in ax.collections):
             ax.set_title("")
         box = ax.get_position()
         area = box.width * figure.get_figwidth() * box.height * figure.get_figheight() * 72 ** 2

@@ -416,3 +416,11 @@ def test_figure_legend_error_bar_keys_follow_their_data():
     data = {to_hex(b.lines[0].get_color()) for b in bars}
     keys = {to_hex(l.get_color()) for l in fig.legends[0].findobj(matplotlib.lines.Line2D) if l.get_marker() == "o"}
     assert keys == data
+
+
+def test_lone_embedding_coloured_by_a_gene_keeps_its_title():
+    sc = pytest.importorskip("scanpy")
+    adata = _adata(["B", "T"])
+    fig = sc.pl.umap(adata, color="g1", return_fig=True)
+    cs.restyle(fig)
+    assert fig.axes[0].get_title() == "g1"
