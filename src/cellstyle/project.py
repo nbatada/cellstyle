@@ -10,6 +10,7 @@ rules the same in every figure of a manuscript, in Python and R.
 The file is found by walking up from the working directory; cs.use_project(path) names one explicitly.
 """
 import json
+import re
 from contextvars import ContextVar
 import warnings
 from itertools import combinations
@@ -57,9 +58,13 @@ def use_project(path=None):
     _explicit = None if path is None else Path(path)
 
 
+def _path():
+    return _explicit or next((folder / NAME for folder in [Path.cwd(), *Path.cwd().parents] if (folder / NAME).is_file()), None)
+
+
 def project():
     """The project theme in force, as a dict ({} when there is no cellstyle.json)."""
-    path = _explicit or next((folder / NAME for folder in [Path.cwd(), *Path.cwd().parents] if (folder / NAME).is_file()), None)
+    path = _path()
     if path is None:
         return {}
     modified = path.stat().st_mtime
@@ -68,7 +73,9 @@ def project():
         if set(theme) - KEYS:
             raise ValueError(f"{path}: unknown keys {sorted(set(theme) - KEYS)}; allowed are {sorted(KEYS)}")
         theme["colors"] = {str(name): to_hex(colour) for name, colour in theme.get("colors", {}).items()}
-        pairs = _confusable(theme["colors"])
+        # Pairs both picked by cellstyle (its palette, saved by cs.restyle) are as far apart as its list allows.
+        own = {colour.lower() for colour in PALETTE} | {GREY}
+        pairs = [(a, b) for a, b in _confusable(theme["colors"]) if not {theme["colors"][a], theme["colors"][b]} <= own]
         if pairs:
             warnings.warn(f"{path}: colours are hard to tell apart for {', '.join(f'{a} and {b}' for a, b in pairs)}; "
                           "choose colours that differ in lightness as well as hue.", UserWarning, stacklevel=2)
@@ -111,30 +118,58 @@ PALETTE = ["#0072B2", "#D55E00", "#009E73", "#E69F00", "#56B4E9", "#CC79A7", "#8
            "#44AA99", "#999933", "#AA4499", "#117733", "#E31A1C", "#6A3D9A", "#B15928", "#1F78B4",
            "#33A02C", "#FF7F00", "#661100", "#6699CC", "#DDCC77", "#FB9A99", "#A6CEE3", "#CAB2D6"]
 _session = {}
+# Groups that are the backdrop, not a finding (a volcano's non-significant genes, "Other" in a composition): grey.
+BACKGROUND = re.compile(r"(ns|n\.s\.|not ?significant|non-?significant|other|others|none|unassigned|unknown|rest|background)", re.I)
 
 
-def group_colours(groups):
-    """{group: colour} that stays the same in every figure: cellstyle.json first, then the colour the group got
-    earlier in this session, else the next colour cellstyle.json and the session have not used."""
-    named = {name: colour.lower() for name, colour in project().get("colors", {}).items()}
+def group_colours(groups, save=True):
+    """{group: colour} that stays the same in every figure and script, in Python and R: cellstyle.json first, else
+    the next colour cellstyle.json has not used (backdrop groups such as "NS" or "Other" get grey). With save=True,
+    new colours are written to cellstyle.json (the one in force, else a new one in the working directory) so later
+    scripts, in either language, reuse them; if it cannot be written they hold for this session."""
+    # Keys are compared as text: cluster 0 and "0" are one group, as in the saved file.
+    named = {str(name): colour.lower() for name, colour in project().get("colors", {}).items()}
     known = named | {name: colour for name, colour in _session.items() if name not in named}
     # New groups take colours in sorted order, as in R: the same names get the same colours whatever order a
     # plot lists them in.
-    new = sorted(group for group in dict.fromkeys(groups) if group not in known)
+    new = sorted(group for group in dict.fromkeys(map(str, groups)) if group not in known)
     used = {colour.lower() for colour in known.values()}
     free = [colour.lower() for colour in PALETTE if colour.lower() not in used]
-    if len(free) < len(new):
-        # Past the list: hues spaced by the golden angle, never one already given out.
-        from colorsys import hls_to_rgb
-        step = len(_session)
-        while len(free) < len(new):
-            colour = to_hex(hls_to_rgb(step * .618034 % 1, .45, .75))
-            step += 1
-            if colour not in used and colour not in free:
-                free.append(colour)
-    _session.update(zip(new, free))
-    known.update(zip(new, free))
-    return {group: known[group] for group in groups}
+    picked = {}
+    for group in new:
+        if BACKGROUND.fullmatch(str(group)):
+            picked[group] = GREY
+            continue
+        if not free:
+            # Past the list: hues spaced by the golden angle, never one already given out.
+            from colorsys import hls_to_rgb
+            step = len(used)
+            while not free:
+                colour = to_hex(hls_to_rgb(step * .618034 % 1, .45, .75))
+                step += 1
+                free += [colour] if colour not in used else []
+        picked[group] = free.pop(0)
+        used.add(picked[group])
+    _session.update(picked)
+    known.update(picked)
+    # Saved: every requested colour the file does not hold yet, also one picked earlier with save=False.
+    unsaved = {group: known[group] for group in dict.fromkeys(map(str, groups)) if group not in named}
+    if save and unsaved:
+        _save_colours(unsaved)
+    return {group: known[str(group)] for group in groups}
+
+
+def _save_colours(picked):
+    path = _path() or Path.cwd() / NAME
+    try:
+        theme = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+        theme["colors"] = theme.get("colors", {}) | {str(name): colour.upper() for name, colour in picked.items()}
+        path.write_text(json.dumps(theme, indent=2) + "\n", encoding="utf-8")
+    except OSError as error:
+        warnings.warn(f"cellstyle could not save colours to {path} ({error}): they hold for this session only.", UserWarning, stacklevel=3)
+        return
+    warnings.warn(f"cellstyle saved colours for {', '.join(map(str, picked))} to {path}, so every later figure and script "
+                  "(Python or R) uses them; edit the file to change them.", UserWarning, stacklevel=3)
 
 
 def _library_palettes():
@@ -263,7 +298,7 @@ def _at_ticks(ax, skip=()):
                     found[names[k]].add(to_hex(rgb))
         for artist in ax.collections:
             faces = to_rgba_array(artist.get_facecolor())
-            if not len(faces):
+            if not len(faces) or artist.get_array() is not None:  # coloured by a value (dot plot), not a group
                 continue
             if isinstance(artist, PathCollection) and artist.get_offset_transform() == ax.transData:
                 offsets = np.asarray(artist.get_offsets(), dtype=float).reshape(-1, 2)
@@ -272,6 +307,12 @@ def _at_ticks(ax, skip=()):
             else:
                 limits = artist.get_datalim(ax.transData)
                 add((limits.min[i] + limits.max[i]) / 2, faces[:1])
+        for line in ax.lines:  # markers on lines (seaborn point plots): each marker at its tick
+            if line.get_marker() not in ("None", "", " ", None) and line.get_transform() == ax.transData:
+                xy = np.asarray(line.get_xydata(), dtype=float).reshape(-1, 2)
+                face = line.get_markerfacecolor()
+                if len(xy) and not (isinstance(face, str) and face == "none"):
+                    add(xy[:, i], to_rgba_array(face))
         for patch in ax.patches:
             box = patch.get_window_extent().transformed(ax.transData.inverted())
             if box.width * box.height and patch not in skip:
@@ -353,13 +394,19 @@ def conflicts(figure):
         for patch, name in bars:
             if judge(index, name, _colours(patch), grey):
                 marks.add(name)
-        ambiguous = set()
-        for name, drawn in _at_ticks(ax, skip=[patch for patch, _ in bars]).items():
+        ambiguous, claims = set(), set(colors)
+        # Names on both axes: a matrix (dot plot, heatmap) whose colours encode values, not groups.
+        matrix = all(_names(axis) for axis in (ax.xaxis, ax.yaxis))
+        for name, drawn in ({} if matrix else _at_ticks(ax, skip=[patch for patch, _ in bars])).items():
             if name in colors:
                 if len(drawn - {GREY}) <= 1 and drawn and judge(index, name, drawn, grey):
                     marks.add(name)
-                elif len(drawn - {GREY}) > 1:
+                elif len(drawn - {GREY}) > 1 and colors[name] in drawn:
+                    # Several colours at the tick, one of them this name's: it cannot be read which marks it is.
+                    # Several colours none of which is this name's encode something else (donors): no claim.
                     ambiguous.add(name)
+                elif len(drawn - {GREY}) > 1:
+                    claims.discard(name)
             elif len(drawn) > 1:
                 unnamed += [n for colour in drawn for n in _near(colour, colors)]
         # A label is verified by marks cellstyle can attribute, or by labelled marks when no stand-in of it hides
@@ -372,6 +419,12 @@ def conflicts(figure):
         # Labels of the source handles count too: a legend merged into the figure must not erase them.
         legend = [l for _, l in handles] + shown(index, ax.get_legend(), grey, read | marks)
         ticks = [n for axis in (ax.xaxis, ax.yaxis) for n, _ in _names(axis)]
+        ticks = [n for n in ticks if n in claims]
+        if matrix:
+            ticks = []
+        elif any(c.get_array() is not None for c in ax.collections):
+            # Marks coloured by a value say nothing about a group's colour: only ticks with group colours count.
+            ticks = [n for n in ticks if _at_ticks(ax).get(n)]
         unverified += [(index, label) for label in dict.fromkeys([*legend, *ticks, *unnamed])
                        if label in colors and label not in verified]
         everywhere |= verified

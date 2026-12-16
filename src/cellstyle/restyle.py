@@ -19,7 +19,7 @@ from matplotlib.patheffects import withStroke
 from .figure import _SLIDE
 from .layout import _correct_axes_layout, _warn_if_clipped
 from adjustText import adjust_text
-from .project import _at_ticks, _hex, _lab, _look, _names, conflicts, group_colours, library_default, project
+from .project import _at_ticks, _hex, _lab, _library_palettes, _look, _names, conflicts, group_colours, library_default, project
 from .styling import _destination, _groups, _handles, _readable, _save_figure, style_plot
 from .theme import roles, text_sizes
 
@@ -30,6 +30,11 @@ _EMBEDDING = re.compile(r"^(x_)?(umap|tsne|t-sne|phate|fdl|fa|draw_graph_fr|draw
 def _plain(colour):
     """White, black and greys carry no group: edges, medians, missing values."""
     return np.hypot(*_lab(np.array(to_rgb(colour)))[1:]) < 3
+
+
+# Mid greys a library palette uses for a group (tab10's seventh colour); not black edges or white.
+_GREYS = {to_hex(c) for palette in _library_palettes() for c in palette
+          if np.hypot(*_lab(np.array(to_rgb(c)))[1:]) < 3 and 40 < _lab(np.array(to_rgb(c)))[0] < 85}
 
 
 def _fills(ax):
@@ -62,6 +67,36 @@ def _on_data(ax):
     return pairs if len({colour for _, colour in pairs}) == len(pairs) else []
 
 
+def _name_groups(ax):
+    """An embedding whose legend names one colour per group (Scanpy's default right-margin legend) gets each name at
+    the median of its group's points, as legend_loc="on data", and loses the legend. Left alone: names already on
+    the data, more than 20 groups, or legend colours that are not each the colour of some points."""
+    legend = ax.get_legend()
+    if legend is None or not _embedding(ax) or _on_data(ax):
+        return
+    points = [c for c in ax.collections if isinstance(c, PathCollection) and len(c.get_offsets()) >= 20 and c.get_array() is None]
+    pairs = [(t.get_text(), _hex(_look(h))) for h, t in zip(legend.legend_handles, legend.get_texts())]
+    if len(points) != 1 or not 2 <= len(pairs) <= 20 or len({c for _, c in pairs}) != len(pairs):
+        return
+    xy, faces = np.ma.filled(np.ma.asarray(points[0].get_offsets(), dtype=float), np.nan), to_rgba_array(points[0].get_facecolor())
+    faces = np.array([to_hex(c[:3]) for c in faces]) if len(faces) == len(xy) else np.array([])
+    drawn = np.isfinite(xy).all(axis=1)  # a cell with a missing coordinate gives no position
+    if len(faces) != len(xy) or not all(((faces == colour) & drawn).any() for _, colour in pairs):
+        return
+    at = [np.median(xy[(faces == colour) & drawn], axis=0) for _, colour in pairs]
+    if len({tuple(p) for p in at}) != len(at):
+        return  # two groups centred on one spot: names there could not be told apart, so the legend stays
+    for (name, _), (x, y) in zip(pairs, at):
+        ax.text(x, y, name, ha="center", va="center")
+    legend.remove()
+
+
+def _collide(figure, texts):
+    figure.canvas.draw()
+    boxes = [t.get_window_extent() for t in texts]
+    return any(a.overlaps(b) for i, a in enumerate(boxes) for b in boxes[i + 1:])
+
+
 def _leaders(figure, ax, pairs, scale):
     """A name that does not touch its group (a small or scattered one) gets a thin line to its nearest point."""
     figure.canvas.draw()
@@ -90,7 +125,8 @@ def _encodings(figure):
         if legend is not None:
             found.append(([ax], [(t.get_text(), _hex(_look(h))) for h, t in zip(legend.legend_handles, legend.get_texts())]))
         ticks = [name for axis in (ax.xaxis, ax.yaxis) for name, _ in _names(axis)]
-        drawn = {name: {c for c in colours if not _plain(c)} for name, colours in _at_ticks(ax).items()}
+        # A group drawn in a library palette's grey (tab10's seventh colour) is told from edges by that palette.
+        drawn = {name: {c for c in colours if not _plain(c)} or {c for c in colours if c in _GREYS} for name, colours in _at_ticks(ax).items()}
         if len(ticks) > 1 and all(len(drawn.get(name, ())) == 1 for name in ticks):
             found.append(([ax], [(name, next(iter(drawn[name]))) for name in ticks]))
         on_data = _on_data(ax)
@@ -152,8 +188,9 @@ def _recolour(figure):
     # The widest encodings first; a mark is repainted only by a mapping that covers all its colours.
     for axes, pairs in sorted(_encodings(figure), key=lambda e: -len(e[1])):
         names, drawn = [n for n, _ in pairs], [c for _, c in pairs]
-        # A group drawn in black, white or grey cannot be told from edges and reference lines: leave it as drawn.
-        if len(set(drawn)) != len(drawn) or len(set(names)) != len(names) or any(_plain(c) for c in drawn):
+        # A group drawn in black, white or grey cannot be told from edges and reference lines: leave it as drawn,
+        # unless a library's default palette gave it that grey (tab10's seventh colour).
+        if len(set(drawn)) != len(drawn) or len(set(names)) != len(names) or any(_plain(c) and c not in _GREYS for c in drawn) or (any(_plain(c) for c in drawn) and not library_default(drawn)):
             continue
         if not library_default(drawn):
             # A palette the plot chose wins over cellstyle.json, as in R: the panel keeps its colours.
@@ -307,9 +344,20 @@ def _place_legend(figure):
     title = legend.get_title().get_text()
     if title:
         legend.get_title().set_text(textwrap.fill(title, max(10, *(len(t.get_text()) for t in legend.get_texts())), break_long_words=False))
+    _columns(figure, ax)
+
+
+def _columns(figure, ax):
+    """A legend taller than the canvas wraps into columns instead of squeezing every panel to make room for it."""
+    legend = ax.get_legend()
+    if legend is None or not legend.get_texts():
+        return
+    figure.canvas.draw()
+    box = legend.get_window_extent(figure.canvas.get_renderer())
     if box.height > .95 * figure.bbox.height:
         ax.legend(_handles(legend), [t.get_text() for t in legend.get_texts()], handler_map=legend.get_legend_handler_map(), title=legend.get_title().get_text() or None,
-                  loc=legend._loc, bbox_to_anchor=legend._bbox_to_anchor, fontsize=legend.get_texts()[0].get_fontsize(),
+                  loc=legend._loc, bbox_to_anchor=None if legend._bbox_to_anchor is None else legend._bbox_to_anchor._bbox,
+                  bbox_transform=None if legend._bbox_to_anchor is None else legend._bbox_to_anchor._transform, fontsize=legend.get_texts()[0].get_fontsize(),
                   frameon=False, handlelength=1, handletextpad=.4, ncols=math.ceil(box.height / (.95 * figure.bbox.height)))
 
 
@@ -437,8 +485,9 @@ def restyle(figure, target="paper", *, size_mm=None, print_mm=None, **options):
     be printed at, when the canvas is saved larger and shrunk later: text and lines are drawn size_mm / print_mm
     times larger so they print at their sizes.
     Colours: a palette the plot chose is kept, also for groups cellstyle.json names (as in R). Groups drawn in a library's default colours take their
-    cellstyle.json colour, else the colour the group got earlier in this session (cs.group_colours), else a new
-    one; legends follow cellstyle.json's order. A group whose colour cannot be tied to its marks keeps its colours
+    cellstyle.json colour, else a new one, which is saved to cellstyle.json so later scripts (Python or R) reuse it
+    (cs.group_colours; "NS" or "Other" get grey); legends follow cellstyle.json's order. An embedding whose legend
+    names its groups gets the names on the data instead. A group whose colour cannot be tied to its marks keeps its colours
     in the data and the legend alike, and is named in a warning.
     Fitting: tick labels wrap or rotate only where they collide; a legend outside one panel goes at the side or
     below, whichever leaves the larger panel; a legend repeating an axis is dropped; embedding axes lose their
@@ -483,6 +532,8 @@ def restyle(figure, target="paper", *, size_mm=None, print_mm=None, **options):
         if " " not in ax.get_title() and ax.get_title():
             ax.set_title(_readable(ax.get_title()))
     _recolour(figure)
+    for ax in figure.axes:
+        _name_groups(ax)
     _redundant_legends(figure)
     _order_legends(figure)
     if single and size_mm is None:
@@ -503,18 +554,10 @@ def restyle(figure, target="paper", *, size_mm=None, print_mm=None, **options):
     for ax in names:
         # Embedding coordinates mean nothing: no axes at all. A lone embedding whose groups are named (on the data or
         # in a legend) loses its title, which only repeats them; a colour scale keeps the title that names it.
-        # Points large enough that clusters read as filled shapes.
         ax.set_axis_off()
         named = names[ax] or ax.get_legend() is not None or figure.legends
         if len(names) == 1 and named and not any(c.get_array() is not None for c in ax.collections):
             ax.set_title("")
-        box = ax.get_position()
-        area = box.width * figure.get_figwidth() * box.height * figure.get_figheight() * 72 ** 2
-        points = [c for c in ax.collections if isinstance(c, PathCollection) and len(c.get_offsets())]
-        if points and len(np.unique(np.concatenate([c.get_sizes() for c in points]))) == 1:  # sizes that encode a value are kept
-            n = sum(len(c.get_offsets()) for c in points)
-            for c in points:
-                c.set_sizes([float(np.clip(3 * area / n, 4, 40))])
     # Text the plot wrote itself (group brackets, notes) at tick size; small side axes (Scanpy's dot-size and colour
     # guides) are legends, so their text takes the legend size.
     area = {ax: ax.get_position().width * ax.get_position().height for ax in figure.axes}
@@ -536,6 +579,8 @@ def restyle(figure, target="paper", *, size_mm=None, print_mm=None, **options):
     _quiet_guides(figure)
     for ax in guides if not _laid_out(figure) else []:
         _guide_row(figure, ax, roles["scale"])
+    for ax in panels if len(panels) > 1 else []:
+        _columns(figure, ax)
     if _fit_canvas(figure):
         # Figures laid out by hand get their tick labels fitted at the panel sizes they end up with.
         with warnings.catch_warnings():
@@ -544,6 +589,18 @@ def restyle(figure, target="paper", *, size_mm=None, print_mm=None, **options):
                 _correct_axes_layout(figure, ax)
         _fit_canvas(figure)
     _quiet_guides(figure)  # fitting the canvas may have scaled the colour bars up again
+    for ax in names:
+        # Points large enough that clusters read as filled shapes, at the panel size the figure ends up with.
+        figure.canvas.draw()
+        area = ax.bbox.width * ax.bbox.height * (72 / figure.dpi) ** 2
+        points = [c for c in ax.collections if isinstance(c, PathCollection) and len(c.get_offsets())]
+        if points and len(np.unique(np.concatenate([c.get_sizes() for c in points]))) == 1:  # sizes that encode a value are kept
+            n = sum(len(c.get_offsets()) for c in points)
+            for c in points:
+                # Sizes are for a marker one unit wide: Scanpy's "." is drawn half as wide, so it needs four times
+                # the size. Points are only ever enlarged.
+                width = np.ptp(c.get_paths()[0].vertices[:, 0]) if c.get_paths() else 1
+                c.set_sizes([max(float(c.get_sizes()[0]), float(np.clip(2 * area / n, 4, 30)) / max(width, .1) ** 2)])
     figure.canvas.draw()
     for ax in panels:
         if ax.axison:
@@ -554,6 +611,15 @@ def restyle(figure, target="paper", *, size_mm=None, print_mm=None, **options):
             figure.canvas.draw()
             adjust_text(texts, ax=ax, expand=(1.05, 1.1), force_text=(.2, .3), force_explode=(0, 0), force_pull=(.05, .05))
             _leaders(figure, ax, pairs[ax], roles["scale"])
+    for ax in panels:
+        # Labels the plot wrote on its data (a volcano's gene names) never overlap: colliding ones move apart, each
+        # joined to its point by a thin leader.
+        texts = [t for t in ax.texts if ax not in names and t.get_visible() and t.get_text().strip() and t.get_transform() == ax.transData
+                 and not getattr(t, "_cellstyle_final", False) and getattr(t, "_cellstyle_role", None) is None]
+        for grow in (1.2, 1.4, 1.7):
+            if len(texts) < 2 or not _collide(figure, texts):
+                break
+            adjust_text(texts, ax=ax, expand=(grow, grow + .2), arrowprops=dict(arrowstyle="-", color="#777777", lw=.5 * roles["scale"]))
     found, unverified = conflicts(figure)
     left = list(dict.fromkeys([label for _, label, *_ in found] + [label for _, label in unverified]))
     if left:

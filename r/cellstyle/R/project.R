@@ -28,14 +28,16 @@ scale_colour_project <- function(..., path = NULL) .project_scale(ggplot2::scale
 scale_color_project <- scale_colour_project
 scale_fill_project <- function(..., path = NULL) .project_scale(ggplot2::scale_fill_manual, path, ...)
 
-# Colours given to group names this session that cellstyle.json does not name, so a group keeps its colour in
-# every later figure. cellstyle.json colours always win and are never handed out again.
+# Colours for group names cellstyle.json does not name, in this order; the same list as Python's. New colours are
+# written to cellstyle.json (the one in force, else a new one in the working directory) so later scripts, in R or
+# Python, reuse them; if it cannot be written they hold for this session. Backdrop groups ("NS", "Other") get grey.
 .session <- new.env()
 .palette <- c("#0072B2", "#D55E00", "#009E73", "#E69F00", "#56B4E9", "#CC79A7", "#882255", "#332288",
               "#44AA99", "#999933", "#AA4499", "#117733", "#E31A1C", "#6A3D9A", "#B15928", "#1F78B4",
               "#33A02C", "#FF7F00", "#661100", "#6699CC", "#DDCC77", "#FB9A99", "#A6CEE3", "#CAB2D6")
+.background <- "^(ns|n\\.s\\.|not ?significant|non-?significant|other|others|none|unassigned|unknown|rest|background)$"
 
-group_colours <- function(groups, path = NULL) {
+group_colours <- function(groups, path = NULL, save = TRUE) {
   groups <- as.character(groups)
   named <- project_theme(path)$colors
   known <- c(named, .session$colours[setdiff(names(.session$colours), names(named))])
@@ -43,15 +45,45 @@ group_colours <- function(groups, path = NULL) {
   # whatever order a plot lists them in.
   new <- sort(setdiff(groups, names(known)), method = "radix")
   if (length(new)) {
+    grey <- grepl(.background, new, ignore.case = TRUE)
     free <- .palette[!.palette %in% toupper(known)]
     # Past the fixed palette, golden-angle hues: each new group gets a hue no earlier group has.
-    if (length(free) < length(new))
-      free <- c(free, grDevices::hcl(((length(known) + seq_len(length(new) - length(free))) * 137.508) %% 360, 90, 55))
-    added <- stats::setNames(free[seq_along(new)], new)
+    if (length(free) < sum(!grey))
+      free <- c(free, grDevices::hcl(((length(known) + seq_len(sum(!grey) - length(free))) * 137.508) %% 360, 90, 55))
+    added <- stats::setNames(character(length(new)), new)
+    added[grey] <- "#BDBDBD"
+    added[!grey] <- free[seq_len(sum(!grey))]
     .session$colours <- c(.session$colours, added)
     known <- c(known, added)
   }
+  # Saved: every requested colour the file does not hold yet, also one picked earlier with save = FALSE.
+  unsaved <- setdiff(unique(groups), names(named))
+  if (save && length(unsaved)) .save_colours(known[unsaved], path)
   known[groups]
+}
+
+.project_path <- function(path = NULL) {
+  if (!is.null(path)) return(path)
+  folder <- normalizePath(getwd())
+  repeat {
+    if (file.exists(file.path(folder, "cellstyle.json"))) return(file.path(folder, "cellstyle.json"))
+    if (dirname(folder) == folder) return(file.path(getwd(), "cellstyle.json"))
+    folder <- dirname(folder)
+  }
+}
+
+.save_colours <- function(added, path) {
+  if (!requireNamespace("jsonlite", quietly = TRUE)) return(invisible())
+  path <- .project_path(path)
+  saved <- tryCatch({
+    theme <- if (file.exists(path)) jsonlite::read_json(path) else list()
+    theme$colors <- utils::modifyList(as.list(theme$colors), as.list(added))
+    jsonlite::write_json(theme, path, auto_unbox = TRUE, pretty = TRUE)
+    TRUE
+  }, error = function(e) FALSE, warning = function(w) FALSE)
+  if (saved) message("cellstyle saved colours for ", paste(names(added), collapse = ", "), " to ", path,
+                     ", so every later figure and script (R or Python) uses them; edit the file to change them.")
+  else warning("cellstyle could not save colours to ", path, ": they hold for this session only.", call. = FALSE)
 }
 
 .mapped_groups <- function(plot, aesthetic) {
@@ -91,18 +123,12 @@ restyle <- function(plot, target = c("paper", "slide"), size_mm = NULL, output =
   if (!inherits(plot, "ggplot")) stop("plot must be a ggplot.", call. = FALSE)
   target <- match.arg(target)
   # Seurat returns a single plot wrapped as a one-panel patchwork.
-  if (inherits(plot, "patchwork") && !length(plot$patches$plots)) {
-    plot$patches <- NULL
-    class(plot) <- setdiff(class(plot), "patchwork")
-  }
+  if (inherits(plot, "patchwork") && !length(plot$patches$plots)) plot <- .unpatched(plot)
+  if (inherits(plot, "patchwork")) return(.restyle_patchwork(plot, target, size_mm, output, group_titles, path, print_mm))
   theme <- project_theme(path)
   for (aesthetic in c("colour", "fill")) {
     groups <- .mapped_groups(plot, aesthetic)
     if (is.null(groups) || !length(groups$levels) || .user_scale(plot, aesthetic)) next
-    missing <- setdiff(groups$levels, names(theme$colors))
-    if (length(missing) && length(missing) < length(groups$levels))
-      warning(paste(missing, collapse = ", "), " not in cellstyle.json: given colours for this session only. ",
-              "Add them to cellstyle.json to keep them in every session.", call. = FALSE)
     scale <- if (aesthetic == "colour") ggplot2::scale_colour_manual else ggplot2::scale_fill_manual
     order <- .project_order(groups, theme)
     plot <- plot + scale(values = group_colours(groups$levels, path), breaks = if (is.null(order)) ggplot2::waiver() else
@@ -117,5 +143,80 @@ restyle <- function(plot, target = c("paper", "slide"), size_mm = NULL, output =
     if (!is.null(order)) plot <- plot + (if (aesthetic == "x") ggplot2::scale_x_discrete else ggplot2::scale_y_discrete)(
       limits = local({ fixed <- order; function(levels) c(intersect(fixed, levels), levels[is.na(levels)]) }))
   }
+  # Bars stacked to 1 (position = "fill") keep ggplot2's "count" title, which their 0-1 axis contradicts.
+  if (any(vapply(plot$layers, function(l) inherits(l$position, "PositionFill"), logical(1))) &&
+      identical(as.character(ggplot2::ggplot_build(plot)$plot$labels$y), "count")) plot <- plot + ggplot2::labs(y = "Proportion")
+  # Titles that are raw column names ("cl", "-log10(padj)") read as code: a legend of names needs no title,
+  # a scale gets its name in words. A title the plot sets (labs(), name =) is kept; cellstyle.json names win.
+  built <- ggplot2::ggplot_build(plot)
+  for (a in c("colour", "fill", "size", "shape", "alpha", "x", "y")) {
+    scale <- built$plot$scales$get_scales(a)
+    title <- built$plot$labels[[a]]
+    if (is.null(scale) || (a %in% c("x", "y") && scale$is_discrete()) || !is.null(plot$labels[[a]]) || !inherits(scale$name, "waiver") || !is.character(title) ||
+        length(title) != 1L || grepl(" ", title)) next
+    words <- theme$names[[title]] %||% if (scale$is_discrete()) NULL else .readable_title(title)
+    plot <- plot + do.call(ggplot2::labs, stats::setNames(list(words), a))
+  }
   style_plot(plot, size_mm = size_mm, output = output, group_titles = group_titles, target = target, print_mm = print_mm)
+}
+
+.unpatched <- function(plot) {
+  plot$patches <- NULL
+  class(plot) <- setdiff(class(plot), "patchwork")
+  plot
+}
+
+# A multi-panel figure (patchwork, Seurat's VlnPlot or FeaturePlot of several features): each panel is restyled
+# at the size of its cell in the layout, and the layout is kept.
+.restyle_patchwork <- function(plot, target, size_mm, output, group_titles, path, print_mm) {
+  layout <- plot$patches$layout
+  n <- length(plot$patches$plots) + 1L
+  dims <- if (!is.null(layout$design)) c(max(layout$design$b), max(layout$design$r)) else {
+    ncol <- layout$ncol %||% if (is.null(layout$nrow)) ceiling(sqrt(n)) else ceiling(n / layout$nrow)
+    c(layout$nrow %||% ceiling(n / ncol), ncol)
+  }
+  if (is.null(size_mm)) size_mm <- if (target == "slide") c(300, 150) else c(min(180, 90 * dims[2]), 60 * dims[1])
+  # Each panel is fitted at the size it gets: its share of the layout's widths and heights over the cells it spans.
+  # Flexible (NA) and unit weights count as one share each.
+  weights <- function(w, k) {
+    w <- if (is.numeric(w) && !inherits(w, "unit")) rep_len(w, k) else rep(1, k)
+    replace(w, !is.finite(w) | w <= 0, 1)
+  }
+  w <- weights(layout$widths, dims[2])
+  h <- weights(layout$heights, dims[1])
+  areas <- if (!is.null(layout$design)) layout$design else {
+    k <- seq_len(n) - 1L
+    byrow <- !isFALSE(layout$byrow)
+    row <- if (byrow) k %/% dims[2] + 1L else k %% dims[1] + 1L
+    col <- if (byrow) k %% dims[2] + 1L else k %/% dims[1] + 1L
+    data.frame(t = row, l = col, b = row, r = col)
+  }
+  one <- function(p, i) {
+    if (!inherits(p, "ggplot") || inherits(p, "spacer")) return(p)
+    a <- areas[min(i, nrow(areas)), ]
+    share <- c(sum(w[a$l:a$r]) / sum(w), sum(h[a$t:a$b]) / sum(h))
+    restyle(p, target, as.numeric(size_mm) * share, NULL, group_titles, path,
+            if (!is.null(print_mm)) print_mm * share[seq_along(print_mm)])
+  }
+  patches <- plot$patches
+  patches$plots <- Map(one, patches$plots, seq_along(patches$plots))
+  styled <- one(.unpatched(plot), n)
+  styled$patches <- patches
+  class(styled) <- class(plot)
+  attr(styled, "cellstyle_size_mm") <- stats::setNames(as.numeric(size_mm), c("width", "height"))
+  if (!is.null(output)) .save_plot(styled, output, size_mm)
+  styled
+}
+
+# A raw column name in words: -log10(padj) -> -log10 adjusted P, gene_ratio -> Gene ratio.
+.fields <- c(padj = "adjusted P", p_val_adj = "adjusted P", p.adjust = "adjusted P", pvalue = "P", p_val = "P", pvals = "P",
+             pvals_adj = "adjusted P", qvalue = "q", avg_log2fc = "log2 fold change", log2foldchange = "log2 fold change",
+             logfoldchanges = "log2 fold change", generatio = "Gene ratio", nes = "Normalized enrichment score")
+.readable_title <- function(text) {
+  log <- regmatches(text, regexec("^-log10\\((.+)\\)$", text))[[1]]
+  if (length(log)) return(paste0("\u2212log10 ", .readable_title(log[2])))
+  known <- .fields[tolower(text)]
+  if (!is.na(known)) return(unname(known))
+  words <- gsub("[_.]+", " ", text)
+  paste0(toupper(substring(words, 1, 1)), substring(words, 2))
 }

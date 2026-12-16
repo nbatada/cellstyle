@@ -1,5 +1,7 @@
 library(cellstyle)
 library(ggplot2)
+# restyle writes the colours it picks to cellstyle.json in the working directory: use a fresh one.
+work <- tempfile(); dir.create(work); setwd(work)
 fills <- function(p) toupper(ggplot_build(p)$data[[1]]$fill)
 
 # An explicit palette is kept.
@@ -156,3 +158,113 @@ stopifnot(max(measured$widths) / min(measured$widths) > 4)
 
 # Installed font families not registered with pdfFonts() are measured without error where Cairo is available.
 if (isTRUE(capabilities("cairo"))) restyle(ggplot(d, aes(g, n)) + geom_col() + theme(text = element_text(family = "DejaVu Sans")))
+
+# Multi-panel figures (Seurat's VlnPlot of several features returns a patchwork) are restyled panel by panel.
+if (requireNamespace("patchwork", quietly = TRUE)) {
+  panel <- ggplot(data.frame(g = c("a", "b"), v = 1:2), aes(g, v, fill = g)) + geom_col()
+  both <- restyle(patchwork::wrap_plots(panel, panel, ncol = 2), size_mm = c(120, 50))
+  stopifnot(inherits(both, "patchwork"), identical(unname(attr(both, "cellstyle_size_mm")), c(120, 50)),
+            identical(unname(attr(both$patches$plots[[1]], "cellstyle_size_mm")), c(60, 50)))
+}
+# Repelled labels at ggrepel's default size are set at the annotation size; a backdrop group is grey.
+if (requireNamespace("ggrepel", quietly = TRUE)) {
+  genes <- data.frame(x = c(-2, 0, 2), y = 1:3, sig = c("Down", "NS", "Up"), gene = c("A", "B", "C"))
+  volcano <- restyle(ggplot(genes, aes(x, y, colour = sig)) + geom_point() + ggrepel::geom_text_repel(aes(label = gene)))
+  stopifnot(volcano$layers[[2]]$aes_params$size < 3, "#BDBDBD" %in% toupper(ggplot_build(volcano)$data[[1]]$colour))
+}
+# Dots sized by a value fit one row, and the axis leaves room for the largest.
+terms <- data.frame(ratio = c(.02, .05, .08), term = c("t1", "t2", "t3"), n = c(5, 15, 35))
+dots <- restyle(ggplot(terms, aes(ratio, term, size = n)) + geom_point(), size_mm = c(80, 20))
+stopifnot(max(dots$scales$get_scales("size")$palette(1)) < 6)
+# A lone embedding coloured by groups gets their names on the data instead of a legend.
+if (requireNamespace("ggrepel", quietly = TRUE)) {
+  cells <- data.frame(UMAP_1 = c(stats::rnorm(50), stats::rnorm(50, 6)), UMAP_2 = stats::rnorm(100), type = rep(c("T", "B"), each = 50))
+  named <- restyle(ggplot(cells, aes(UMAP_1, UMAP_2, colour = type)) + geom_point())
+  stopifnot(inherits(named$layers[[2]]$geom, "GeomTextRepel"), identical(sort(named$layers[[2]]$data$label), c("B", "T")))
+}
+# Bars stacked to 1 are not titled "count".
+filled <- restyle(ggplot(data.frame(s = c("a", "a", "b"), g = c("x", "y", "x")), aes(s, fill = g)) + geom_bar(position = "fill"))
+stopifnot(identical(as.character(ggplot_build(filled)$plot$labels$y), "Proportion"))
+# Names Seurat writes on an embedding (geom_text at 4 mm, DimPlot(label = TRUE)) are set at the annotation size.
+if (requireNamespace("ggrepel", quietly = TRUE)) {
+  at <- data.frame(UMAP_1 = c(0, 6), UMAP_2 = c(0, 0), type = c("T", "B"))
+  seurat <- restyle(ggplot(cells, aes(UMAP_1, UMAP_2, colour = type)) + geom_point() +
+                      geom_text(aes(label = type), data = at, size = 4, colour = "black"))
+  stopifnot(seurat$layers[[2]]$aes_params$size < 3)
+  # A faceted embedding is left without names; repelled labels keep a size mapped in the plot's aesthetics.
+  cells$donor <- rep(c("d1", "d2"), 50)
+  faceted <- restyle(ggplot(cells, aes(UMAP_1, UMAP_2, colour = type)) + geom_point() + facet_wrap(~donor))
+  stopifnot(length(faceted$layers) == 1L)
+  genes <- data.frame(x = 1:3, y = 1:3, gene = c("A", "B", "C"), score = 1:3)
+  scored <- restyle(ggplot(genes, aes(x, y, label = gene, size = score)) + geom_point() + ggrepel::geom_text_repel())
+  stopifnot(is.null(scored$layers[[2]]$aes_params$size))
+}
+# A colour first kept for the session only is written by a later saving call.
+kept <- group_colours("Zeta", save = FALSE)
+stopifnot(!file.exists("cellstyle.json") || !"Zeta" %in% names(project_theme()$colors))
+suppressMessages(group_colours("Zeta"))
+stopifnot(identical(unname(project_theme()$colors[["Zeta"]]), unname(kept)))
+# Raw column names as titles: a legend of names loses its title, a scale and an axis get words; labs() is kept.
+raw <- restyle(ggplot(data.frame(gene_ratio = c(.1, .2), padj = c(.01, .001), cl = c("a", "b")),
+                      aes(gene_ratio, -log10(padj), colour = cl, size = -log10(padj))) + geom_point())
+labels <- ggplot_build(raw)$plot$labels
+stopifnot(is.null(labels$colour) || identical(as.character(labels$colour), ""), identical(as.character(labels$x), "Gene ratio"),
+          grepl("log10 adjusted P$", as.character(labels$size)))
+kept <- restyle(ggplot(data.frame(x = 1:2, y = 1:2, g = c("a", "b")), aes(x, y, colour = g)) + geom_point() + labs(colour = "Arm"))
+stopifnot(identical(as.character(ggplot_build(kept)$plot$labels$colour), "Arm"))
+# Dots sized by a value on a date axis keep the date axis.
+dated <- restyle(ggplot(data.frame(day = as.Date("2026-01-01") + 0:4, value = 1:5, n = 1:5), aes(day, value, size = n)) + geom_point())
+stopifnot(inherits(ggplot_build(dated)$layout$panel_scales_x[[1]], "ScaleContinuousDate"))
+# A two-column patchwork printed at half its width is drawn as large as one plot printed at half its width.
+if (requireNamespace("patchwork", quietly = TRUE)) {
+  one <- ggplot(data.frame(x = 1:3, y = 1:3), aes(x, y)) + geom_point()
+  pair <- restyle(patchwork::wrap_plots(one, one, ncol = 2), size_mm = c(180, 60), print_mm = 90)
+  alone <- restyle(one, size_mm = c(90, 60), print_mm = 45)
+  stopifnot(all.equal(pair$theme$axis.text$size %||% pair$theme$text$size, alone$theme$axis.text$size %||% alone$theme$text$size))
+}
+# Embeddings: names already repelled are not written twice; relabelled clusters are named as the legend shows them.
+if (requireNamespace("ggrepel", quietly = TRUE)) {
+  repelled <- restyle(ggplot(cells, aes(UMAP_1, UMAP_2, colour = type)) + geom_point() +
+                        ggrepel::geom_text_repel(aes(label = type), data = at))
+  stopifnot(length(repelled$layers) == 2L)
+  relabelled <- restyle(ggplot(cells, aes(UMAP_1, UMAP_2, colour = type)) + geom_point() +
+                          scale_colour_discrete(labels = c(B = "B cells", T = "T cells")))
+  stopifnot(identical(sort(relabelled$layers[[2]]$data$label), c("B cells", "T cells")))
+}
+# Names on a reversed embedding sit on their points.
+if (requireNamespace("ggrepel", quietly = TRUE)) {
+  reversed <- restyle(ggplot(cells, aes(UMAP_1, UMAP_2, colour = type)) + geom_point() + scale_x_reverse())
+  at_b <- reversed$layers[[2]]$data
+  stopifnot(abs(at_b$x[at_b$label == "B"] - stats::median(cells$UMAP_1[cells$type == "B"])) < .5)
+}
+# A legend showing a subset of the groups (breaks) is left as it is.
+if (requireNamespace("ggrepel", quietly = TRUE)) {
+  three <- transform(cells, type = rep(c("A", "B", "C"), length.out = 100))
+  subset <- restyle(ggplot(three, aes(UMAP_1, UMAP_2, colour = type)) + geom_point() +
+                      scale_colour_discrete(breaks = c("A", "B"), labels = c("T cells", "B cells")))
+  stopifnot(length(subset$layers) == 1L)
+}
+# A cell with a missing coordinate does not lose its group's name.
+if (requireNamespace("ggrepel", quietly = TRUE)) {
+  gap <- cells; gap$UMAP_1[1] <- NA
+  holed <- suppressWarnings(restyle(ggplot(gap, aes(UMAP_1, UMAP_2, colour = type)) + geom_point()))
+  stopifnot(all(is.finite(holed$layers[[2]]$data$x)))
+}
+# Points drawn with show.legend = FALSE are not named.
+if (requireNamespace("ggrepel", quietly = TRUE)) {
+  silent <- restyle(ggplot(cells, aes(UMAP_1, UMAP_2, colour = type)) + geom_point(show.legend = FALSE))
+  stopifnot(length(silent$layers) == 1L)
+}
+# Text sized by a value keeps its size scale: dot fitting is for points.
+worded <- restyle(ggplot(data.frame(x = 1:30, category = factor(1:30), gene = "G", score = 1:30), aes(x, category, label = gene, size = score)) +
+                    geom_text(), size_mm = c(60, 40))
+stopifnot(ggplot_build(worded)$plot$scales$get_scales("size")$palette(1) > 3)
+# Unequal patchwork widths: each panel is fitted at its own width.
+if (requireNamespace("patchwork", quietly = TRUE)) {
+  wide <- restyle(patchwork::wrap_plots(one, one, ncol = 2, widths = c(3, 1)), size_mm = c(160, 60))
+  stopifnot(isTRUE(all.equal(unname(attr(wide$patches$plots[[1]], "cellstyle_size_mm")[1]), 120)))
+}
+if (requireNamespace("patchwork", quietly = TRUE)) {
+  flexible <- restyle(patchwork::wrap_plots(one, one, ncol = 2, widths = c(NA, 1)), size_mm = c(160, 60))
+  stopifnot(inherits(flexible, "patchwork"))
+}

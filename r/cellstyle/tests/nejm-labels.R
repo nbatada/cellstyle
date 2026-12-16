@@ -160,3 +160,7 @@ reordered <- direct_labels(ggplot(lines, aes(x, y, colour = arm)) + geom_line() 
   scale_colour_discrete(breaks = c("Mid", "Low", "High"), labels = c("m", "l", "h")))
 d <- reordered$layers[[2]]$data
 stopifnot(identical(d$label[match(c("High", "Low", "Mid"), d$group)], c("h", "l", "m")))
+# More series than max_series: the legend stays, and a warning says why.
+seven <- ggplot2::ggplot(data.frame(x = rep(1:2, 7), y = 1:14, s = rep(letters[1:7], each = 2)), ggplot2::aes(x, y, colour = s)) + ggplot2::geom_line()
+said <- tryCatch(direct_labels(seven), warning = conditionMessage)
+stopifnot(grepl("7 groups, more than max_series = 6", said))

@@ -208,3 +208,18 @@ def test_counts_under_thousands_formatted_numeric_ticks():
     ax.xaxis.set_major_formatter(StrMethodFormatter("{x:,.0f}"))
     cs.counts_under(ax, {0: 100, 10000: 80, 20000: 60})
     assert {"100", "80", "60"} <= {t.get_text() for t in ax.texts}
+
+
+def test_direct_labels_says_why_it_keeps_the_legend():
+    import warnings
+    import matplotlib.pyplot as plt
+    import pytest
+    import cellstyle as cs
+    fig, ax = plt.subplots()
+    for i in range(7):
+        ax.plot([0, 1], [i, i + 1], label=f"S{i}")
+    ax.legend()
+    with pytest.warns(UserWarning, match="7 series, more than max_series=6"):
+        cs.direct_labels(ax)
+    assert ax.get_legend() is not None
+    plt.close(fig)

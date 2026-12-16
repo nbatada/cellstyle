@@ -21,6 +21,20 @@ NATURE_PROFILE = {
 }
 
 
+
+def _copy(figure):
+    """A working copy of a figure. A categorical axis keeps an itertools.count, which Python 3.14 can no longer copy:
+    the copy gets a fresh counter at the same value."""
+    import itertools
+    memo = {}
+    for ax in figure.axes:
+        for axis in (ax.xaxis, ax.yaxis):
+            counter = getattr(getattr(axis, "units", None), "_counter", None)
+            if counter is not None:
+                memo[id(counter)] = itertools.count(int(re.search(r"-?\d+", repr(counter)).group()))
+    return copy.deepcopy(figure, memo)
+
+
 def _hash(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
@@ -102,7 +116,7 @@ def export_panel(fig, layout, panel_id, path, *, source_path, font_family,
     if not isinstance(font_family, str) or font_family in ('sans-serif', 'serif', 'monospace'):
         raise ValueError('declare an installed concrete font family')
     font_manager.findfont(font_manager.FontProperties(family=font_family), fallback_to_default=False)
-    work = copy.deepcopy(fig)
+    work = _copy(fig)
     work.set_size_inches(slot.width_mm / 25.4, slot.height_mm / 25.4, forward=False)
     canvas = FigureCanvasAgg(work)
     canvas.draw()

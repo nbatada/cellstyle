@@ -476,7 +476,9 @@ def test_merged_panel_legends_keep_unverified_scanpy_groups(response_theme):
     with pytest.warns(UserWarning, match="cs.restyle left"):
         cs.restyle(fig)
     report = cs.check(fig)
-    assert fig.legends and report["status"] == "PARTIAL" and {c["label"] for c in report["unverified_colours"]} == {"PR", "SD", "PD"}
+    # The names move onto the data (Scanpy's legend_loc="on data"); colours still unread stay unverified.
+    assert {t.get_text() for t in axes[0].texts} == {"PR", "SD", "PD"}
+    assert report["status"] == "PARTIAL" and {c["label"] for c in report["unverified_colours"]} == {"PR", "SD", "PD"}
     plt.close(fig)
 
 

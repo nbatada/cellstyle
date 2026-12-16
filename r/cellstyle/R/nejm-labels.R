@@ -58,14 +58,16 @@ direct_labels <- function(plot, max_series = 6) {
   if (!inherits(plot, "ggplot")) stop("plot must be a ggplot.", call. = FALSE)
   built <- ggplot2::ggplot_build(plot)
   facets <- unique(c(names(plot$facet$params$facets), names(plot$facet$params$rows), names(plot$facet$params$cols)))
+  why <- character()
   for (aesthetic in c("colour", "fill")) {
     scale <- built$plot$scales$get_scales(aesthetic)
     if (is.null(scale) || !scale$is_discrete() || identical(plot$guides$guides[[aesthetic]], "none")) next
     limits <- scale$get_limits()
-    if (!length(limits) || length(limits) > max_series) next
+    if (!length(limits)) next
+    if (length(limits) > max_series) { why <- c(why, sprintf("%d groups, more than max_series = %d", length(limits), max_series)); next }
     # A legend that leaves some groups out (breaks =) stays: names would add groups it chose not to name.
     breaks <- scale$get_breaks()
-    if (!setequal(as.character(stats::na.omit(breaks)), as.character(limits))) next
+    if (!setequal(as.character(stats::na.omit(breaks)), as.character(limits))) { why <- c(why, "the legend names only some groups"); next }
     drawn <- scale$map(limits)
     anchors <- do.call(rbind, lapply(seq_along(plot$layers), function(i) {
       d <- built$data[[i]]
@@ -86,7 +88,7 @@ direct_labels <- function(plot, max_series = 6) {
         do.call(rbind, lapply(by, function(r) { r <- r[r$xmax == max(r$xmax), ]
           one(r, r$xmax[1], (r$ymin[1] + r$ymax[1]) / 2, "beside", max(d$xmax[d$PANEL == r$PANEL[1]])) }))
     }))
-    if (is.null(anchors) || !all(limits %in% anchors$label)) next
+    if (is.null(anchors) || !all(limits %in% anchors$label)) { why <- c(why, "some groups have no line, point group or stacked bar to name"); next }
     # Matched by group, written as the legend wrote it (labels = on the scale).
     shown <- scale$get_labels(breaks)
     if (length(shown) == length(breaks)) anchors$label <- as.character(shown)[match(anchors$label, breaks)]
@@ -106,7 +108,7 @@ direct_labels <- function(plot, max_series = 6) {
     # its legend so data outside the window stays clipped; flipped or non-Cartesian coordinates keep it too.
     coord <- plot$coordinates
     kept <- !is.null(coord$limits$x) || !is.null(coord$limits$y) || inherits(coord, "CoordFlip") || !inherits(coord, "CoordCartesian")
-    if (nrow(beside) && kept) next
+    if (nrow(beside) && kept) { why <- c(why, "zoomed, flipped or non-Cartesian coordinates"); next }
     on <- anchors[anchors$where == "on", , drop = FALSE]
     style <- list(inherit.aes = FALSE, size = size, fontface = "bold", segment.colour = .leader, segment.size = .5 / ggplot2::.pt,
                   box.padding = .1, point.padding = 0, seed = 1, show.legend = FALSE, max.overlaps = Inf)
@@ -138,6 +140,8 @@ direct_labels <- function(plot, max_series = 6) {
     if (nrow(beside)) attr(plot, "cellstyle_theme") <- kept
     return(plot)
   }
+  # Never silently: say why the legend was kept.
+  warning("direct_labels kept the legend: ", if (length(why)) paste(unique(why), collapse = "; ") else "no colour or fill legend of groups", ".", call. = FALSE)
   plot
 }
 

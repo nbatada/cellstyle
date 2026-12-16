@@ -1,6 +1,7 @@
 """Put the reader's eye on the message: series named on the data, and a headline that states the finding."""
 from functools import partial
 
+import warnings
 import numpy as np
 from matplotlib import patheffects
 from matplotlib.collections import PathCollection
@@ -97,11 +98,16 @@ def direct_labels(ax, max_series=6):
     legend = ax.get_legend()
     handles, labels = ax.get_legend_handles_labels()
     # Names go right of the data: a reversed x axis keeps its legend.
-    if legend is None or ax.xaxis_inverted() or not 0 < len(handles) <= max_series or [text.get_text() for text in legend.get_texts()] != labels:
-        return ax
+    why = ("there is no legend" if legend is None else "the x axis is reversed" if ax.xaxis_inverted()
+           else f"{len(handles)} series, more than max_series={max_series}" if len(handles) > max_series
+           else "the legend does not name the plotted series one to one"
+           if not handles or [text.get_text() for text in legend.get_texts()] != labels else None)
     ax.get_xlim(), ax.get_ylim()
-    anchors = [_anchor(ax, handle) for handle in handles]
-    if any(anchor is None for anchor in anchors):
+    anchors = [] if why else [_anchor(ax, handle) for handle in handles]
+    if why is None and any(anchor is None for anchor in anchors):
+        why = "some series are not a line, a point group or stacked bars"
+    if why:
+        warnings.warn(f"cs.direct_labels kept the legend: {why}.", UserWarning, stacklevel=2)
         return ax
     size, family = legend.get_texts()[0].get_fontsize(), legend.get_texts()[0].get_fontfamily()
     legend.remove()
