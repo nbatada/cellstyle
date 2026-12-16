@@ -58,3 +58,12 @@ wrapped <- ggplot(d, aes(g, n)) + geom_col()
 wrapped$patches <- list(plots = list())
 class(wrapped) <- c("patchwork", class(wrapped))
 stopifnot(!inherits(restyle(wrapped), "patchwork"))
+
+# Explicit discrete palettes, computed labels and mapped text colour and size are all kept.
+hue <- restyle(ggplot(d, aes(g, n, fill = g)) + geom_col() + scale_fill_discrete(type = c("red", "blue", "green")))
+stopifnot(identical(fills(hue), toupper(c("red", "blue", "green"))))
+counted <- restyle(ggplot(d, aes(g)) + geom_bar() + geom_text(stat = "count", aes(label = after_stat(count))))
+stopifnot(identical(ggplot_build(counted)$data[[2]]$label, c(1, 1, 1)))
+coloured <- restyle(ggplot(d, aes(n, n, label = g, colour = g, size = n)) + geom_text())
+built <- ggplot_build(coloured)$data[[1]]
+stopifnot(length(unique(built$colour)) == 3L, length(unique(built$size)) == 3L)

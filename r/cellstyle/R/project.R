@@ -67,10 +67,7 @@ group_colours <- function(groups, path = NULL) {
   list(levels = levels[!is.na(levels)], alphabetical = ordered)
 }
 
-.user_scale <- function(plot, aesthetic) {
-  scale <- plot$scales$get_scales(aesthetic)
-  !is.null(scale) && !grepl("hue|discrete", paste(deparse(scale$call[[1]]), collapse = ""))
-}
+.user_scale <- function(plot, aesthetic) !is.null(plot$scales$get_scales(aesthetic))
 
 # The project order for these groups: the first order list in cellstyle.json naming them all, unless a factor
 # already puts them in a deliberate (non-alphabetical) order.

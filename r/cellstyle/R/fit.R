@@ -137,16 +137,18 @@
   for (i in seq_along(plot$layers)) {
     layer <- plot$layers[[i]]
     if (!inherits(layer$geom, "GeomText") || inherits(layer$geom, "GeomTextRepel")) next
-    size <- layer$aes_params$size %||% (size_pt / ggplot2::.pt)
+    mapped <- names(if (isTRUE(layer$inherit.aes)) c(as.list(plot$mapping), as.list(layer$mapping)) else layer$mapping)
+    size <- layer$aes_params$size %||% if (!"size" %in% mapped) size_pt / ggplot2::.pt
     movable <- !is.null(layer$mapping$label) && all(names(layer$aes_params) %in% c("size", "colour", "family", "fontface")) &&
+      inherits(layer$stat, "StatIdentity") &&
       (inherits(layer$position, "PositionIdentity") ||
        (inherits(layer$position, "PositionNudge") && !any(c(layer$position$x, layer$position$y) != 0)))
     if (movable && requireNamespace("ggrepel", quietly = TRUE)) {
-      replaced <- ggrepel::geom_text_repel(mapping = layer$mapping, data = layer$data, inherit.aes = layer$inherit.aes,
-                                           show.legend = layer$show.legend, size = size, colour = layer$aes_params$colour %||% "#000000", min.segment.length = Inf,
-                                           box.padding = .1, seed = 1)
-      plot$layers[[i]] <- replaced
-    } else plot$layers[[i]]$aes_params$size <- size
+      fixed <- c(layer$aes_params, list(size = size))
+      plot$layers[[i]] <- do.call(ggrepel::geom_text_repel, c(list(mapping = layer$mapping, data = layer$data,
+        inherit.aes = layer$inherit.aes, show.legend = layer$show.legend, min.segment.length = Inf, box.padding = .1,
+        seed = 1), Filter(Negate(is.null), fixed)))
+    } else if (!is.null(size)) plot$layers[[i]]$aes_params$size <- size
   }
   plot
 }
