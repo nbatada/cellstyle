@@ -55,8 +55,10 @@ group_colours <- function(groups, path = NULL, save = TRUE) {
     added[!grey] <- free[seq_len(sum(!grey))]
     .session$colours <- c(.session$colours, added)
     known <- c(known, added)
-    if (save) .save_colours(added, path)
   }
+  # Saved: every requested colour the file does not hold yet, also one picked earlier with save = FALSE.
+  unsaved <- setdiff(unique(groups), names(named))
+  if (save && length(unsaved)) .save_colours(known[unsaved], path)
   known[groups]
 }
 

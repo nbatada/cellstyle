@@ -191,7 +191,19 @@ if (requireNamespace("ggrepel", quietly = TRUE)) {
   seurat <- restyle(ggplot(cells, aes(UMAP_1, UMAP_2, colour = type)) + geom_point() +
                       geom_text(aes(label = type), data = at, size = 4, colour = "black"))
   stopifnot(seurat$layers[[2]]$aes_params$size < 3)
+  # A faceted embedding is left without names; repelled labels keep a size mapped in the plot's aesthetics.
+  cells$donor <- rep(c("d1", "d2"), 50)
+  faceted <- restyle(ggplot(cells, aes(UMAP_1, UMAP_2, colour = type)) + geom_point() + facet_wrap(~donor))
+  stopifnot(length(faceted$layers) == 1L)
+  genes <- data.frame(x = 1:3, y = 1:3, gene = c("A", "B", "C"), score = 1:3)
+  scored <- restyle(ggplot(genes, aes(x, y, label = gene, size = score)) + geom_point() + ggrepel::geom_text_repel())
+  stopifnot(is.null(scored$layers[[2]]$aes_params$size))
 }
+# A colour first kept for the session only is written by a later saving call.
+kept <- group_colours("Zeta", save = FALSE)
+stopifnot(!file.exists("cellstyle.json") || !"Zeta" %in% names(project_theme()$colors))
+suppressMessages(group_colours("Zeta"))
+stopifnot(identical(unname(project_theme()$colors[["Zeta"]]), unname(kept)))
 # Raw column names as titles: a legend of names loses its title, a scale and an axis get words; labs() is kept.
 raw <- restyle(ggplot(data.frame(gene_ratio = c(.1, .2), padj = c(.01, .001), cl = c("a", "b")),
                       aes(gene_ratio, -log10(padj), colour = cl, size = -log10(padj))) + geom_point())

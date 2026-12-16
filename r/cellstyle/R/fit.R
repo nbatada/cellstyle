@@ -221,9 +221,10 @@
       # Labels already repelled (ggrepel, Seurat's LabelClusters) at a library's default size are set at the
       # annotation size; on an embedding they also get the bold face and white halo.
       size <- layer$aes_params$size
-      if (!"size" %in% names(layer$mapping) && (is.null(size) || round(size, 2) %in% c(3.87, 3.88, 4)))
+      mapped <- names(if (isTRUE(layer$inherit.aes)) c(as.list(plot$mapping), as.list(layer$mapping)) else layer$mapping)
+      if (!"size" %in% mapped && (is.null(size) || round(size, 2) %in% c(3.87, 3.88, 4)))
         layer <- .resized(layer, size_pt * (if (embedding) .87 else 1) / ggplot2::.pt)
-      plot$layers[[i]] <- if (embedding) .haloed(layer, names(c(as.list(plot$mapping), as.list(layer$mapping)))) else layer
+      plot$layers[[i]] <- if (embedding) .haloed(layer, mapped) else layer
       next
     }
     if (!inherits(layer$geom, "GeomText") || inherits(layer$geom, "GeomTextRepel")) next
@@ -271,10 +272,11 @@
 
 # A lone embedding coloured by named groups (DimPlot without label = TRUE) gets each name at the median of its
 # group's points, as Scanpy's legend_loc = "on data"; the legend naming the same colours is then dropped. Left
-# alone: a hidden legend, a plot that already writes text, more than 20 groups, or colours not tied to names.
+# alone: a hidden legend, a plot that already writes text, facets, more than 20 groups, or colours not tied to names.
 .name_groups <- function(plot, size) {
   if (!requireNamespace("ggrepel", quietly = TRUE)) return(plot)
-  if (any(vapply(plot$layers, function(l) inherits(l$geom, c("GeomText", "GeomLabel")), logical(1)))) return(plot)
+  if (any(vapply(plot$layers, function(l) inherits(l$geom, c("GeomText", "GeomLabel")), logical(1))) ||
+      !inherits(plot$facet, "FacetNull")) return(plot)
   built <- ggplot2::ggplot_build(plot)
   scale <- built$plot$scales$get_scales("colour")
   points <- which(vapply(plot$layers, function(l) inherits(l$geom, "GeomPoint"), logical(1)))

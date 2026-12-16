@@ -135,3 +135,14 @@ def test_gene_names_written_on_a_volcano_never_overlap_and_raw_titles_become_wor
         cs.restyle(fig, size_mm=(80, 70))
     assert "TEXT_OVERLAP" not in {d["code"] for d in cs.check(fig)["diagnostics"]}
     assert ax.get_ylabel() == "$-$log$_{10}$ P"
+
+
+def test_a_colour_first_kept_for_the_session_is_saved_by_a_later_saving_call(tmp_path):
+    first = cs.group_colours(["B"], save=False)
+    assert not (tmp_path / "cellstyle.json").exists()
+    with pytest.warns(UserWarning, match="saved colours for B"):
+        cs.group_colours(["B"])
+    assert json.loads((tmp_path / "cellstyle.json").read_text())["colors"]["B"].lower() == first["B"]
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        cs.group_colours(["B"])

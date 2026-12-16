@@ -151,8 +151,10 @@ def group_colours(groups, save=True):
         used.add(picked[group])
     _session.update(picked)
     known.update(picked)
-    if save and picked:
-        _save_colours(picked)
+    # Saved: every requested colour the file does not hold yet, also one picked earlier with save=False.
+    unsaved = {group: known[group] for group in dict.fromkeys(groups) if group not in named}
+    if save and unsaved:
+        _save_colours(unsaved)
     return {group: known[group] for group in groups}
 
 
