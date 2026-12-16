@@ -97,3 +97,8 @@ lg <- counts_under(lg, c("1" = 5, "10" = 6, "100" = 7))
 lg <- counts_under(lg, c("100" = 70, "1" = 50, "10" = 60), title = "M")
 stopifnot(identical(unname(lg$guides$guides$x$params$counts[2, ]), c(50, 60, 70)))
 stopifnot(all(c("5", "50", "70") %in% texts(ggplotGrob(lg))))
+
+# Appending rows keeps the colours earlier rows were given.
+c1 <- counts_under(k, matrix(1:3, 1, dimnames = list("Arm A", c(0, 6, 12))), colours = c("Arm A" = "red"))
+c2 <- counts_under(c1, matrix(4:6, 1, dimnames = list("Arm B", c(0, 6, 12))))
+stopifnot(identical(c2$guides$guides$x$params$colours[["Arm A"]], "red"))

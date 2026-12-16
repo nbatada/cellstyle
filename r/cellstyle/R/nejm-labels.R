@@ -255,7 +255,6 @@ counts_under <- function(plot, counts, title = NULL, colours = NULL) {
   built <- ggplot2::ggplot_build(plot)
   scale <- built$plot$scales$get_scales("colour") %||% built$plot$scales$get_scales("fill")
   drawn <- if (!is.null(scale) && scale$is_discrete()) stats::setNames(scale$map(scale$get_limits()), scale$get_limits()) else character()
-  colours <- c(colours, drawn[setdiff(names(drawn), names(colours))])
   guide <- .under_guide(plot, "x")
   # Rows of earlier calls and this one line up by tick name.
   old <- guide$params$counts
@@ -266,7 +265,8 @@ counts_under <- function(plot, counts, title = NULL, colours = NULL) {
     out
   }
   guide$params$counts <- rbind(pad(old), pad(counts))
-  guide$params$colours <- as.list(colours)
+  # Earlier rows keep their colours; this call's own colours win for its rows.
+  guide$params$colours <- utils::modifyList(as.list(drawn), utils::modifyList(guide$params$colours %||% list(), as.list(colours)))
   # The axis title moves below the group names, above the counts.
   guide$params$under_title <- built$plot$labels$x %||% guide$params$under_title
   plot <- plot + ggplot2::guides(x = guide) + ggplot2::labs(x = NULL)
