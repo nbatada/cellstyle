@@ -251,6 +251,16 @@ def _one_legend(figure):
             pass
 
 
+def _handles(legend):
+    """The legend's handles as the plot made them (error-bar containers, tuples), when its axes still holds them
+    under these labels; otherwise the symbols the legend drew."""
+    labels = [t.get_text() for t in legend.get_texts()]
+    handles, names = legend.axes.get_legend_handles_labels() if legend.axes is not None else ([], [])
+    made = dict(zip(names, handles))
+    unique = len(set(labels)) == len(labels) and len(made) == len(names)
+    return [made[l] for l in labels] if unique and set(labels) <= set(made) else list(legend.legend_handles)
+
+
 def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, direct_labels=None, share_y=True,
                share_x=True, labels=None, widths=None, group_titles=None):
     """Style native axes or a figure, preserving its data and visual encodings.
@@ -370,8 +380,7 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, d
             if size != legend._fontsize and legend.get_visible():
                 # Handle spacing is fixed when a legend is built, so rebuild it at the new size.
                 labels = [t.get_text() for t in legend.get_texts()]
-                original, original_labels = ax.get_legend_handles_labels()
-                handles = original if original_labels == labels else legend.legend_handles
+                handles = _handles(legend)
                 anchor = legend._bbox_to_anchor  # stored in display units; rebuild from its own coordinates
                 legend = ax.legend(handles, labels, handler_map=legend._custom_handler_map,
                                    title=legend.get_title().get_text() or None, loc=legend._loc,

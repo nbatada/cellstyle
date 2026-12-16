@@ -19,7 +19,7 @@ from .figure import _SLIDE
 from .layout import _correct_axes_layout, _warn_if_clipped
 from adjustText import adjust_text
 from .project import _at_ticks, _hex, _lab, _look, _names, conflicts, group_colours, library_default, project
-from .styling import _destination, _groups, _readable, _save_figure, style_plot
+from .styling import _destination, _groups, _handles, _readable, _save_figure, style_plot
 from .theme import roles, text_sizes
 
 PAPER_MAX_MM = 180  # a two-column figure
@@ -198,6 +198,8 @@ def _numeric_label(text):
 
 def _empty(handle):
     """A legend symbol that draws nothing: seaborn's stand-in before each key's name."""
+    if not hasattr(handle, "get_visible"):
+        return False
     if not handle.get_visible() or (isinstance(handle, PathCollection) and not len(handle.get_sizes())):
         return True
     return hasattr(handle, "get_marker") and handle.get_marker() in ("", " ", "None", None) and handle.get_linestyle() in ("None", "", " ")
@@ -207,7 +209,7 @@ def _keys(legend):
     """The legend as keys: (name, [(symbol, label)]). Seaborn writes each key's name as an entry with an empty
     symbol; a legend title names the only key. A numeric scale keeps its first, middle and last steps: enough to
     read it, and the legend stays small."""
-    entries = list(zip(legend.legend_handles, [t.get_text() for t in legend.get_texts()]))
+    entries = list(zip(_handles(legend), [t.get_text() for t in legend.get_texts()]))
     heads = [i for i, (h, _) in enumerate(entries) if _empty(h)]
     if not heads or heads[0] != 0:
         return [(legend.get_title().get_text(), entries)]
@@ -232,6 +234,7 @@ def _legend_from(legend, figure, layout, **where):
     entries = [line[column] for column in range(width) for line in lines]
     handles = [h for h, _ in entries]
     return figure.legend(handles, [t for _, t in entries], fontsize=size, frameon=False, ncols=width,
+                         handler_map=legend.get_legend_handler_map(),
                          handlelength=_key_length(handles, size), handletextpad=.3, columnspacing=.8, borderaxespad=.2,
                          labelspacing=.2, **where)
 
@@ -247,9 +250,10 @@ def _order_legends(figure):
         order = next((o for o in orders if set(labels) <= set(o)), None)
         if order is None or [l for l in order if l in labels] == labels:
             continue
-        handles = dict(zip(labels, legend.legend_handles))
+        handles = dict(zip(labels, _handles(legend)))
         wanted = [l for l in order if l in labels]
         ax.legend([handles[l] for l in wanted], wanted, title=legend.get_title().get_text() or None, loc=legend._loc,
+                  handler_map=legend.get_legend_handler_map(),
                   bbox_to_anchor=None if legend._bbox_to_anchor is None else legend._bbox_to_anchor._bbox,
                   bbox_transform=None if legend._bbox_to_anchor is None else legend._bbox_to_anchor._transform)
 
@@ -298,7 +302,7 @@ def _place_legend(figure):
     if title:
         legend.get_title().set_text(textwrap.fill(title, max(10, *(len(t.get_text()) for t in legend.get_texts())), break_long_words=False))
     if box.height > .95 * figure.bbox.height:
-        ax.legend(legend.legend_handles, [t.get_text() for t in legend.get_texts()], title=legend.get_title().get_text() or None,
+        ax.legend(_handles(legend), [t.get_text() for t in legend.get_texts()], handler_map=legend.get_legend_handler_map(), title=legend.get_title().get_text() or None,
                   loc=legend._loc, bbox_to_anchor=legend._bbox_to_anchor, fontsize=legend.get_texts()[0].get_fontsize(),
                   frameon=False, handlelength=1, handletextpad=.4, ncols=math.ceil(box.height / (.95 * figure.bbox.height)))
 
