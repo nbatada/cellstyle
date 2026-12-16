@@ -239,7 +239,8 @@ def _names(axis):
 
 
 def _numeric(text):
-    return text.startswith("$\\mathdefault{") or text.replace("\u2212", "-").replace(".", "", 1).lstrip("-").isdigit()
+    # Thousands separators ("10,000", as cellstyle formats counts) still make a number.
+    return text.startswith("$\\mathdefault{") or text.replace("\u2212", "-").replace(",", "").replace(".", "", 1).lstrip("-").isdigit()
 
 
 def _at_ticks(ax, skip=()):

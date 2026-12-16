@@ -198,3 +198,13 @@ def test_reversed_x_axis_keeps_legend():
     ax.invert_xaxis()
     cs.direct_labels(ax)
     assert ax.get_legend() is not None and not ax.texts
+
+
+def test_counts_under_thousands_formatted_numeric_ticks():
+    from matplotlib.ticker import StrMethodFormatter
+    fig, ax = plt.subplots()
+    ax.plot([0, 20000], [1, 0])
+    ax.set_xticks([0, 10000, 20000])
+    ax.xaxis.set_major_formatter(StrMethodFormatter("{x:,.0f}"))
+    cs.counts_under(ax, {0: 100, 10000: 80, 20000: 60})
+    assert {"100", "80", "60"} <= {t.get_text() for t in ax.texts}
