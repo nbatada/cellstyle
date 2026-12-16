@@ -16,7 +16,12 @@ from itertools import combinations
 from pathlib import Path
 
 import numpy as np
+from matplotlib.category import StrCategoryConverter
+from matplotlib.collections import Collection, PathCollection
+from matplotlib.container import BarContainer
 from matplotlib.colors import to_hex, to_rgb, to_rgba_array
+from matplotlib.lines import Line2D
+from matplotlib.patches import Patch
 
 NAME = "cellstyle.json"
 KEYS = {"colors", "order", "names", "abbreviations", "labels"}
@@ -78,6 +83,7 @@ def _hex(colour):
 
 EXPLICIT = ContextVar("cellstyle_explicit_palette", default=False)  # set while a caller's palette= is drawn
 INSIDE_PLOT = ContextVar("cellstyle_inside_plot", default=False)  # cs.plot passes its own resolved palette on
+HIGHLIGHT = ContextVar("cellstyle_highlight", default=False)  # set while cs.plot(highlight=...) draws its grey context
 
 
 def keeps_palette(draw):
@@ -124,46 +130,226 @@ def _look(artist):
     return artist.get_color() if hasattr(artist, "get_color") else artist.get_facecolor()
 
 
-def conflicts(figure):
-    """(axes index, label, colour drawn, colour in the theme) for every labelled artist that breaks the theme."""
-    colors, found = project().get("colors", {}), []
-    for index, ax in enumerate(figure.axes):
-        for handle, label in zip(*ax.get_legend_handles_labels()):
-            if label in colors and _hex(_look(handle)) not in (None, GREY, colors[label]):
-                found.append((index, label, _hex(_look(handle)), colors[label]))
-        for bars in ax.containers:
-            names = [tick.get_text() for tick in ax.get_xticklabels()]
-            if hasattr(bars, "patches") and len(bars.patches) == len(names):
-                found += [(index, name, _hex(patch.get_facecolor()), colors[name]) for name, patch in zip(names, bars.patches)
-                          if name in colors and _hex(patch.get_facecolor()) != colors[name]]
+def _draws_data(handle, ax):
+    """True when a legend handle is itself a mark on ax, not a stand-in drawn only for the legend
+    (seaborn box and violin plots and Scanpy legends are empty or zero-size stand-ins)."""
+    if isinstance(handle, tuple):
+        return any(part is not None and _draws_data(part, ax) for part in handle)
+    if isinstance(handle, Line2D):
+        return handle in ax.lines and len(handle.get_xdata()) > 0
+    if isinstance(handle, PathCollection):
+        return handle in ax.collections and len(handle.get_offsets()) > 0
+    if isinstance(handle, Collection):
+        return handle in ax.collections and len(handle.get_paths()) > 0
+    if isinstance(handle, Patch):
+        box = handle.get_window_extent()
+        return handle in ax.patches and box.width * box.height > 0
+    return False
+
+
+def _colours(artist):
+    """Every colour a mark is filled with: all bars of a bar container, every point of a collection, a line and its
+    markers; for error bars, the data line."""
+    if isinstance(artist, BarContainer):
+        return set().union(*(_colours(patch) for patch in artist.patches))
+    if isinstance(artist, tuple):
+        part = next((part for part in artist if part is not None and part != ()), None)
+        return set() if part is None else _colours(part)
+    if isinstance(artist, Line2D):
+        faces = [artist.get_color()] + ([artist.get_markerfacecolor()] if artist.get_marker() not in ("None", "", " ", None) else [])
+    elif hasattr(artist, "get_facecolor"):
+        faces = artist.get_facecolor()
+    else:
+        return set()
+    return {to_hex(c[:3]) for c in to_rgba_array(faces) if c[-1]}
+
+
+def _names(axis):
+    """(group name, tick position) for each labelled tick: the name the data carries, not the text shown, which
+    may be wrapped, abbreviated or carry n (recorded in axis._cellstyle_shown). Empty for a numeric axis."""
+    shown = getattr(axis, "_cellstyle_shown", None)
+    ticks = [(t.get_text(), p) for t, p in zip(axis.get_ticklabels(), axis.get_ticklocs()) if t.get_text()]
+    # Only an axis of groups names groups: categorical, cellstyle's record, or tick labels that are not all numbers.
+    # Numeric ticks ("0", "1") are coordinates even when a theme names clusters "0" and "1".
+    if shown is None and not isinstance(axis.get_converter() if hasattr(axis, "get_converter") else axis.converter,
+                                        StrCategoryConverter) and all(_numeric(text) for text, _ in ticks):
+        return []
+    return [((shown or {}).get(text, text), p) for text, p in ticks]
+
+
+def _numeric(text):
+    return text.replace("\u2212", "-").replace(".", "", 1).lstrip("-").isdigit()
+
+
+def _at_ticks(ax, skip=()):
+    """{group name on a categorical tick: colours of the filled marks drawn at that tick} (white ignored)."""
+    found = {}
+    for i, axis in enumerate((ax.xaxis, ax.yaxis)):
+        ticks = _names(axis)
+        if not ticks:
+            continue
+        names, positions = [n for n, _ in ticks], np.array([p for _, p in ticks], dtype=float)
+        for name in names:
+            found.setdefault(name, set())
+
+        def add(centres, faces):
+            centres, faces = np.atleast_1d(centres), np.resize(faces, (len(np.atleast_1d(centres)), 4))
+            nearest = abs(centres[:, None] - positions[None, :]).argmin(axis=1)
+            near = (abs(positions[nearest] - centres) < .5) & (faces[:, 3] > 0)
+            for k, rgb in {(k, tuple(f[:3])) for k, f in zip(nearest[near], faces[near])}:
+                if to_hex(rgb) != "#ffffff":
+                    found[names[k]].add(to_hex(rgb))
+        for artist in ax.collections:
+            faces = to_rgba_array(artist.get_facecolor())
+            if not len(faces):
+                continue
+            if isinstance(artist, PathCollection) and artist.get_offset_transform() == ax.transData:
+                offsets = np.asarray(artist.get_offsets(), dtype=float).reshape(-1, 2)
+                if len(offsets):
+                    add(offsets[:, i], faces)
+            else:
+                limits = artist.get_datalim(ax.transData)
+                add((limits.min[i] + limits.max[i]) / 2, faces[:1])
+        for patch in ax.patches:
+            box = patch.get_window_extent().transformed(ax.transData.inverted())
+            if box.width * box.height and patch not in skip:
+                add((box.min[i] + box.max[i]) / 2, to_rgba_array(patch.get_facecolor()))
     return found
 
 
+def _near(colour, colors, limit=15):
+    """Theme names whose colour is this one or a lightened, darkened or desaturated version of it (CIELAB distance
+    below limit; seaborn's default saturation=.75 moves Okabe-Ito colours by about 10)."""
+    lab = _lab(np.array(to_rgb(colour)))
+    return [name for name, theme in colors.items() if np.linalg.norm(_lab(np.array(to_rgb(theme))) - lab) < limit]
+
+
+def _bar_names(ax, colors):
+    """(bar, group name) for unlabelled bars, each named by the tick under its centre, not by drawing order."""
+    ticks, named = _names(ax.xaxis), []
+    if not ticks:
+        return named
+    positions = np.array([p for _, p in ticks], dtype=float)
+    for container in ax.containers:
+        if hasattr(container, "patches") and container.get_label().startswith("_"):
+            for patch in container.patches:
+                box = patch.get_window_extent().transformed(ax.transData.inverted())
+                nearest = np.argmin(abs(positions - (box.x0 + box.x1) / 2))
+                if abs(positions[nearest] - (box.x0 + box.x1) / 2) < .5 and ticks[nearest][0] in colors:
+                    named.append((patch, ticks[nearest][0]))
+    return named
+
+
+def _highlighted(ax):
+    """Grey is context only where cs.plot(highlight=...) drew it; anywhere else it is a colour like any other."""
+    return getattr(ax, "_cellstyle_highlight", False) or HIGHLIGHT.get()
+
+
+def conflicts(figure):
+    """Theme colours as drawn, as (conflicts, unverified). conflicts: (axes index, label, colour drawn, theme colour)
+    for every mark, and every legend symbol shown, of a theme group drawn in another colour (or, for a symbol, in
+    none). unverified: (axes index, label) for theme groups whose marks cannot be read: legend stand-ins with no
+    mark behind them (seaborn box and violin, Scanpy) even when another labelled mark of the group can be read,
+    groups on ticks whose marks carry several colours or none, and theme colours (or desaturated versions) that
+    encode groups no label names. Grey counts as intentional only in cs.plot(highlight=...) panels."""
+    colors, found, unverified, everywhere = project().get("colors", {}), [], [], set()
+    if not colors:
+        return found, unverified
+    context, filled = any(_highlighted(ax) for ax in figure.axes), set()
+
+    def judge(index, label, drawn, grey):
+        wrong = sorted(drawn - {colors[label]} - ({GREY} if grey else set()))
+        if wrong:
+            found.append((index, label, wrong[0], colors[label]))
+        return bool(drawn)
+
+    def shown(index, legend, grey, filled):
+        # A hollow symbol for a group whose marks are filled misreports it as much as a wrong colour.
+        if legend is not None and legend.get_visible():
+            for handle, text in zip(legend.legend_handles, legend.get_texts()):
+                if text.get_text() in colors:
+                    edges = to_rgba_array(handle.get_edgecolor()) if hasattr(handle, "get_edgecolor") else []
+                    strokes = {to_hex(c[:3]) for c in edges if c[-1]}
+                    # Lines and error bars are strokes; only a fillable symbol (patch, marker) can be hollow.
+                    hollow = isinstance(handle, (Patch, PathCollection)) and text.get_text() in filled
+                    drawn = _colours(handle) or ({"none"} if hollow else strokes)
+                    judge(index, text.get_text(), drawn, grey)
+        return [text.get_text() for text in legend.get_texts()] if legend is not None else []
+
+    for index, ax in enumerate(figure.axes):
+        grey, read, marks, unnamed = _highlighted(ax), set(), set(), []
+        handles = [(h, l) for h, l in zip(*ax.get_legend_handles_labels()) if l in colors]
+        proxied = {label for handle, label in handles if not _draws_data(handle, ax)}
+        for handle, label in handles:
+            if _draws_data(handle, ax) and judge(index, label, _colours(handle), grey):
+                read.add(label)
+        for artist in [*ax.collections, *ax.patches]:
+            group = str(getattr(artist, "_cellstyle_group", None))
+            if group in colors and judge(index, group, _colours(artist), grey):
+                marks.add(group)
+        bars = _bar_names(ax, colors)
+        for patch, name in bars:
+            if judge(index, name, _colours(patch), grey):
+                marks.add(name)
+        ambiguous = set()
+        for name, drawn in _at_ticks(ax, skip=[patch for patch, _ in bars]).items():
+            if name in colors:
+                if len(drawn - {GREY}) <= 1 and drawn and judge(index, name, drawn, grey):
+                    marks.add(name)
+                elif len(drawn - {GREY}) > 1:
+                    ambiguous.add(name)
+            elif len(drawn) > 1:
+                unnamed += [n for colour in drawn for n in _near(colour, colors)]
+        # A label is verified by marks cellstyle can attribute, or by labelled marks when no stand-in of it hides
+        # others; marks of several colours at its tick keep it unverified, whatever else reads correctly.
+        verified = (marks | (read - proxied)) - ambiguous
+        # Labels of the source handles count too: a legend merged into the figure must not erase them.
+        legend = [l for _, l in handles] + shown(index, ax.get_legend(), grey, read | marks)
+        ticks = [n for axis in (ax.xaxis, ax.yaxis) for n, _ in _names(axis)]
+        unverified += [(index, label) for label in dict.fromkeys([*legend, *ticks, *unnamed])
+                       if label in colors and label not in verified]
+        everywhere |= verified
+        filled |= read | marks
+    named = {label for _, label in unverified}
+    unverified += [(None, label) for legend in figure.legends for label in shown(None, legend, context, filled)
+                   if label in colors and label not in everywhere | named]
+    return found, unverified
+
+
 def apply_colors(figure):
-    """Give every artist labelled with a theme value its theme colour (legend entries, and bars named by their ticks)."""
+    """Give every mark labelled with a theme value its theme colour (labelled marks, cellstyle group marks, and bars
+    named by the tick under them), and their legend entries with them. A group is repainted only where every one of
+    its marks, in every panel, can be repainted (or already shows the theme colour): a legend stand-in, a group
+    named on ticks, or a panel drawn with an explicit palette= keeps it as drawn everywhere, so panels and legends
+    never disagree. cs.restyle reports what was left."""
     colors = project().get("colors", {})
     if not colors or EXPLICIT.get():
         return
-    explicit = [ax for ax in figure.axes if getattr(ax, "_cellstyle_explicit", False)]
+    plan, blocked = [], set()
     for ax in figure.axes:
-        if ax in explicit:
-            continue
-        for handle, label in zip(*ax.get_legend_handles_labels()):
-            if label in colors and _hex(_look(handle)) != GREY:
-                _paint(handle, colors[label])
-        # Unlabelled artists drawn for one group (PCA points, ellipses) follow that group's colour.
-        for artist in [*ax.collections, *ax.patches]:
-            group = getattr(artist, "_cellstyle_group", None)
-            if group is not None and str(group) in colors:
-                _paint(artist, colors[str(group)])
-        names = [tick.get_text() for tick in ax.get_xticklabels()]
-        for bars in ax.containers:
-            if hasattr(bars, "patches") and len(bars.patches) == len(names) and bars.get_label().startswith("_"):
-                for name, patch in zip(names, bars.patches):
-                    if name in colors:
-                        patch.set_facecolor(colors[name])
-    for legend in [*(ax.get_legend() for ax in figure.axes if ax not in explicit), *figure.legends]:
+        explicit = getattr(ax, "_cellstyle_explicit", False)
+        groups = [(artist, str(artist._cellstyle_group)) for artist in [*ax.collections, *ax.patches]
+                  if str(getattr(artist, "_cellstyle_group", None)) in colors]
+        marks = [] if explicit else groups + _bar_names(ax, colors)
+        handles = [(h, l) for h, l in zip(*ax.get_legend_handles_labels())
+                   if l in colors and not (_highlighted(ax) and _hex(_look(h)) == GREY)]
+        covered = {label for _, label in marks}
+        unsafe = {l for h, l in handles if explicit or not _draws_data(h, ax)} - covered
+        unsafe |= {n for axis in (ax.xaxis, ax.yaxis) for n, _ in _names(axis) if n in colors} - covered
+        at_ticks = _at_ticks(ax)
+        blocked |= {label for label in unsafe if at_ticks.get(label) != {colors[label]}}
+        if not explicit:
+            plan.append((ax, marks, handles))
+    painted = {}
+    for ax, marks, handles in plan:
+        painted[ax] = set()
+        for artist, label in [*marks, *((h, l) for h, l in handles if _draws_data(h, ax) or l in {m for _, m in marks})]:
+            if label not in blocked:
+                _paint(artist, colors[label])
+                painted[ax].add(label)
+    anywhere = set().union(*painted.values())
+    for legend, done in [*((ax.get_legend(), painted[ax]) for ax in painted), *((legend, anywhere) for legend in figure.legends)]:
         if legend is not None and not getattr(legend, "_cellstyle_final", False):
             for handle, text in zip(legend.legend_handles, legend.get_texts()):
-                if text.get_text() in colors and _hex(_look(handle)) != GREY:
+                if text.get_text() in done:
                     _paint(handle, colors[text.get_text()])

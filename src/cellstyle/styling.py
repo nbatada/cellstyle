@@ -15,7 +15,7 @@ import numpy as np
 
 from matplotlib.axes import Axes
 
-from .project import apply_colors, project
+from .project import apply_colors, conflicts, project
 from matplotlib.figure import Figure
 from matplotlib.category import StrCategoryLocator
 from matplotlib.ticker import AutoLocator, FixedLocator, FuncFormatter, LogFormatter, LogLocator, MaxNLocator, ScalarFormatter
@@ -508,5 +508,15 @@ def _artifact_dimensions(path):
 def restyle(figure, **options):
     """Restyle a figure drawn with plain Matplotlib, seaborn or Scanpy, without touching its plotting code:
     the cellstyle look and sizes, readable axis names, fitted labels, placed legends and the project theme's
-    colours for every labelled group. Takes the options of cs.style_plot (size_mm=, output=, labels=, ...)."""
-    return style_plot(figure, **options)
+    colours for every labelled group. Takes the options of cs.style_plot (size_mm=, output=, labels=, ...).
+    A group whose marks cannot be recoloured safely (seaborn box and violin plots, Scanpy) keeps its colours in the
+    data and the legend alike, and is named in a warning."""
+    result = style_plot(figure, **options)
+    found, unverified = conflicts(figure if isinstance(figure, Figure) else figure.figure)
+    left = list(dict.fromkeys([label for _, label, *_ in found] + [label for _, label in unverified]))
+    if left:
+        warnings.warn(f"cs.restyle left {', '.join(left)} in the colours they were drawn in: their marks cannot be "
+                      "recoloured safely or their colours cannot be read, and recolouring the legend alone would "
+                      "misreport the data. Pass the theme colours when plotting (palette=cs.project()['colors']; "
+                      "saturation=1 in seaborn). cs.check(fig) lists them.", UserWarning, stacklevel=2)
+    return result

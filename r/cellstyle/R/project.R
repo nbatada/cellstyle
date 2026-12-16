@@ -29,7 +29,8 @@ scale_color_project <- scale_colour_project
 scale_fill_project <- function(..., path = NULL) .project_scale(ggplot2::scale_fill_manual, path, ...)
 
 # Restyle an existing ggplot: the cellstyle look plus the project theme's colours wherever a mapped
-# colour or fill takes only values the theme names.
+# colour or fill takes only values the theme names. The theme enters as a scale, so the data and the legend
+# change together; a scale with values the theme lacks is left as drawn, with a warning.
 restyle <- function(plot, ..., path = NULL) {
   if (!inherits(plot, "ggplot")) stop("plot must be a ggplot.", call. = FALSE)
   colours <- project_theme(path)$colors
@@ -42,6 +43,10 @@ restyle <- function(plot, ..., path = NULL) {
     }))
     if (length(values) && all(values %in% names(colours)))
       plot <- plot + (if (aesthetic == "colour") scale_colour_project(path = path) else scale_fill_project(path = path))
+    else if (any(values %in% names(colours)))
+      warning("restyle left the ", aesthetic, " scale as drawn: ", paste(setdiff(unique(values), names(colours)), collapse = ", "),
+              " not in cellstyle.json, so ", paste(intersect(unique(values), names(colours)), collapse = ", "),
+              " keep their drawn colours. Add the missing values to cellstyle.json.", call. = FALSE)
   }
   style_plot(plot, ...)
 }

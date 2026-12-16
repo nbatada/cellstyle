@@ -7,7 +7,7 @@ One call gives a figure a careful reviewer would not send back: sized for print,
 ```python
 import cellstyle as cs
 
-ax = cs.plot(df, "treatment", "il6_pg_ml", compare=True, output="il6.pdf")
+ax = cs.plot(df, "treatment", "il6_pg_ml", compare=True, unit="row", output="il6.pdf")  # each row is one mouse
 cs.caption(ax.figure)
 # "Two-sided Welch's t-test with Holm adjustment for 3 comparisons; n = 8, 8 and 8 for Vehicle, Low dose and High dose."
 cs.check(ax.figure)["status"]   # "PASS", or diagnostics that each say how to fix the figure
@@ -15,7 +15,7 @@ cs.check(ax.figure)["status"]   # "PASS", or diagnostics that each say how to fi
 
 ```r
 library(cellstyle)
-p <- compare_groups(replicate_distribution(df, "treatment", "il6_pg_ml"), df, "treatment", "il6_pg_ml")
+p <- compare_groups(replicate_distribution(df, "treatment", "il6_pg_ml"), df, "treatment", "il6_pg_ml", unit = "row")
 figure_caption(p)
 ```
 
@@ -46,8 +46,8 @@ Only want the look? `plt.style.use("cellstyle.manuscript")` in Python, `+ theme_
 
 | You write | You get |
 |---|---|
-| `cs.plot(df, x, y, compare=True)` | Two-sided Welch t-test, Holm-adjusted exact P on brackets, n under each group. `compare="Vehicle"` tests against a reference; `pair="mouse"` gives a paired test; `test="mann-whitney"` on request. |
-| `cs.plot(cells, x, y, compare=True, unit="donor")` | One mean per donor is drawn and tested. Without `unit`, groups of more than 100 observations get no P value and a warning: cells are not replicates. |
+| `cs.plot(df, x, y, compare=True, unit="row")` | Two-sided Welch t-test, Holm-adjusted exact P on brackets, n under each group. `compare="Vehicle"` tests against a reference; `pair="mouse"` gives a paired test; `test="mann-whitney"` on request. |
+| `cs.plot(cells, x, y, compare=True, unit="donor")` | One mean per donor is drawn and tested. Without `unit` (or `pair`) nothing is tested and a warning says why: cellstyle cannot tell cells from donors. `unit="row"` states that each row is an independent replicate. Naming the unit does not make the test right for every design: nested or repeated measures need a model, and with 3 against 3 an exact Mann–Whitney P cannot fall below 0.1. |
 | `cs.plot(df, x, y, fit="linear")` | Line, 95% band, R², P and n in the emptiest corner; slope with its interval in `cs.caption`. `fit="dose-response"` gives a 4PL curve and EC50 with its interval; `corr="spearman"` gives ρ without a line. |
 | `cs.pl.pca(matrix, meta=meta, color="condition", shape="batch")` | `PC1 (42% of variance)` on the axes, equal scaling so distances are honest, samples named when there are 20 or fewer. |
 
@@ -82,7 +82,11 @@ figure gives a value the same colour and order, whoever (or whichever agent) dra
 ```
 
 `cs.restyle(fig)` (R: `restyle(plot)`) applies the look and these colours to a figure that already exists,
-and `cs.check(fig)` reports any group drawn in a colour that breaks the theme.
+and `cs.check(fig)` reports any group drawn in a colour that breaks the theme. Where the marks of a group cannot be
+recoloured safely (seaborn box and violin plots, Scanpy embeddings), `restyle` leaves the data and the legend in their
+drawn colours and names the group in a warning, and `cs.check` lists colours it cannot read under `unverified_colours`
+with status `PARTIAL`, never `PASS`. Pass the theme colours when plotting instead (`palette=cs.project()["colors"]`,
+with `saturation=1` in seaborn).
 
 ## For analysis agents
 

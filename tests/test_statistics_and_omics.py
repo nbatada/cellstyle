@@ -30,7 +30,7 @@ def test_exact_p_and_holm():
 
 
 def test_compare_draws_adjusted_welch_tests_and_n(groups):
-    ax = cs.plot(groups, "arm", "value", compare=True)
+    ax = cs.plot(groups, "arm", "value", compare=True, unit="row")
     table = ax.cellstyle_stats
     a, b = (groups.loc[groups.arm == level, "value"] for level in ("Vehicle", "Low"))
     assert np.isclose(table.p[0], st.ttest_ind(a, b, equal_var=False).pvalue)
@@ -43,7 +43,7 @@ def test_compare_draws_adjusted_welch_tests_and_n(groups):
 
 
 def test_reference_comparisons_and_paired_test(groups):
-    ax = cs.plot(groups, "arm", "value", compare="Vehicle")
+    ax = cs.plot(groups, "arm", "value", compare="Vehicle", unit="row")
     assert list(ax.cellstyle_stats.group_b) == ["Low", "High"]
     plt.close(ax.figure)
     paired = groups.assign(mouse=np.tile(np.arange(6), 3)).query("arm != 'Low'")
@@ -59,9 +59,18 @@ def test_cells_are_not_replicates_without_unit():
     cells = pd.DataFrame({"condition": np.repeat(["Control", "Treated"], 600), "donor": np.tile(np.repeat(list("abcd"), 150), 2),
                           "score": rng.normal(0, 1, 1200)})
     cells["donor"] = cells["condition"].str[0] + cells["donor"]
-    with pytest.warns(UserWarning, match="independent replicates"):
+    with pytest.warns(UserWarning, match="replicate of condition is not stated"):
         ax = cs.plot(cells, "condition", "score", compare=True)
     assert not any(text.get_text().startswith("P") for text in ax.texts)
+    plt.close(ax.figure)
+    # 3 donors x 10 cells per arm: few enough rows to look like replicates, still no test without unit=.
+    few = cells.groupby("donor").head(10).query("donor.str[1] != 'd'")
+    with pytest.warns(UserWarning, match="not stated"):
+        ax = cs.plot(few, "condition", "score", compare=True)
+    assert not hasattr(ax, "cellstyle_stats") and not any(text.get_text().startswith("P") for text in ax.texts)
+    plt.close(ax.figure)
+    with pytest.warns(UserWarning, match='although unit="row"'):
+        ax = cs.plot(cells, "condition", "score", compare=True, unit="row")
     plt.close(ax.figure)
     ax = cs.plot(cells, "condition", "score", compare=True, unit="donor")
     assert list(ax.cellstyle_stats[["n_a", "n_b"]].iloc[0]) == [4, 4]
@@ -72,7 +81,7 @@ def test_cells_are_not_replicates_without_unit():
 
 def test_fewer_than_three_replicates_are_not_tested(groups):
     with pytest.warns(UserWarning, match="fewer than three"):
-        ax = cs.plot(groups.groupby("arm", observed=True).head(2), "arm", "value", compare=True)
+        ax = cs.plot(groups.groupby("arm", observed=True).head(2), "arm", "value", compare=True, unit="row")
     assert ax.cellstyle_stats.empty
     plt.close(ax.figure)
 
@@ -178,7 +187,7 @@ def test_dotplot_summarises_anndata_with_marker_groups():
 def test_constant_groups_are_skipped_and_density_plots_keep_requested_statistics():
     flat = pd.DataFrame({"arm": np.repeat(["A", "B"], 3), "value": 0.0})
     with pytest.warns(UserWarning, match="do not vary"):
-        ax = cs.plot(flat, "arm", "value", compare=True)
+        ax = cs.plot(flat, "arm", "value", compare=True, unit="row")
     assert ax.cellstyle_stats.empty
     plt.close(ax.figure)
     same = pd.DataFrame({"arm": np.repeat(["A", "B"], 4), "donor": list("abcd") * 2, "value": [1.0, 2, 3, 4] * 2})
@@ -209,7 +218,7 @@ def test_shared_log_axes_with_brackets_keep_log_ticks():
     for ax, scale in zip(axes.values(), (1, 30)):
         data = pd.DataFrame({"g": np.repeat(["a", "b"], 6), "v": 10 ** rng.normal(1, .3, 12) * scale})
         ax.set_yscale("log")
-        cs.plot(data, "g", "v", ax=ax, compare=True)
+        cs.plot(data, "g", "v", ax=ax, compare=True, unit="row")
     cs.style_plot(fig)
     ticks = axes["a"].get_yticks()
     assert np.allclose(np.log10(ticks), np.round(np.log10(ticks)))
@@ -249,7 +258,7 @@ def test_compare_counts_only_measured_replicates():
     data = pd.DataFrame({"g": np.repeat(["a", "b"], 5), "v": [1, 2, 3, 4, np.nan, 5, 6, 7, 8, 9.]})
     fig, ax = plt.subplots()
     cs.plot(data.dropna(), "g", "v", ax=ax)
-    table = cs.compare(ax, data, "g", "v")
+    table = cs.compare(ax, data, "g", "v", unit="row")
     assert {table.n_a[0], table.n_b[0]} == {4, 5} and np.isfinite(table.p[0])
     plt.close(fig)
 
@@ -395,10 +404,91 @@ def test_check_flags_and_restyle_fixes_colours_that_break_the_theme(response_the
         ax.plot([0, 1], [0, 1], label=name)
     ax.bar(["PR", "PD"], [3, 1])
     ax.legend()
-    assert sum(d["code"] == "THEME_COLOUR_CONFLICT" for d in cs.check(fig)["diagnostics"]) == 5
+    # 3 lines, their 3 legend symbols and 2 bars
+    assert sum(d["code"] == "THEME_COLOUR_CONFLICT" for d in cs.check(fig)["diagnostics"]) == 8
     cs.restyle(fig)
-    assert not [d for d in cs.check(fig)["diagnostics"] if d["code"] == "THEME_COLOUR_CONFLICT"]
+    report = cs.check(fig)
+    assert not [d for d in report["diagnostics"] if d["code"] == "THEME_COLOUR_CONFLICT"] and report["status"] == "PASS"
     assert matplotlib.colors.to_hex(ax.get_legend().legend_handles[0].get_color()) == "#009e73"
+    plt.close(fig)
+
+
+def _faces(ax):
+    return {matplotlib.colors.to_hex(c) for artist in ax.collections for c in artist.get_facecolor()} | {
+        matplotlib.colors.to_hex(p.get_facecolor()) for p in ax.patches if p.get_window_extent().width}
+
+
+@pytest.mark.parametrize("kind", ["boxplot", "violinplot"])
+def test_restyle_never_repaints_a_legend_without_its_seaborn_marks(response_theme, kind):
+    sns = pytest.importorskip("seaborn")
+    data = pd.DataFrame({"arm": np.repeat(["PR", "SD", "PD"], 20), "g": np.tile(["a", "b"], 30),
+                         "y": np.random.default_rng(0).normal(size=60)})
+    fig, ax = plt.subplots()
+    getattr(sns, kind)(data, x="g", y="y", hue="arm", ax=ax)
+    before = _faces(ax)
+    with pytest.warns(UserWarning, match="cs.restyle left PR, SD, PD"):
+        cs.restyle(fig)
+    legend = {matplotlib.colors.to_hex(h.get_facecolor()) for h in ax.get_legend().legend_handles}
+    assert _faces(ax) == before and legend <= before and not legend & {"#009e73", "#cc79a7", "#e69f00"}
+    assert cs.check(fig)["status"] != "PASS"
+    plt.close(fig)
+
+
+def test_restyle_never_repaints_a_scanpy_legend_without_its_points(response_theme):
+    sc = pytest.importorskip("scanpy")
+    import anndata
+    rng = np.random.default_rng(0)
+    adata = anndata.AnnData(rng.normal(size=(60, 3)))
+    adata.obs["arm"] = pd.Categorical(np.repeat(["PR", "SD", "PD"], 20))
+    adata.obsm["X_umap"] = rng.normal(size=(60, 2))
+    ax = sc.pl.umap(adata, color="arm", show=False)
+    before = _faces(ax)
+    with pytest.warns(UserWarning, match="cs.restyle left"):
+        cs.restyle(ax.figure)
+    legend = {matplotlib.colors.to_hex(h.get_facecolor()[0]) for h in ax.get_legend().legend_handles}
+    assert _faces(ax) == before and legend <= before
+    assert cs.check(ax.figure)["status"] != "PASS"
+    plt.close(ax.figure)
+
+
+def test_merged_panel_legends_keep_unverified_scanpy_groups(response_theme):
+    sc = pytest.importorskip("scanpy")
+    import anndata
+    rng = np.random.default_rng(0)
+    adata = anndata.AnnData(rng.normal(size=(60, 3)))
+    adata.obs["arm"] = pd.Categorical(np.repeat(["PR", "SD", "PD"], 20))
+    adata.uns["arm_colors"] = ["#e69f00", "#009e73", "#cc79a7"]  # theme colours on Scanpy's empty legend stand-ins
+    adata.obsm["X_umap"] = rng.normal(size=(60, 2))
+    fig, axes = plt.subplots(1, 2)
+    for ax in axes:
+        sc.pl.umap(adata, color="arm", ax=ax, show=False)
+    with pytest.warns(UserWarning, match="cs.restyle left"):
+        cs.restyle(fig)
+    report = cs.check(fig)
+    assert fig.legends and report["status"] == "PARTIAL" and {c["label"] for c in report["unverified_colours"]} == {"PR", "SD", "PD"}
+    plt.close(fig)
+
+
+def test_check_never_passes_theme_colours_it_cannot_read_or_that_differ(response_theme):
+    sns = pytest.importorskip("seaborn")
+    data = pd.DataFrame({"arm": np.repeat(["PR", "SD", "PD"], 20), "g": np.tile(["a", "b"], 30),
+                         "y": np.random.default_rng(0).normal(size=60)})
+    theme = cs.project()["colors"]
+    fig, ax = plt.subplots()
+    sns.boxplot(data, x="arm", y="y", hue="arm", palette=theme, saturation=1, ax=ax)
+    assert cs.check(fig)["status"] == "PASS"
+    ax.patches[0].set_facecolor("black")  # one box repainted after drawing with the right palette
+    report = cs.check(fig)
+    assert report["status"] == "WARN" and '"PR" is drawn in #000000' in report["diagnostics"][0]["message"]
+    plt.close(fig)
+    fig, ax = plt.subplots()
+    sns.boxplot(data, x="arm", y="y", hue="arm", palette=theme, ax=ax)  # seaborn's saturation=.75 changes the colours
+    assert sum(d["code"] == "THEME_COLOUR_CONFLICT" for d in cs.check(fig)["diagnostics"]) == 3
+    plt.close(fig)
+    fig, ax = plt.subplots()
+    sns.boxplot(data, x="g", y="y", hue="arm", palette=theme, saturation=1, ax=ax)  # legend stand-ins only
+    report = cs.check(fig)
+    assert report["status"] == "PARTIAL" and [c["label"] for c in report["unverified_colours"]] == ["PR", "SD", "PD"]
     plt.close(fig)
 
 
@@ -432,7 +522,7 @@ def test_fit_and_correlation_keep_both_tables_and_guard_log_and_inverted_axes():
     ax.scatter(data.g, data.v)
     ax.invert_yaxis()
     with pytest.raises(ValueError, match="upright"):
-        cs.compare(ax, data, "g", "v")
+        cs.compare(ax, data, "g", "v", unit="row")
     plt.close(fig)
 
 
@@ -440,8 +530,9 @@ def test_theme_handles_error_bars_and_keeps_highlight_grey(response_theme):
     fig, ax = plt.subplots()
     ax.errorbar([0, 1], [1, 2], yerr=.2, label="PR")
     assert [d["code"] for d in cs.check(fig)["diagnostics"]].count("THEME_COLOUR_CONFLICT") == 1
+    ax.legend()  # an error-bar legend symbol is strokes (a LineCollection), never "hollow"
     cs.restyle(fig)
-    assert matplotlib.colors.to_hex(ax.lines[0].get_color()) == "#009e73"
+    assert matplotlib.colors.to_hex(ax.lines[0].get_color()) == "#009e73" and cs.check(fig)["status"] == "PASS"
     plt.close(fig)
     rng = np.random.default_rng(0)
     data = pd.DataFrame({"x": rng.normal(size=30), "y": rng.normal(size=30), "response": np.tile(["PR", "SD", "PD"], 10)})
@@ -492,7 +583,7 @@ def test_compare_finds_groups_whose_names_hold_line_breaks_or_were_wrapped():
     for names in (["Control\n(day 1)", "Treated\n(day 1)"],
                   ["Vehicle control after one week", "Treated with compound after one week"]):
         frame = pd.DataFrame({"group": np.repeat(names, 6), "value": rng.normal(0, 1, 12)})
-        ax = cs.plot(frame, x="group", y="value", compare=True)
+        ax = cs.plot(frame, x="group", y="value", compare=True, unit="row")
         assert set(ax.cellstyle_stats[["group_a", "group_b"]].iloc[0]) == set(names)
         plt.close(ax.figure)
 
@@ -553,7 +644,7 @@ def test_rotated_group_labels_keep_their_counts():
     names = ["Control", "Low dose", "Mid dose", "High dose", "Recovery", "Washout", "Vehicle", "Naive"]
     data = pd.DataFrame({"g": pd.Categorical(np.repeat(names, 6), names), "v": np.random.default_rng(0).normal(0, 1, 48)})
     fig, ax = cs.figure((60, 50))
-    cs.plot(data, "g", "v", ax=ax, compare="Control")
+    cs.plot(data, "g", "v", ax=ax, compare="Control", unit="row")
     cs.style_plot(fig)
     fig.canvas.draw()
     assert all("n = 6" in tick.get_text() for tick in ax.get_xticklabels())
@@ -610,17 +701,17 @@ def test_crowded_examples_have_no_overlapping_text():
     frame = lambda names, n: pd.DataFrame({"group": np.repeat(names, n), "Value": rng.normal(0, 1, n * len(names)) + np.repeat(np.arange(len(names)), n)})
     x = rng.normal(5, 2, 60)
     scatter = pd.DataFrame({"IFNG score": x, "CXCL9 (log2 TPM)": 1.2 * x + rng.normal(0, 1.5, 60)})
-    figures = [cs.plot(frame(["PR", "SD", "PD"], 8), "group", "Value", compare=True).figure,
-               cs.plot(frame(["A", "B", "C", "D"], 10), "group", "Value", compare=True).figure,
+    figures = [cs.plot(frame(["PR", "SD", "PD"], 8), "group", "Value", compare=True, unit="row").figure,
+               cs.plot(frame(["A", "B", "C", "D"], 10), "group", "Value", compare=True, unit="row").figure,
                cs.plot(scatter, "IFNG score", "CXCL9 (log2 TPM)", fit="linear", corr="spearman").figure]
     fig, axes = cs.panels("abcd", size=(183, 55))
-    cs.plot(frame(["PR", "SD", "PD"], 8), "group", "Value", ax=axes["a"], compare=True)
-    cs.plot(frame(["Vehicle", "Drug"], 8), "group", "Value", ax=axes["b"], compare=True)
+    cs.plot(frame(["PR", "SD", "PD"], 8), "group", "Value", ax=axes["a"], compare=True, unit="row")
+    cs.plot(frame(["Vehicle", "Drug"], 8), "group", "Value", ax=axes["b"], compare=True, unit="row")
     cs.plot(scatter, "IFNG score", "CXCL9 (log2 TPM)", ax=axes["c"], fit="linear")
     cs.plot(frame(["CD4 T", "CD8 T", "NK", "B", "Monocyte", "DC", "Treg"], 6), "group", "Value", ax=axes["d"])
     cs.style_plot(fig)
     fig2, ax = cs.figure("slide-half")
-    cs.plot(frame(["PR", "SD", "PD"], 8), "group", "Value", ax=ax, compare=True)
+    cs.plot(frame(["PR", "SD", "PD"], 8), "group", "Value", ax=ax, compare=True, unit="row")
     cs.style_plot(fig2)
     for figure in [*figures, fig, fig2]:
         codes = {item["code"] for item in cs.check(figure)["diagnostics"]}
@@ -642,7 +733,7 @@ def test_shared_ticks_reach_the_tallest_panel_and_nested_pairs_use_unit_means():
     rng = np.random.default_rng(4)
     small = pd.DataFrame({"g": np.repeat(["a", "b"], 6), "Signal": rng.uniform(2, 10, 12)})
     fig, axes = cs.panels("ab", size=(120, 50))
-    cs.plot(small, "g", "Signal", ax=axes["a"], compare=True)
+    cs.plot(small, "g", "Signal", ax=axes["a"], compare=True, unit="row")
     axes["b"].plot([0, 1], [0, 100])
     axes["b"].set_ylabel("Signal")
     cs.style_plot(fig)
@@ -710,7 +801,7 @@ def test_group_axis_titles_are_hidden_unless_asked_for():
 def test_compare_keeps_the_explicit_palette():
     from matplotlib.colors import to_hex
     data = pd.DataFrame({"arm": np.repeat(["T", "C"], 6), "score": np.r_[np.linspace(2, 3, 6), np.linspace(6, 7, 6)]})
-    ax = cs.plot(data, "arm", "score", palette={"T": "#a100ff", "C": "#245577"}, compare=True)
+    ax = cs.plot(data, "arm", "score", palette={"T": "#a100ff", "C": "#245577"}, compare=True, unit="row")
     assert {"#a100ff", "#245577"} <= {to_hex(color) for points in ax.collections for color in points.get_facecolors()}
     plt.close(ax.figure)
     ax = cs.plot(data, "arm", "score", palette={"T": "#a100ff", "C": "#245577"}, highlight=["T"])
@@ -755,7 +846,7 @@ def test_shared_log_panels_get_ticks_across_every_decade():
     for ax, scale in zip(axes.values(), (1, 1e4)):
         data = pd.DataFrame({"arm": np.repeat(["A", "B"], 6), "Titre": scale * np.r_[rng.uniform(1, 5, 6), rng.uniform(20, 90, 6)]})
         ax.set_yscale("log")
-        cs.plot(data, "arm", "Titre", compare=True, ax=ax)
+        cs.plot(data, "arm", "Titre", compare=True, unit="row", ax=ax)
     cs.style_plot(fig)
     ticks = axes["a"].get_yticks()
     assert list(ticks) == list(axes["b"].get_yticks()) and ticks.min() <= 10 and ticks.max() >= 1e5
@@ -845,11 +936,11 @@ def test_stacked_panels_with_fixed_ticks_are_labelled_across_the_shared_range():
 
 def test_compare_on_many_numeric_doses_draws_the_comparison():
     data = pd.DataFrame({"dose": np.repeat(np.arange(10.0), 3), "response": np.arange(30.0)})
-    ax = cs.plot(data, "dose", "response", compare=0.0, palette={dose: "#000000" for dose in np.arange(10.0)})
+    ax = cs.plot(data, "dose", "response", compare=0.0, unit="row", palette={dose: "#000000" for dose in np.arange(10.0)})
     assert len(ax.cellstyle_stats) == 9
     plt.close(ax.figure)
     with pytest.raises(ValueError, match="choose one"):
-        cs.plot(data, "dose", "response", compare=True, fit="linear")
+        cs.plot(data, "dose", "response", compare=True, unit="row", fit="linear")
 
 
 def test_side_by_side_panels_with_fixed_ticks_are_labelled_across_the_shared_range():
@@ -893,3 +984,207 @@ def test_pca_scaled_drops_constant_features():
     assert "z" not in ax.cellstyle_pca["loadings"].index and np.isfinite(ax.cellstyle_pca["loadings"]).all().all()
     assert "1 constant features dropped" in cs.caption(ax.figure)
     plt.close(ax.figure)
+
+
+@pytest.fixture
+def arm_theme(tmp_path, monkeypatch):
+    (tmp_path / "cellstyle.json").write_text(json.dumps({"colors": {"Treated": "#009E73", "Control": "#CC79A7"}}))
+    monkeypatch.chdir(tmp_path)
+
+
+def test_check_reads_groups_behind_annotated_and_wrapped_ticks(arm_theme):
+    rng = np.random.default_rng(0)
+    cells = pd.DataFrame({"arm": np.repeat(["Treated", "Control"], 30), "donor": np.repeat(list("abcdef"), 10),
+                          "y": rng.normal(size=60)})
+    ax = cs.plot(cells, "arm", "y", compare=True, unit="donor")
+    assert "Treated\nn = 3" in [t.get_text() for t in ax.get_xticklabels()] and cs.check(ax.figure)["status"] == "PASS"
+    next(c for c in ax.collections if len(c.get_offsets()) > 1).set_facecolor("black")
+    assert cs.check(ax.figure)["status"] == "WARN"
+    plt.close(ax.figure)
+    fig, ax = plt.subplots()
+    ax.bar(["Treated", "Control"], [1, 2], color=["#009E73", "#000000"])
+    ax.set_xticks([0, 1], ["Treat-\ned", "Ctrl"])
+    ax.xaxis._cellstyle_shown = {"Treat-\ned": "Treated", "Ctrl": "Control"}  # as labelfit records a wrapped or short name
+    assert [d for d in cs.check(fig)["diagnostics"] if d["code"] == "THEME_COLOUR_CONFLICT"][0]["message"].startswith('"Control"')
+    plt.close(fig)
+
+
+def test_check_reads_the_legend_symbols_shown(arm_theme):
+    fig, ax = plt.subplots()
+    ax.scatter([1, 2], [1, 2], label="Treated", color="#009E73")
+    legend = ax.legend(loc="upper left")
+    assert cs.check(fig)["status"] == "PASS"
+    legend.legend_handles[0].set_facecolor("black")
+    assert cs.check(fig)["status"] == "WARN"
+    plt.close(fig)
+
+
+def test_check_reads_every_bar_of_a_labelled_container(arm_theme):
+    fig, ax = plt.subplots()
+    bars = ax.bar(["x", "y", "z"], [1, 2, 3], color="#009E73", label="Treated")
+    ax.legend()
+    assert cs.check(fig)["status"] == "PASS"
+    bars.patches[1].set_facecolor("black")
+    assert cs.check(fig)["status"] == "WARN"
+    plt.close(fig)
+
+
+def test_dodged_theme_colours_without_names_are_unverified(response_theme):
+    sns = pytest.importorskip("seaborn")
+    data = pd.DataFrame({"arm": np.repeat(["PR", "SD", "PD"], 20), "g": np.tile(["a", "b"], 30),
+                         "y": np.random.default_rng(0).normal(size=60)})
+    fig, ax = plt.subplots()
+    sns.boxplot(data, x="g", y="y", hue="arm", palette=cs.project()["colors"], saturation=1, legend=False, ax=ax)
+    ax.patches[0].set_facecolor("black")
+    report = cs.check(fig)
+    assert report["status"] == "PARTIAL" and {c["label"] for c in report["unverified_colours"]} == {"PR", "SD", "PD"}
+    plt.close(fig)
+
+
+def test_restyle_leaves_a_shared_identity_unless_every_panel_can_follow(response_theme):
+    sns = pytest.importorskip("seaborn")
+    rng = np.random.default_rng(0)
+    data = pd.DataFrame({"arm": np.repeat(["PR", "SD", "PD"], 20), "g": np.tile(["a", "b"], 30), "y": rng.normal(size=60)})
+    original = {"PR": "#1f77b4", "SD": "#ff7f0e", "PD": "#2ca02c"}
+    fig, (boxes, lines) = plt.subplots(1, 2)
+    sns.boxplot(data, x="g", y="y", hue="arm", palette=original, saturation=1, ax=boxes)
+    for name, colour in original.items():
+        lines.plot([0, 1], rng.normal(size=2), color=colour, label=name)
+    handles, labels = boxes.get_legend_handles_labels()
+    boxes.get_legend().remove()
+    fig.legend(handles, labels)
+    with pytest.warns(UserWarning, match="cs.restyle left"):
+        cs.restyle(fig)
+    hexes = matplotlib.colors.to_hex
+    assert [hexes(line.get_color()) for line in lines.lines] == list(original.values())
+    assert [hexes(h.get_facecolor()) for h in fig.legends[0].legend_handles] == list(original.values())
+    assert cs.check(fig)["status"] == "WARN"
+    plt.close(fig)
+
+
+def test_highlight_keeps_the_theme_colour(response_theme):
+    data = pd.DataFrame({"arm": np.repeat(["PR", "SD", "PD"], 8), "y": np.random.default_rng(0).normal(size=24)})
+    ax = cs.plot(data, "arm", "y", highlight=["PR"])
+    assert cs.check(ax.figure)["status"] == "PASS"
+    plt.close(ax.figure)
+
+
+def test_numeric_ticks_are_coordinates_not_theme_clusters(tmp_path, monkeypatch):
+    (tmp_path / "cellstyle.json").write_text(json.dumps({"colors": {"0": "#009E73", "1": "#CC79A7"}}))
+    monkeypatch.chdir(tmp_path)
+    rng = np.random.default_rng(0)
+    fig, (scatter, series) = plt.subplots(1, 2)
+    scatter.scatter(rng.uniform(0, 1, 50), rng.uniform(0, 1, 50), color="#444444")
+    scatter.set_xticks([0, 1])
+    for name in ("0", "1"):
+        series.plot([0, 1], rng.normal(size=2), label=name)
+    series.legend()
+    assert not cs.check(fig)["unverified_colours"]
+    cs.restyle(fig)
+    assert [matplotlib.colors.to_hex(line.get_color()) for line in series.lines] == ["#009e73", "#cc79a7"]
+    assert cs.check(fig)["status"] == "PASS"
+    plt.close(fig)
+
+
+def test_names_set_with_set_xticks_are_groups(response_theme):
+    fig, ax = plt.subplots()
+    ax.bar([0, 1], [1, 2])
+    ax.set_xticks([0, 1], ["PR", "SD"])
+    assert sum(d["code"] == "THEME_COLOUR_CONFLICT" for d in cs.check(fig)["diagnostics"]) == 2
+    plt.close(fig)
+
+
+@pytest.fixture
+def ab_theme(tmp_path, monkeypatch):
+    (tmp_path / "cellstyle.json").write_text(json.dumps({"colors": {"A": "#009e73", "B": "#cc79a7"}}))
+    monkeypatch.chdir(tmp_path)
+
+
+def test_restyle_leaves_a_group_whose_boxes_cannot_follow_its_line(ab_theme):
+    sns = pytest.importorskip("seaborn")
+    fig, ax = plt.subplots()
+    sns.boxplot(x=["x"] * 4 + ["y"] * 4, y=[1, 4, 2, 3, 3, 6, 4, 5], hue=["A"] * 8, palette={"A": "#112233"},
+                saturation=1, legend=True, ax=ax)
+    ax.plot([0, 1], [2.5, 4.5], color="#112233", label="A")
+    with pytest.warns(UserWarning, match="cs.restyle left A"):
+        cs.restyle(fig)
+    assert matplotlib.colors.to_hex(ax.lines[-1].get_color()) == "#112233"
+    assert matplotlib.colors.to_hex(ax.get_legend().legend_handles[0].get_facecolor()) == "#112233"
+    assert cs.check(fig)["status"] == "WARN"
+    plt.close(fig)
+
+
+@pytest.mark.parametrize("symbol", ["#bdbdbd", "none"])
+def test_grey_or_hollow_legend_symbols_are_conflicts_outside_highlight(ab_theme, symbol):
+    fig, ax = plt.subplots()
+    ax.scatter([1, 2], [1, 2], color="#009e73", label="A")
+    ax.legend().legend_handles[0].set_facecolor(symbol)
+    assert cs.check(fig)["status"] == "WARN"
+    plt.close(fig)
+    fig, ax = plt.subplots()
+    bars = ax.bar(["x", "y", "z"], [1, 2, 3], color="#009e73", label="A")
+    bars.patches[1].set_facecolor("#bdbdbd")
+    ax.legend()
+    assert cs.check(fig)["status"] == "WARN"
+    plt.close(fig)
+
+
+@pytest.mark.parametrize("groups", [["x", "y"], ["0", "1"]])
+@pytest.mark.parametrize("saturation", [1, .75])
+def test_unnamed_dodged_theme_colours_are_unverified(ab_theme, groups, saturation):
+    sns = pytest.importorskip("seaborn")
+    data = pd.DataFrame({"g": np.tile(groups, 20), "arm": np.repeat(["A", "B"], 20),
+                         "y": np.random.default_rng(0).normal(size=40)})
+    fig, ax = plt.subplots()
+    sns.boxplot(data=data, x="g", y="y", hue="arm", palette=cs.project()["colors"], saturation=saturation,
+                legend=False, ax=ax)
+    ax.patches[0].set_facecolor("black")
+    report = cs.check(fig)
+    assert report["status"] == "PARTIAL" and {c["label"] for c in report["unverified_colours"]} == {"A", "B"}
+    plt.close(fig)
+
+
+def test_shared_legend_keeps_an_explicit_palette(ab_theme):
+    rng = np.random.default_rng(0)
+    palette = {"A": "#1f77b4", "B": "#ff7f0e"}
+    fig, (explicit, other) = plt.subplots(1, 2)
+    cs.plot(pd.DataFrame({"arm": np.repeat(["A", "B"], 8), "y": rng.normal(size=16)}), "arm", "y", palette=palette, ax=explicit)
+    for name, colour in palette.items():
+        other.scatter(rng.normal(size=3), rng.normal(size=3), color=colour, label=name)
+    fig.legend([matplotlib.patches.Patch(color=c) for c in palette.values()], list(palette))
+    with pytest.warns(UserWarning, match="cs.restyle left"):
+        cs.restyle(fig)
+    hexes = matplotlib.colors.to_hex
+    assert [hexes(c.get_facecolor()[0]) for c in other.collections] == list(palette.values())
+    assert [hexes(h.get_facecolor()) for h in fig.legends[0].legend_handles] == list(palette.values())
+    plt.close(fig)
+
+
+def test_restyle_names_bars_by_the_tick_under_them(ab_theme):
+    fig, ax = plt.subplots()
+    ax.bar([1, 0], [2, 1], color=["#cc79a7", "#009e73"])
+    ax.set_xticks([0, 1], ["A", "B"])
+    assert cs.check(fig)["status"] == "PASS"
+    cs.restyle(fig)
+    assert cs.check(fig)["status"] == "PASS"
+    assert [matplotlib.colors.to_hex(p.get_facecolor()) for p in ax.patches] == ["#cc79a7", "#009e73"]
+    plt.close(fig)
+
+
+def test_unit_row_is_refused_when_a_row_column_exists():
+    data = pd.DataFrame({"arm": ["A"] * 6 + ["B"] * 6, "y": [1, 2, 4, 6, 8, 9, 2, 5, 4, 10, 9, 13.]})
+    ax = cs.plot(data, "arm", "y", compare=True, unit="row")
+    assert list(ax.cellstyle_stats[["n_a", "n_b"]].iloc[0]) == [6, 6]
+    plt.close(ax.figure)
+    with pytest.raises(ValueError, match='column named "row"'):
+        cs.plot(data.assign(row=[1, 1, 2, 2, 3, 3] * 2), "arm", "y", compare=True, unit="row")
+    plt.close("all")
+
+
+def test_a_readable_labelled_point_does_not_hide_a_wrong_bar(ab_theme):
+    fig, ax = plt.subplots()
+    ax.bar(["A", "B"], [1, 2], color=["#000000", "#cc79a7"])
+    ax.scatter(["A"], [1.5], color="#009e73", label="A")
+    report = cs.check(fig)
+    assert report["status"] == "WARN" and any('"A" is drawn in #000000' in d["message"] for d in report["diagnostics"])
+    plt.close(fig)

@@ -12,13 +12,15 @@ Every plotting verb takes (data, x, y, ...), an optional ax=, and output="file.p
 3. Before reporting a figure, run report = cs.check(fig). If report["status"] == "WARN", apply each
    diagnostic's message and check again. Never report a figure with unresolved diagnostics without listing them.
 4. When anything was tested or fitted, put cs.caption(fig) in the figure legend verbatim.
-5. P values need independent replicates. Cells, pixels and reads are not replicates: pass unit="donor" (or the
-   column that names the animal, patient or culture). If there is no such column, do not show P values.
+5. P values need independent replicates. compare= tests nothing until unit= or pair= states them. Cells, pixels and
+   reads are not replicates: pass unit="donor" (or the column that names the animal, patient or culture);
+   unit="row" only when each row is one. If there is no such column, do not show P values. unit= does not make
+   the test right for nested or repeated designs.
 
 6. If the project has a cellstyle.json (found from the working directory), never pass colours or orders for the
    values it names: they are applied for you. To add a recurring category, add it to that file, not to the code.
 7. For a figure that already exists (Matplotlib, seaborn, Scanpy), call cs.restyle(fig, output=...) instead of
-   rewriting it.
+   rewriting it. It does not recolour seaborn box/violin or Scanpy groups (it warns): pass palette= when plotting.
 
 ## Project theme (cellstyle.json, shared by Python and R)
 {"colors": {"PR": "#009E73", "SD": "#CC79A7", "PD": "#E69F00"},      value -> colour, in every figure
@@ -26,12 +28,13 @@ Every plotting verb takes (data, x, y, ...), an optional ax=, and output="file.p
  "names": {"pfs_months": "Progression-free survival (months)"},      column -> axis label
  "abbreviations": {"tumour-infiltrating lymphocytes": "TIL"},        used when a label must shrink
  "labels": "short"}                                                  "short" | "full" | "lineage"
-cs.check(fig) reports THEME_COLOUR_CONFLICT when a labelled group is not in its theme colour.
+cs.check(fig) reports THEME_COLOUR_CONFLICT when a labelled group is not in its theme colour, and lists colours it
+cannot read in unverified_colours (status PARTIAL, never PASS).
 
 ## Verbs
 cs.plot(df, x, y, hue=, pair=, compare=, unit=, fit=, corr=, highlight=)
     groups -> points, box or violin by group size; two numeric columns -> scatter or density.
-    compare=True | "reference level" | [(a, b), ...] -> Welch t-test (paired t with pair=), Holm-adjusted exact P, n.
+    compare=True | "reference level" | [(a, b), ...] with unit= or pair= -> Welch t-test (paired t with pair=), Holm-adjusted exact P, n.
     fit="linear" -> line, 95% band, R2, P, n.  fit="dose-response" -> 4PL curve, EC50 with 95% CI.
 cs.pl.pca(samples_by_features, meta=, color=, shape=)   variance share on the axes, equal scaling
 cs.pl.heatmap(matrix, zscore="rows", col_annot=, row_annot=, split=, row_split=, cluster=True, label_rows=[...])

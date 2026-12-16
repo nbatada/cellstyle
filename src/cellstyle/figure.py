@@ -149,7 +149,9 @@ def _palette(levels, highlight, palette=None):
     missing = [level for level in highlight if level not in list(levels)]
     if missing:
         raise ValueError(f"highlight names levels that are not in the data: {missing}")
-    colors = dict(zip(highlight, editorial_vivid(len(highlight))))
+    # Highlighted groups keep their project theme colour; only groups the theme does not name take a vivid one.
+    known = project().get("colors", {})
+    colors = {level: known.get(str(level)) or colour for level, colour in zip(highlight, editorial_vivid(len(highlight)))}
     return {level: colors.get(level, "#BDBDBD") for level in levels}
 
 
@@ -165,21 +167,25 @@ def plot(data, x, y, *, hue=None, pair=None, palette=None, highlight=None, compa
     median (categorical dtype keeps its order); long or many group names put the groups on the y axis.
     highlight: levels (of hue, else of x) drawn in colour against grey, to show the comparison that matters.
     compare: True, a reference level or a list of (a, b) pairs: brackets with exact Holm-adjusted P and n per
-    group (cs.compare). unit: the column naming the independent replicate (donor, mouse); one mean per unit is
-    drawn and tested. fit: "linear" (R², P, n) or "dose-response" (EC50); corr: "spearman" or "pearson".
+    group (cs.compare), only once unit= or pair= states the independent replicate. unit: the column naming the
+    independent replicate (donor, mouse); one mean per unit is drawn and tested; unit="row": each row is one. fit: "linear" (R², P, n) or "dose-response" (EC50); corr: "spearman" or "pearson".
     cs.caption(ax.figure) returns the legend sentence for whatever was tested.
     """
-    from .project import EXPLICIT, INSIDE_PLOT
+    from .project import EXPLICIT, HIGHLIGHT, INSIDE_PLOT
     # Colours the caller chose are kept: the project theme does not repaint them, now or when the figure is restyled.
     token, inside = EXPLICIT.set(palette is not None or EXPLICIT.get()), INSIDE_PLOT.set(True)
+    context = HIGHLIGHT.set(highlight is not None or HIGHLIGHT.get())
     try:
         ax = _draw(data, x, y, hue=hue, pair=pair, palette=palette, highlight=highlight, compare=compare, unit=unit,
                    test=test, fit=fit, corr=corr, ax=ax, output=output, _vertical=_vertical)
     finally:
         EXPLICIT.reset(token)
         INSIDE_PLOT.reset(inside)
+        HIGHLIGHT.reset(context)
     if palette is not None:
         ax._cellstyle_explicit = True
+    if highlight is not None:
+        ax._cellstyle_highlight = True  # its grey is context, not a theme conflict
     return ax
 
 
@@ -231,7 +237,7 @@ def _draw(data, x, y, *, hue, pair, palette, highlight, compare, unit, test, fit
         elif destination is not None:
             _save_figure(ax.figure, destination)
         return ax
-    if unit is not None:
+    if unit is not None and not stats._per_row(data, unit):
         # Draw what is tested: one mean per independent replicate, not its sub-samples.
         data = data.groupby(list(dict.fromkeys(column for column in (x, hue, pair, unit) if column is not None)), observed=True)[y].mean().reset_index()
     if compare is not None:
