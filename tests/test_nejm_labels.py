@@ -80,3 +80,28 @@ def test_group_axis_spans_ticks_and_moves_axis_title_below():
     assert names["10"].y1 < title.y0
     assert cs.check(fig)["status"] == "PASS"
     plt.close(fig)
+
+
+def test_new_groups_take_colours_in_sorted_order_whatever_the_plot_order():
+    from cellstyle.project import _session
+    _session.clear()
+    first = cs.group_colours(["S", "G2M", "G1"])
+    _session.clear()
+    assert cs.group_colours(["G1", "G2M", "S"]) == {k: first[k] for k in ["G1", "G2M", "S"]}
+    _session.clear()
+
+
+def test_missing_stack_level_is_named_in_the_column_on_a_leader():
+    fig, ax = plt.subplots(figsize=(3, 2), layout="constrained")
+    bottom = np.zeros(2)
+    for name, values in [("G1", [60, 80]), ("G2M", [40, 0])]:
+        ax.bar(["A", "B"], values, bottom=bottom, label=name)
+        bottom += values
+    ax.legend()
+    cs.direct_labels(ax)
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    last = ax.patches[1].get_window_extent(renderer)
+    g2m = ax.texts[1]
+    assert Text.get_window_extent(g2m, renderer).x0 > last.x1 and g2m.arrow_patch.get_visible()
+    plt.close(fig)

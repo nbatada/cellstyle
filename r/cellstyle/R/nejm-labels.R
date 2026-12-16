@@ -26,7 +26,7 @@
 # Names beside line ends and stacks, set at draw time: each at its anchor, moved up or down only as far as needed to
 # clear its neighbours; a run that had to move sits a little further out, every name on a leader.
 GeomBeside <- ggplot2::ggproto("GeomBeside", ggplot2::Geom,
-  required_aes = c("x", "y", "label", "colour"),
+  required_aes = c("x", "y", "xend", "label", "colour"),
   default_aes = ggplot2::aes(size = 2.3),
   draw_panel = function(data, panel_params, coord) grid::gTree(data = coord$transform(data, panel_params), cl = "cellstyle_beside")
 )
@@ -36,11 +36,14 @@ makeContent.cellstyle_beside <- function(x) {
   fontsize <- d$size[1] * ggplot2::.pt
   y <- grid::convertY(grid::unit(d$y, "npc"), "mm", TRUE)
   anchor <- grid::convertX(grid::unit(d$x, "npc"), "mm", TRUE)
+  # A stack's level missing from the last bar is named in the column beside it, on a leader to where it is drawn.
+  column <- grid::convertX(grid::unit(d$xend, "npc"), "mm", TRUE)
   gap <- 1.25 * fontsize * 25.4 / 72.27
   spread <- .spread(y, gap)
   moved <- tapply(abs(spread$at - y) > .3 * gap, spread$run, any)[as.character(spread$run)]
-  left <- anchor + 25.4 / 72.27 * (3 + 6 * moved)
+  left <- column + 25.4 / 72.27 * (3 + 6 * moved)
   pt <- 25.4 / 72.27
+  moved <- moved | column - anchor > .1
   grid::setChildren(x, grid::gList(
     if (any(moved)) grid::segmentsGrob(grid::unit(anchor[moved] + pt, "mm"), grid::unit(y[moved], "mm"), grid::unit(left[moved] - pt, "mm"),
                                        grid::unit(spread$at[moved], "mm"), gp = grid::gpar(col = .leader, lwd = .5 * 96 / 72)),
@@ -68,21 +71,22 @@ direct_labels <- function(plot, max_series = 6) {
       if (is.null(d[[aesthetic]]) || !nrow(d)) return(NULL)
       d$label <- limits[match(d[[aesthetic]], drawn)]
       d <- d[!is.na(d$label), , drop = FALSE]
-      one <- function(rows, x, y, where) data.frame(PANEL = rows$PANEL[1], label = rows$label[1], colour = rows[[aesthetic]][1],
-                                                     x = x, y = y, where = where)
+      one <- function(rows, x, y, where, xend = x) data.frame(PANEL = rows$PANEL[1], label = rows$label[1], colour = rows[[aesthetic]][1],
+                                                              x = x, y = y, xend = xend, where = where)
       by <- split(d, list(d$label, d$PANEL), drop = TRUE)
       if (inherits(geom, "GeomPath")) do.call(rbind, lapply(by, function(r) { r <- r[r$x == max(r$x), ]; one(r, r$x[nrow(r)], r$y[nrow(r)], "beside") }))
       else if (inherits(geom, "GeomPoint")) do.call(rbind, lapply(by, function(r) one(r, stats::median(r$x), stats::median(r$y), "on")))
       else if (inherits(geom, "GeomRect") && aesthetic == "fill" && !is.null(d$xmax))
         # A level is named beside the last bar, level with its segment in the last bar that has it.
         do.call(rbind, lapply(by, function(r) { r <- r[r$xmax == max(r$xmax), ]
-          one(r, max(d$xmax[d$PANEL == r$PANEL[1]]), (r$ymin[1] + r$ymax[1]) / 2, "beside") }))
+          one(r, r$xmax[1], (r$ymin[1] + r$ymax[1]) / 2, "beside", max(d$xmax[d$PANEL == r$PANEL[1]])) }))
     }))
     if (is.null(anchors) || !all(limits %in% anchors$label)) next
     anchors <- anchors[!duplicated(anchors[c("label", "PANEL")]), , drop = FALSE]
     xs <- built$layout$panel_scales_x[[1]]
     ys <- built$layout$panel_scales_y[[1]]
     anchors$x <- .data_scale(xs, anchors$x)
+    anchors$xend <- .data_scale(xs, anchors$xend)
     anchors$y <- .data_scale(ys, anchors$y)
     if (length(facets)) anchors <- cbind(anchors, built$layout$layout[match(anchors$PANEL, built$layout$layout$PANEL), facets, drop = FALSE])
     theme <- .full_theme(plot)
@@ -96,7 +100,7 @@ direct_labels <- function(plot, max_series = 6) {
     mapping <- ggplot2::aes(x = .data$x, y = .data$y, label = .data$label, colour = I(.data$colour))
     if (nrow(beside)) {
       layer <- ggplot2::layer(geom = GeomBeside, stat = "identity", position = "identity", data = beside, inherit.aes = FALSE,
-                              mapping = ggplot2::aes(x = .data$x, y = .data$y, label = .data$label, colour = I(.data$colour)),
+                              mapping = ggplot2::aes(x = .data$x, y = .data$y, xend = .data$xend, label = .data$label, colour = I(.data$colour)),
                               show.legend = FALSE, params = list(size = size))
       layer$cellstyle_direct <- TRUE
       plot <- plot + layer

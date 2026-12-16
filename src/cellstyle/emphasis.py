@@ -35,18 +35,22 @@ class _Beside:
     def at(self, i):
         def transform(renderer):
             pixel = renderer.points_to_pixels(1)
-            anchors = np.array([t.transform(point) for point, t, _ in self.items])
+            anchors = np.array([t.transform(point) for point, t, *_ in self.items])
             gap = 1.25 * max(text.get_fontsize() for text in self.texts) * pixel
             ys, runs = _spread(anchors[:, 1], gap)
             # A run of names that had to move apart sits a little further out, every name on a leader.
             moved = (abs(ys - anchors[:, 1])[runs == runs[i]] > .3 * gap).any()
-            self.texts[i].arrow_patch.set_visible(moved)
-            return Affine2D().translate(anchors[i, 0] + (self.items[i][2] + (6 if moved else 0)) * pixel, ys[i])
+            # A stack's level missing from the last bar is named in the column beside it, on a leader to where it is drawn.
+            point, transform, clearance, column = self.items[i]
+            start = anchors[i, 0] if column is None else transform.transform((column, point[1]))[0]
+            self.texts[i].arrow_patch.set_visible(moved or start - anchors[i, 0] > 1)
+            return Affine2D().translate(start + (clearance + (6 if moved else 0)) * pixel, ys[i])
         return transform
 
 
 def _anchor(ax, handle):
-    """(point, its transform, clearance in points, colour, where) naming one legend entry on the data, or None."""
+    """(point, its transform, (clearance in points, x of the name column or None), colour, where) naming one legend
+    entry on the data, or None."""
     x0, y0, x1, y1 = ax.bbox.extents
 
     def visible(points, transform):
@@ -58,16 +62,17 @@ def _anchor(ax, handle):
     if isinstance(handle, Line2D):
         points = visible(np.column_stack([handle.get_xdata(orig=False), handle.get_ydata(orig=False)]).astype(float), handle.get_transform())
         return None if not len(points) else (tuple(points[-1]), handle.get_transform(),
-                                              handle.get_markersize() / 2 + handle.get_linewidth() + 2, handle.get_color(), "beside")
+                                              (handle.get_markersize() / 2 + handle.get_linewidth() + 2, None), handle.get_color(), "beside")
     if isinstance(handle, PathCollection):
         points = visible(np.asarray(handle.get_offsets(), float), handle.get_offset_transform())
         colours = handle.get_facecolor() if len(handle.get_facecolor()) else handle.get_edgecolor()
-        return None if not len(points) or not len(colours) else (tuple(np.median(points, axis=0)), handle.get_offset_transform(), 0, colours[0], "on")
+        return None if not len(points) or not len(colours) else (tuple(np.median(points, axis=0)), handle.get_offset_transform(), (0, None), colours[0], "on")
     if isinstance(handle, BarContainer) and handle.orientation == "vertical" and len(handle):
         # A level is named beside the last bar, level with its segment in the last bar that has it.
         bars = [p for p in handle if p.get_height()] or list(handle)
         bar, end = max(bars, key=lambda p: p.get_x()), max(p.get_x() + p.get_width() for p in handle)
-        return ((end, bar.get_y() + bar.get_height() / 2), ax.transData, 2, bar.get_facecolor(), "beside")
+        right = bar.get_x() + bar.get_width()
+        return ((right, bar.get_y() + bar.get_height() / 2), ax.transData, (2, None if right == end else end), bar.get_facecolor(), "beside")
     return None
 
 
@@ -88,7 +93,7 @@ def direct_labels(ax, max_series=6):
         return ax
     size, family = legend.get_texts()[0].get_fontsize(), legend.get_texts()[0].get_fontfamily()
     legend.remove()
-    beside = _Beside([(point, transform, clearance) for point, transform, clearance, _, where in anchors if where == "beside"])
+    beside = _Beside([(point, transform, *clearance) for point, transform, clearance, _, where in anchors if where == "beside"])
     groups = []
     for (point, transform, _, colour, where), label in zip(anchors, labels):
         style = dict(color=colour, fontsize=size, family=family, fontweight="bold", va="center", annotation_clip=False)

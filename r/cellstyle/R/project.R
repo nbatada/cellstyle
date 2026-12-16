@@ -39,7 +39,9 @@ group_colours <- function(groups, path = NULL) {
   groups <- as.character(groups)
   named <- project_theme(path)$colors
   known <- c(named, .session$colours[setdiff(names(.session$colours), names(named))])
-  new <- setdiff(groups, names(known))
+  # New groups take colours in sorted (C locale) order, as in Python: the same names get the same colours
+  # whatever order a plot lists them in.
+  new <- sort(setdiff(groups, names(known)), method = "radix")
   if (length(new)) {
     free <- .palette[!.palette %in% toupper(known)]
     # Past the fixed palette, golden-angle hues: each new group gets a hue no earlier group has.

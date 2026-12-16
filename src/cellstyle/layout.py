@@ -141,7 +141,8 @@ def _correct_axes_layout(figure, ax):
                 label.set_verticalalignment('bottom' if label.get_position()[1] > .5 else 'top')
             figure.canvas.draw()
             renderer = figure.canvas.get_renderer()
-            if not _overlap(_text_boxes(labels, renderer)):
+            # Slanted names collide only where their rotated outlines meet, not their upright boxes (as in R).
+            if not _labels_overlap(labels, renderer):
                 break
         if fit_tick_labels(figure, ax, renderer):
             figure.canvas.draw()

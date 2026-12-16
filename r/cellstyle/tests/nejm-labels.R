@@ -56,3 +56,15 @@ k <- counts_under(k, matrix(c(100, 80, 60, 100, 50, 20), 2, byrow = TRUE, dimnam
 shown <- texts(ggplotGrob(k))
 stopifnot("Months" %in% shown, all(c("No. at risk", "A", "B", "100", "20") %in% shown))
 error_matches(counts_under(k, c("3" = 1)), "set breaks")
+
+# New groups take colours in sorted order, as in Python, whatever order the plot lists them in.
+rm(list = ls(cellstyle:::.session), envir = cellstyle:::.session)
+first <- group_colours(c("S", "G2M", "G1"))
+rm(list = ls(cellstyle:::.session), envir = cellstyle:::.session)
+stopifnot(identical(group_colours(c("G1", "G2M", "S")), first[c("G1", "G2M", "S")]))
+
+# Long names on a crowded axis wrap first, then slant, and are cut with an ellipsis past 30% of the height.
+long <- data.frame(x = factor(paste("CD4+/CD45RA+/CD25- naive T cell population", 1:10)), y = 1:10)
+f <- restyle(ggplot(long, aes(x, y)) + geom_col(), size_mm = c(90, 60))
+shown <- ggplot_build(f)$layout$panel_params[[1]]$x$get_labels()
+stopifnot(all(grepl("…$", shown)), calc_element("axis.text.x.bottom", theme_get() + f$theme)$angle %in% c(45, 90))
