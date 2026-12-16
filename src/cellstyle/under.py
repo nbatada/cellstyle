@@ -141,7 +141,11 @@ def counts_under(ax, counts, *, title=None, colours=None):
         title = None
     positions = _positions(ax.xaxis, list(table.columns))
     # A row named like a series (a line, point group or bar stack) is written in its colour.
-    drawn = {a.get_label(): a.get_color() if isinstance(a, Line2D) else to_rgba_array(a.get_facecolor())[0] for a in [*ax.lines, *ax.collections]}
+    drawn = {a.get_label(): a.get_color() for a in ax.lines}
+    for a in ax.collections:  # hollow points have edge colours only
+        faces = [*to_rgba_array(a.get_facecolor()), *to_rgba_array(a.get_edgecolor())]
+        if faces:
+            drawn[a.get_label()] = faces[0]
     drawn |= {c.get_label(): c.patches[0].get_facecolor() for c in ax.containers if isinstance(c, BarContainer) and len(c)}
     colours = {**drawn, **(colours or {})}
     rows = ([(title, None)] if title else []) + list(table.iterrows())

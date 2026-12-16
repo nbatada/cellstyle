@@ -68,3 +68,8 @@ long <- data.frame(x = factor(paste("CD4+/CD45RA+/CD25- naive T cell population"
 f <- restyle(ggplot(long, aes(x, y)) + geom_col(), size_mm = c(90, 60))
 shown <- ggplot_build(f)$layout$panel_params[[1]]$x$get_labels()
 stopifnot(all(grepl("…$", shown)), calc_element("axis.text.x.bottom", theme_get() + f$theme)$angle %in% c(45, 90))
+
+# Names are written as the scale labels them.
+named <- direct_labels(ggplot(lines, aes(x, y, colour = arm)) + geom_line() +
+                       scale_colour_discrete(labels = c(High = "High dose", Low = "Low dose", Mid = "Mid dose")))
+stopifnot(identical(sort(named$layers[[2]]$data$label), c("High dose", "Low dose", "Mid dose")))

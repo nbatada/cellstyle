@@ -105,3 +105,13 @@ def test_missing_stack_level_is_named_in_the_column_on_a_leader():
     g2m = ax.texts[1]
     assert Text.get_window_extent(g2m, renderer).x0 > last.x1 and g2m.arrow_patch.get_visible()
     plt.close(fig)
+
+
+def test_counts_under_take_hollow_point_colours():
+    fig, ax = plt.subplots(figsize=(3, 2), layout="constrained")
+    ax.scatter([0, 1], [1, 2], facecolors="none", edgecolors="red", label="Arm A")
+    ax.errorbar([0, 1], [1, 2], yerr=.1)
+    ax.set_xticks([0, 1])
+    cs.counts_under(ax, pd.DataFrame({0: [5], 1: [3]}, index=["Arm A"]))
+    assert [t for t in ax.texts if t.get_text() == "Arm A"][0].get_color() is not None
+    plt.close(fig)

@@ -56,7 +56,6 @@ makeContent.cellstyle_beside <- function(x) {
 
 direct_labels <- function(plot, max_series = 6) {
   if (!inherits(plot, "ggplot")) stop("plot must be a ggplot.", call. = FALSE)
-  .require_optional("ggrepel")
   built <- ggplot2::ggplot_build(plot)
   facets <- unique(c(names(plot$facet$params$facets), names(plot$facet$params$rows), names(plot$facet$params$cols)))
   for (aesthetic in c("colour", "fill")) {
@@ -82,6 +81,9 @@ direct_labels <- function(plot, max_series = 6) {
           one(r, r$xmax[1], (r$ymin[1] + r$ymax[1]) / 2, "beside", max(d$xmax[d$PANEL == r$PANEL[1]])) }))
     }))
     if (is.null(anchors) || !all(limits %in% anchors$label)) next
+    # Matched by group, written as the legend wrote it (labels = on the scale).
+    shown <- scale$get_labels(limits)
+    if (length(shown) == length(limits)) anchors$label <- as.character(shown)[match(anchors$label, limits)]
     anchors <- anchors[!duplicated(anchors[c("label", "PANEL")]), , drop = FALSE]
     xs <- built$layout$panel_scales_x[[1]]
     ys <- built$layout$panel_scales_y[[1]]
@@ -112,6 +114,7 @@ direct_labels <- function(plot, max_series = 6) {
       kept <- (attr(plot, "cellstyle_theme") %||% ggplot2::theme()) + ggplot2::theme(plot.margin = margin)
     }
     if (nrow(on)) {
+      .require_optional("ggrepel")
       layer <- do.call(ggrepel::geom_text_repel, c(list(mapping, data = on, bg.colour = "white", bg.r = .15,
                                                         min.segment.length = grid::unit(2, "mm")), style))
       layer$cellstyle_direct <- TRUE
