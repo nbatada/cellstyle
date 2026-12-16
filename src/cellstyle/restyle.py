@@ -109,7 +109,9 @@ def _repaint(artist, mapping):
 def _recolour(figure):
     """Groups drawn in a library's default colours get their project or session colour; any other palette was
     chosen by the user and stays. A colour stands for a group only where it is unambiguous: one colour per name,
-    and every filled mark in the panel drawn in one of them. Otherwise the panel is left as drawn."""
+    and every filled mark in the panel drawn in one of them. Otherwise the panel is left as drawn. Each mark is
+    repainted once, however many encodings (legend, ticks) name its group."""
+    done = set()
     for axes, pairs in _encodings(figure):
         names, drawn = [n for n, _ in pairs], [c for _, c in pairs]
         if len(set(drawn)) != len(drawn) or len(set(names)) != len(names):
@@ -128,13 +130,18 @@ def _recolour(figure):
             continue
         wanted = group_colours(names)
         mapping = {old: wanted[name] for name, old in pairs}
+        # Figure legends follow only when they name these groups.
+        legends = [legend for legend in figure.legends if {t.get_text() for t in legend.get_texts()} <= set(names)]
         for ax in axes:
-            legends = [ax.get_legend()] if ax.get_legend() is not None else []
-            for artist in [*ax.collections, *ax.patches, *ax.lines, *(h for legend in legends for h in legend.legend_handles)]:
-                _repaint(artist, mapping)
+            legends += [ax.get_legend()] if ax.get_legend() is not None else []
+            for artist in [*ax.collections, *ax.patches, *ax.lines]:
+                if id(artist) not in done:
+                    done.add(id(artist))
+                    _repaint(artist, mapping)
             ax._cellstyle_keyed = getattr(ax, "_cellstyle_keyed", {}) | {name: wanted[name] for name in names}
-        for legend in figure.legends:
-            for handle in legend.legend_handles:
+        for handle in [h for legend in legends for h in legend.legend_handles]:
+            if id(handle) not in done:
+                done.add(id(handle))
                 _repaint(handle, mapping)
 
 
@@ -399,7 +406,8 @@ def restyle(figure, target="paper", *, size_mm=None, print_mm=None, **options):
         box = ax.get_position()
         area = box.width * figure.get_figwidth() * box.height * figure.get_figheight() * 72 ** 2
         for points in [c for c in ax.collections if isinstance(c, PathCollection) and len(c.get_offsets()) >= 20]:
-            points.set_sizes([float(np.clip(3 * area / len(points.get_offsets()), 4, 40))])
+            if len(np.unique(points.get_sizes())) == 1:  # sizes that encode a value are kept
+                points.set_sizes([float(np.clip(3 * area / len(points.get_offsets()), 4, 40))])
     # Text the plot wrote itself (group brackets, notes) at tick size; small side axes (Scanpy's dot-size and colour
     # guides) are legends, so their text takes the legend size.
     area = {ax: ax.get_position().width * ax.get_position().height for ax in figure.axes}
