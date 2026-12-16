@@ -185,3 +185,14 @@ def test_an_empty_legend_proxy_does_not_break_the_check():
     ax.scatter([], [], label="proxy")
     ax.text(.5, 2, "P = 0.03")
     assert cs.check(fig)["status"] == "PARTIAL"
+
+
+def test_a_cell_with_a_missing_coordinate_does_not_lose_its_group_name():
+    fig, ax, xy, groups = _embedding()
+    offsets = np.asarray(ax.collections[0].get_offsets(), dtype=float).copy()
+    offsets[0, 0] = np.nan
+    ax.collections[0].set_offsets(np.ma.masked_invalid(offsets))
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        cs.restyle(fig)
+    assert all(np.isfinite(t.get_position()).all() for t in ax.texts)

@@ -250,3 +250,8 @@ if (requireNamespace("ggrepel", quietly = TRUE)) {
   holed <- suppressWarnings(restyle(ggplot(gap, aes(UMAP_1, UMAP_2, colour = type)) + geom_point()))
   stopifnot(all(is.finite(holed$layers[[2]]$data$x)))
 }
+# Points drawn with show.legend = FALSE are not named.
+if (requireNamespace("ggrepel", quietly = TRUE)) {
+  silent <- restyle(ggplot(cells, aes(UMAP_1, UMAP_2, colour = type)) + geom_point(show.legend = FALSE))
+  stopifnot(length(silent$layers) == 1L)
+}

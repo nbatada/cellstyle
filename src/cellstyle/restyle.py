@@ -78,12 +78,13 @@ def _name_groups(ax):
     pairs = [(t.get_text(), _hex(_look(h))) for h, t in zip(legend.legend_handles, legend.get_texts())]
     if len(points) != 1 or not 2 <= len(pairs) <= 20 or len({c for _, c in pairs}) != len(pairs):
         return
-    xy, faces = np.asarray(points[0].get_offsets()), to_rgba_array(points[0].get_facecolor())
+    xy, faces = np.ma.filled(np.ma.asarray(points[0].get_offsets(), dtype=float), np.nan), to_rgba_array(points[0].get_facecolor())
     faces = np.array([to_hex(c[:3]) for c in faces]) if len(faces) == len(xy) else np.array([])
-    if not all((faces == colour).any() for _, colour in pairs):
+    drawn = np.isfinite(xy).all(axis=1)  # a cell with a missing coordinate gives no position
+    if len(faces) != len(xy) or not all(((faces == colour) & drawn).any() for _, colour in pairs):
         return
     for name, colour in pairs:
-        ax.text(*np.median(xy[faces == colour], axis=0), name, ha="center", va="center")
+        ax.text(*np.median(xy[(faces == colour) & drawn], axis=0), name, ha="center", va="center")
     legend.remove()
 
 

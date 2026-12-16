@@ -280,7 +280,9 @@
   built <- ggplot2::ggplot_build(plot)
   scale <- built$plot$scales$get_scales("colour")
   points <- which(vapply(plot$layers, function(l) inherits(l$geom, "GeomPoint"), logical(1)))
-  if (is.null(scale) || !scale$is_discrete() || identical(.current_guide(plot, "colour"), "none") || length(points) != 1L) return(plot)
+  flag <- if (length(points) == 1L) plot$layers[[points]]$show.legend
+  hidden <- isFALSE(flag) || (!is.null(names(flag)) && isFALSE(unname(flag["colour"])))
+  if (is.null(scale) || !scale$is_discrete() || identical(.current_guide(plot, "colour"), "none") || length(points) != 1L || hidden) return(plot)
   groups <- stats::na.omit(scale$get_limits())
   # A legend showing only some groups (breaks = a subset) is left as it is.
   if (!setequal(stats::na.omit(scale$get_breaks()), groups)) return(plot)
