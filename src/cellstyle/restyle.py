@@ -444,11 +444,16 @@ def restyle(figure, target="paper", *, size_mm=None, print_mm=None, **options):
         size_mm = (60, 60) if figure.axes[0].get_legend() is None else (90, 60)
     if target == "slide":
         figure._cellstyle_roles = _SLIDE["sizes"] | {"scale": _SLIDE["scale"], "mode": "presentation"}
+        for ax in figure.axes:
+            if getattr(ax, "_cellstyle_paper", False):  # a paper restyle left marks at paper size: thicken them now
+                ax._cellstyle_scaled = ax._cellstyle_paper = False
     else:
         k = 1 if print_mm is None else size_mm[0] / print_mm
         figure._cellstyle_roles = text_sizes(8 * k) | {"scale": k, "mode": "manuscript", "exact": True}
         for ax in figure.axes:
-            ax._cellstyle_scaled = True  # marks were drawn for this canvas: only text and axis lines follow print_mm
+            # Marks were drawn for this canvas: only text and axis lines follow print_mm.
+            ax._cellstyle_paper = not getattr(ax, "_cellstyle_scaled", False) or getattr(ax, "_cellstyle_paper", False)
+            ax._cellstyle_scaled = True
     if size_mm is not None and not single:
         figure.set_size_inches(size_mm[0] / 25.4, size_mm[1] / 25.4, forward=False)
         size_mm = None
@@ -489,7 +494,7 @@ def restyle(figure, target="paper", *, size_mm=None, print_mm=None, **options):
         box = ax.get_position()
         area = box.width * figure.get_figwidth() * box.height * figure.get_figheight() * 72 ** 2
         points = [c for c in ax.collections if isinstance(c, PathCollection) and len(c.get_offsets())]
-        if len(np.unique(np.concatenate([c.get_sizes() for c in points]))) == 1:  # sizes that encode a value are kept
+        if points and len(np.unique(np.concatenate([c.get_sizes() for c in points]))) == 1:  # sizes that encode a value are kept
             n = sum(len(c.get_offsets()) for c in points)
             for c in points:
                 c.set_sizes([float(np.clip(3 * area / n, 4, 40))])

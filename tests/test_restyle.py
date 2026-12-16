@@ -329,3 +329,24 @@ def test_embedding_sizes_spread_over_collections_are_kept():
     ax.set(xlabel="UMAP1", ylabel="UMAP2")
     cs.restyle(fig)
     assert [c.get_sizes()[0] for c in ax.collections] == [10, 100]
+
+
+def test_paper_then_slide_thickens_marks_like_a_direct_slide():
+    def lines():
+        fig, ax = plt.subplots()
+        ax.plot([0, 1], [0, 1])
+        return fig, ax
+    direct, ax_direct = lines()
+    cs.restyle(direct, "slide")
+    twice, ax_twice = lines()
+    cs.restyle(twice, "paper")
+    cs.restyle(twice, "slide")
+    assert ax_twice.lines[0].get_linewidth() == ax_direct.lines[0].get_linewidth()
+
+
+def test_embedding_drawn_with_plot_is_restyled():
+    fig, ax = plt.subplots()
+    ax.plot(*np.random.default_rng(0).normal(size=(2, 50)), "o")
+    ax.set(xlabel="UMAP1", ylabel="UMAP2")
+    cs.restyle(fig)
+    assert not ax.axison
