@@ -66,8 +66,16 @@
   if (axis == "x") set(plot, size = size, angle = 90, hjust = 1, vjust = .5) else set(plot, size = size)
 }
 
+# The legend guide in force for an aesthetic: the plot's guides() first, else the one given on the scale.
+.current_guide <- function(plot, aesthetic) {
+  plot$guides$guides[[aesthetic]] %||% {
+    scale <- plot$scales$get_scales(aesthetic)
+    if (is.null(scale)) NULL else scale$guide
+  }
+}
+
 .legend_guide <- function(plot, aesthetic, ...) {
-  old <- plot$guides$guides[[aesthetic]]
+  old <- .current_guide(plot, aesthetic)
   if (identical(old, "none") || (inherits(old, "Guide") && !inherits(old, "GuideLegend"))) return(plot)
   params <- if (inherits(old, "GuideLegend")) old$params else list()
   args <- utils::modifyList(params[intersect(names(params), c("title", "override.aes", "reverse", "nrow", "ncol", "order"))], list(...))
@@ -104,7 +112,7 @@
   # Points drawn small (UMAPs, swarms) get legend keys large enough to read the colour.
   small <- any(vapply(plot$layers, function(l) inherits(l$geom, "GeomPoint") && isTRUE((l$aes_params$size %||% 1.5) < 1.5), logical(1)))
   if (small && "colour" %in% aesthetics) {
-    keys <- plot$guides$guides$colour
+    keys <- .current_guide(plot, "colour")
     override <- if (inherits(keys, "GuideLegend")) keys$params$override.aes else list()
     plot <- .legend_guide(plot, "colour", override.aes = utils::modifyList(list(size = 2, alpha = 1), as.list(override)))
   }

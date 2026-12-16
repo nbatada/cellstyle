@@ -41,8 +41,9 @@ group_colours <- function(groups, path = NULL) {
   new <- setdiff(groups, names(known))
   if (length(new)) {
     free <- .palette[!.palette %in% toupper(known)]
+    # Past the fixed palette, golden-angle hues: each new group gets a hue no earlier group has.
     if (length(free) < length(new))
-      free <- c(free, grDevices::hcl(seq(15, 375, length.out = length(new) - length(free) + 1L)[-1L], 90, 55))
+      free <- c(free, grDevices::hcl(((length(known) + seq_len(length(new) - length(free))) * 137.508) %% 360, 90, 55))
     added <- stats::setNames(free[seq_along(new)], new)
     .session$colours <- c(.session$colours, added)
     known <- c(known, added)

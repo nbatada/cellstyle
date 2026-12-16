@@ -73,3 +73,10 @@ hidden <- restyle(ggplot(u, aes(x, y, colour = cluster)) + geom_point(size = .3)
 stopifnot(!any(grepl("guide-box", ggplotGrob(hidden)$layout$name[!vapply(ggplotGrob(hidden)$grobs, inherits, logical(1), "zeroGrob")])))
 parsed <- restyle(ggplot(data.frame(x = 1:2, y = 1:2, l = c("italic(TP53)", "alpha")), aes(x, y, label = l)) + geom_text(parse = TRUE))
 stopifnot(isTRUE(parsed$layers[[1]]$geom_params$parse))
+
+# A legend set up on the scale keeps its settings; groups past the fixed palette never share a colour.
+keyed <- restyle(ggplot(u, aes(x, y, colour = cluster)) + geom_point(size = .3) +
+                 scale_colour_discrete(guide = guide_legend(reverse = TRUE, override.aes = list(shape = 17))))
+stopifnot(isTRUE(keyed$guides$guides$colour$params$reverse), identical(keyed$guides$guides$colour$params$override.aes$shape, 17))
+many <- unlist(lapply(1:30, function(i) group_colours(paste0("extra group ", i))))
+stopifnot(!anyDuplicated(toupper(many)))
