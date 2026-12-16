@@ -406,3 +406,13 @@ def test_notes_on_an_ordinary_scatter_are_not_group_names():
     before = points.get_facecolor().copy()
     cs.restyle(fig)
     assert np.allclose(points.get_facecolor(), before)
+
+
+def test_figure_legend_error_bar_keys_follow_their_data():
+    fig, ax = plt.subplots()
+    bars = [ax.errorbar([0, 1], [i, i + 1], yerr=.2, marker="o", label=name) for i, name in enumerate("AB")]
+    fig.legend(loc="lower left")
+    cs.restyle(fig)
+    data = {to_hex(b.lines[0].get_color()) for b in bars}
+    keys = {to_hex(l.get_color()) for l in fig.legends[0].findobj(matplotlib.lines.Line2D) if l.get_marker() == "o"}
+    assert keys == data

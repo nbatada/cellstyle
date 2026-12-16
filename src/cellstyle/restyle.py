@@ -8,11 +8,12 @@ import textwrap
 import warnings
 
 import numpy as np
-from matplotlib.collections import PathCollection
+from matplotlib.collections import Collection, PathCollection
+from matplotlib.lines import Line2D
 from matplotlib.colors import to_hex, to_rgb, to_rgba_array
 from matplotlib.figure import Figure
 from matplotlib.layout_engine import ConstrainedLayoutEngine
-from matplotlib.patches import Rectangle
+from matplotlib.patches import Patch, Rectangle
 from matplotlib.patheffects import withStroke
 
 from .figure import _SLIDE
@@ -181,7 +182,10 @@ def _recolour(figure):
         for ax in axes:
             legends += [ax.get_legend()] if ax.get_legend() is not None else []
             ax._cellstyle_keyed = getattr(ax, "_cellstyle_keyed", {}) | {name: wanted[name] for name in names}
-        for handle in [h for legend in legends for h in legend.legend_handles]:
+        # Every artist drawn in each key (an error bar's marker, line and caps, not just its representative).
+        drawn = [a for legend in legends for a in legend.findobj(lambda a: isinstance(a, (Line2D, Collection, Patch)))
+                 if a is not legend.legendPatch]
+        for handle in [*(h for legend in legends for h in legend.legend_handles), *drawn]:
             if id(handle) not in done and _drawn(handle) <= set(mapping):
                 done.add(id(handle))
                 _repaint(handle, mapping)
