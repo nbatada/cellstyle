@@ -84,6 +84,12 @@ def test_hand_drawn_p_over_a_violin_is_flagged_and_elsewhere_unverified():
     ax.text(.5, 8, "P = 0.03")
     report = cs.check(fig)
     assert report["status"] == "PARTIAL" and any("P values drawn by hand" in l for l in report["coverage"]["limitations"])
+    fig, ax = plt.subplots()  # a fitted curve's confidence band is not many observations
+    t = np.linspace(0, 10, 50)
+    ax.plot(t, t)
+    ax.fill_between(t, t - 1, t + 1, alpha=.3)
+    ax.text(1, 9, "P = 0.03")
+    assert "P_VALUE_FROM_CELLS" not in {d["code"] for d in cs.check(fig)["diagnostics"]}
 
 
 def test_no_false_alarms_on_a_side_legend_a_dot_matrix_or_points_coloured_by_donor(tmp_path):
@@ -118,7 +124,10 @@ def test_a_tall_legend_in_a_multi_panel_figure_wraps_into_columns():
     axes[0].plot([0, 1], [0, 1])
     axes[1].legend(loc="upper left", bbox_to_anchor=(1, 1))
     cs.restyle(fig, size_mm=(180, 50))
-    assert axes[1].get_legend()._ncols > 1
+    legend = axes[1].get_legend()
+    assert legend._ncols > 1
+    fig.canvas.draw()
+    assert fig.bbox.overlaps(legend.get_window_extent())  # still on the canvas
 
 
 def test_gene_names_written_on_a_volcano_never_overlap_and_raw_titles_become_words():

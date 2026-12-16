@@ -26,7 +26,9 @@ _P_TEXT = re.compile(r'^\s*(\*{1,4}|n\.?s\.?|(adj(usted)?\.?\s*)?[pP](\s*adj\.?|
 
 def _many_observations(ax):
     """A violin (a smoothed distribution of many values) or more than MAX_REPLICATES points at one group tick."""
-    if any(type(c).__name__ in ('PolyCollection', 'FillBetweenPolyCollection') and
+    # Smooth outlines on an axis of group names are violins; a band along a numeric axis (a fitted curve's
+    # confidence interval) is not a count of observations.
+    if (_names(ax.xaxis) or _names(ax.yaxis)) and any(type(c).__name__ in ('PolyCollection', 'FillBetweenPolyCollection') and
            max((len(p.vertices) for p in c.get_paths()), default=0) > 40 for c in ax.collections):
         return True
     points = [np.asarray(c.get_offsets(), dtype=float).reshape(-1, 2) for c in ax.collections if isinstance(c, PathCollection)]

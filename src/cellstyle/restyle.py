@@ -352,7 +352,8 @@ def _columns(figure, ax):
     box = legend.get_window_extent(figure.canvas.get_renderer())
     if box.height > .95 * figure.bbox.height:
         ax.legend(_handles(legend), [t.get_text() for t in legend.get_texts()], handler_map=legend.get_legend_handler_map(), title=legend.get_title().get_text() or None,
-                  loc=legend._loc, bbox_to_anchor=legend._bbox_to_anchor, fontsize=legend.get_texts()[0].get_fontsize(),
+                  loc=legend._loc, bbox_to_anchor=None if legend._bbox_to_anchor is None else legend._bbox_to_anchor._bbox,
+                  bbox_transform=None if legend._bbox_to_anchor is None else legend._bbox_to_anchor._transform, fontsize=legend.get_texts()[0].get_fontsize(),
                   frameon=False, handlelength=1, handletextpad=.4, ncols=math.ceil(box.height / (.95 * figure.bbox.height)))
 
 
