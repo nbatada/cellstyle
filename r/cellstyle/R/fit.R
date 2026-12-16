@@ -13,15 +13,23 @@
   vapply(labels, function(label) grid::convertWidth(grid::grobWidth(grid::textGrob(label, gp = gp)), "mm", TRUE), numeric(1), USE.NAMES = FALSE)
 }
 
+# Each panel column's width and row's height in mm, from the gtable drawn at size_mm: free-space facets and
+# fixed coordinates (ggplot2 gives their panels unequal or respected null units) are measured as drawn.
 .panel_mm <- function(plot, size_mm) {
   gt <- ggplot2::ggplotGrob(plot)
   panels <- gt$layout[grepl("^panel", gt$layout$name), , drop = FALSE]
+  nulls <- function(units, at) vapply(at, function(i) if (grid::unitType(units[i]) == "null") as.numeric(units[i]) else 0, numeric(1))
+  cols <- sort(unique(panels$l))
+  rows <- sort(unique(panels$t))
+  wn <- nulls(gt$widths, cols)
+  hn <- nulls(gt$heights, rows)
   free <- c(size_mm[[1]] - sum(grid::convertWidth(gt$widths, "mm", TRUE)),
             size_mm[[2]] - sum(grid::convertHeight(gt$heights, "mm", TRUE)))
-  panel <- free / c(length(unique(panels$l)), length(unique(panels$t)))
-  ratio <- plot$coordinates$ratio %||% ggplot2::calc_element("aspect.ratio", .full_theme(plot))
-  if (is.numeric(ratio) && length(ratio) == 1L && !is.na(ratio)) panel <- c(min(panel[1], panel[2] / ratio), min(panel[2], panel[1] * ratio))
-  list(panel = panel, gtable = gt)
+  per <- free / c(max(sum(wn), 1e-9), max(sum(hn), 1e-9))
+  if (isTRUE(gt$respect)) per[] <- min(per)
+  widths <- wn * per[1]
+  heights <- hn * per[2]
+  list(panel = c(mean(widths), mean(heights)), widths = widths, heights = heights, area = sum(widths) * sum(heights), gtable = gt)
 }
 
 .full_theme <- function(plot) ggplot2::theme_get() + plot$theme
@@ -40,13 +48,16 @@
 .fit_axis <- function(plot, size_mm, axis, min_pt) {
   measured <- .panel_mm(plot, size_mm)
   built <- ggplot2::ggplot_build(plot)
-  name <- if (axis == "x") "axis.text.x.bottom" else "axis.text.y.left"
+  layout <- built$layout$layout
+  side <- built$layout$panel_params[[1]][[axis]]$position %||% if (axis == "x") "bottom" else "left"
+  name <- paste0("axis.text.", axis, ".", side)
   element <- ggplot2::calc_element(name, .full_theme(plot))
   if (is.null(element) || !is.numeric(tryCatch(element$size, error = function(e) NULL))) return(plot)
   element <- list(size = element$size, family = element$family, face = element$face, lineheight = element$lineheight)
-  length_mm <- measured$panel[if (axis == "x") 1 else 2]
-  gap <- function(element, rotated = FALSE) min(vapply(built$layout$panel_params, function(params) {
-    params <- params[[axis]]
+  lengths_mm <- if (axis == "x") measured$widths[match(layout$COL, sort(unique(layout$COL)))] else measured$heights[match(layout$ROW, sort(unique(layout$ROW)))]
+  gap <- function(element, rotated = FALSE) min(vapply(seq_along(built$layout$panel_params), function(i) {
+    params <- built$layout$panel_params[[i]][[axis]]
+    length_mm <- lengths_mm[i]
     if (is.null(params) || is.null(params$get_labels)) return(Inf)
     labels <- params$get_labels()
     extent <- if (axis == "x" && !rotated) .text_mm(labels, element) else .text_mm(labels, element, "height")
@@ -148,7 +159,7 @@
       below <- .legend_guide(below, a, nrow = ceiling(n / max(1, floor(n * size_mm[[1]] * .9 / width))), ncol = NULL)
     }
   }
-  area <- function(plot) prod(pmax(.panel_mm(plot, size_mm)$panel, 0))
+  area <- function(plot) max(.panel_mm(plot, size_mm)$area, 0)
   if (area(below) > 1.15 * area(side)) below else side
 }
 
@@ -223,7 +234,7 @@
   plot <- plot + ggplot2::theme(axis.text = ggplot2::element_blank(), axis.ticks = ggplot2::element_blank(),
                                 axis.line = ggplot2::element_blank(), axis.title = ggplot2::element_blank())
   built <- ggplot2::ggplot_build(plot)
-  area <- prod(pmax(.panel_mm(plot, size_mm)$panel, 1))
+  area <- max(prod(.panel_mm(plot, size_mm)$panel), 1)
   for (i in seq_along(plot$layers)) {
     layer <- plot$layers[[i]]
     if (!inherits(layer$geom, "GeomPoint") || "size" %in% names(built$plot$layers[[i]]$computed_mapping)) next
@@ -286,7 +297,7 @@
   if (!any(keep)) return(plot)
   last <- which.max(positions[keep])
   width <- .text_mm(params$get_labels()[keep][last], list(size = element$size, family = element$family, face = element$face))
-  over <- width / 2 - (1 - positions[keep][last]) * .panel_mm(plot, size_mm)$panel[1]
+  over <- width / 2 - (1 - positions[keep][last]) * utils::tail(.panel_mm(plot, size_mm)$widths, 1)
   margin <- ggplot2::calc_element("plot.margin", .full_theme(plot))
   right <- grid::convertWidth(margin[2], "mm", TRUE)
   if (over + .5 > right) plot + ggplot2::theme(plot.margin = ggplot2::margin(grid::convertHeight(margin[1], "mm", TRUE), over + .5,

@@ -138,3 +138,15 @@ stopifnot(!any(unlist(lapply(ggplot_build(staged)$data, `[[`, "fill")) == "#BDBD
 
 # Labels on several lines are measured by all their lines.
 stopifnot(abs(cellstyle:::.text_mm("a\nb\nc", list(size = 8, lineheight = .9), "height") - 3 * cellstyle:::.text_mm("a", list(size = 8, lineheight = .9), "height")) < 1e-9)
+
+# Panels are measured as drawn: fixed coordinates, free-space facets and axes on the top or right.
+wide <- suppressWarnings(restyle(ggplot(data.frame(x = c(0, 100), y = c(0, 1)), aes(x, y)) + geom_point() + coord_fixed() +
+                scale_y_continuous(breaks = seq(0, 1, .1)), size_mm = c(80, 60)))
+stopifnot(calc_element("axis.text.y.left", theme_get() + wide$theme)$size < 6)
+long <- data.frame(g = sprintf("a long group name %02d", 1:12), n = 1:12)
+top <- restyle(ggplot(long, aes(g, n)) + geom_col() + scale_x_discrete(position = "top"), size_mm = c(60, 50))
+stopifnot(isTRUE(calc_element("axis.text.x.top", theme_get() + top$theme)$angle > 0))
+spaced <- data.frame(f = rep(c("wide", "narrow"), c(10, 2)), g = sprintf("group %02d", 1:12), n = 1)
+free <- restyle(ggplot(spaced, aes(g, n)) + geom_col() + facet_grid(. ~ f, scales = "free_x", space = "free_x"), size_mm = c(70, 50))
+measured <- cellstyle:::.panel_mm(free, c(70, 50))
+stopifnot(max(measured$widths) / min(measured$widths) > 4)
