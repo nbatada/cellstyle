@@ -306,8 +306,11 @@
 
 fit_to_size <- function(plot, size_mm, min_pt = 5) {
   current <- grDevices::dev.cur()
-  grDevices::pdf(NULL, width = size_mm[[1]] / 25.4, height = size_mm[[2]] / 25.4)
-  on.exit({ grDevices::dev.off(); if (current > 1) grDevices::dev.set(current) })
+  # Measured on a Cairo device where there is one: it finds installed font families as the PDF and SVG exports do.
+  scratch <- tempfile(fileext = ".pdf")
+  if (isTRUE(capabilities("cairo"))) grDevices::cairo_pdf(scratch, width = size_mm[[1]] / 25.4, height = size_mm[[2]] / 25.4)
+  else grDevices::pdf(NULL, width = size_mm[[1]] / 25.4, height = size_mm[[2]] / 25.4)
+  on.exit({ grDevices::dev.off(); unlink(scratch); if (current > 1) grDevices::dev.set(current) })
   plot <- .embedding_axes(plot, size_mm)
   plot <- .fit_legend(plot, size_mm)
   plot <- .fit_axis(plot, size_mm, "x", min_pt)

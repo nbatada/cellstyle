@@ -153,3 +153,6 @@ spaced <- data.frame(f = rep(c("wide", "narrow"), c(10, 2)), g = sprintf("group 
 free <- restyle(ggplot(spaced, aes(g, n)) + geom_col() + facet_grid(. ~ f, scales = "free_x", space = "free_x"), size_mm = c(70, 50))
 measured <- cellstyle:::.panel_mm(free, c(70, 50))
 stopifnot(max(measured$widths) / min(measured$widths) > 4)
+
+# Installed font families not registered with pdfFonts() are measured without error where Cairo is available.
+if (isTRUE(capabilities("cairo"))) restyle(ggplot(d, aes(g, n)) + geom_col() + theme(text = element_text(family = "DejaVu Sans")))
