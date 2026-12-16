@@ -87,6 +87,12 @@ def _name_groups(ax):
     legend.remove()
 
 
+def _collide(figure, texts):
+    figure.canvas.draw()
+    boxes = [t.get_window_extent() for t in texts]
+    return any(a.overlaps(b) for i, a in enumerate(boxes) for b in boxes[i + 1:])
+
+
 def _leaders(figure, ax, pairs, scale):
     """A name that does not touch its group (a small or scattered one) gets a thin line to its nearest point."""
     figure.canvas.draw()
@@ -600,6 +606,15 @@ def restyle(figure, target="paper", *, size_mm=None, print_mm=None, **options):
             figure.canvas.draw()
             adjust_text(texts, ax=ax, expand=(1.05, 1.1), force_text=(.2, .3), force_explode=(0, 0), force_pull=(.05, .05))
             _leaders(figure, ax, pairs[ax], roles["scale"])
+    for ax in panels:
+        # Labels the plot wrote on its data (a volcano's gene names) never overlap: colliding ones move apart, each
+        # joined to its point by a thin leader.
+        texts = [t for t in ax.texts if ax not in names and t.get_visible() and t.get_text().strip() and t.get_transform() == ax.transData
+                 and not getattr(t, "_cellstyle_final", False) and getattr(t, "_cellstyle_role", None) is None]
+        for grow in (1.2, 1.4, 1.7):
+            if len(texts) < 2 or not _collide(figure, texts):
+                break
+            adjust_text(texts, ax=ax, expand=(grow, grow + .2), arrowprops=dict(arrowstyle="-", color="#777777", lw=.5 * roles["scale"]))
     found, unverified = conflicts(figure)
     left = list(dict.fromkeys([label for _, label, *_ in found] + [label for _, label in unverified]))
     if left:

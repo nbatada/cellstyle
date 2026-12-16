@@ -192,3 +192,11 @@ if (requireNamespace("ggrepel", quietly = TRUE)) {
                       geom_text(aes(label = type), data = at, size = 4, colour = "black"))
   stopifnot(seurat$layers[[2]]$aes_params$size < 3)
 }
+# Raw column names as titles: a legend of names loses its title, a scale and an axis get words; labs() is kept.
+raw <- restyle(ggplot(data.frame(gene_ratio = c(.1, .2), padj = c(.01, .001), cl = c("a", "b")),
+                      aes(gene_ratio, -log10(padj), colour = cl, size = -log10(padj))) + geom_point())
+labels <- ggplot_build(raw)$plot$labels
+stopifnot(is.null(labels$colour) || identical(as.character(labels$colour), ""), identical(as.character(labels$x), "Gene ratio"),
+          grepl("log10 adjusted P$", as.character(labels$size)))
+kept <- restyle(ggplot(data.frame(x = 1:2, y = 1:2, g = c("a", "b")), aes(x, y, colour = g)) + geom_point() + labs(colour = "Arm"))
+stopifnot(identical(as.character(ggplot_build(kept)$plot$labels$colour), "Arm"))

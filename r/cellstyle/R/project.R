@@ -144,6 +144,17 @@ restyle <- function(plot, target = c("paper", "slide"), size_mm = NULL, output =
   # Bars stacked to 1 (position = "fill") keep ggplot2's "count" title, which their 0-1 axis contradicts.
   if (any(vapply(plot$layers, function(l) inherits(l$position, "PositionFill"), logical(1))) &&
       identical(as.character(ggplot2::ggplot_build(plot)$plot$labels$y), "count")) plot <- plot + ggplot2::labs(y = "Proportion")
+  # Titles that are raw column names ("cl", "-log10(padj)") read as code: a legend of names needs no title,
+  # a scale gets its name in words. A title the plot sets (labs(), name =) is kept; cellstyle.json names win.
+  built <- ggplot2::ggplot_build(plot)
+  for (a in c("colour", "fill", "size", "shape", "alpha", "x", "y")) {
+    scale <- built$plot$scales$get_scales(a)
+    title <- built$plot$labels[[a]]
+    if (is.null(scale) || (a %in% c("x", "y") && scale$is_discrete()) || !is.null(plot$labels[[a]]) || !inherits(scale$name, "waiver") || !is.character(title) ||
+        length(title) != 1L || grepl(" ", title)) next
+    words <- theme$names[[title]] %||% if (scale$is_discrete()) NULL else .readable_title(title)
+    plot <- plot + do.call(ggplot2::labs, stats::setNames(list(words), a))
+  }
   style_plot(plot, size_mm = size_mm, output = output, group_titles = group_titles, target = target, print_mm = print_mm)
 }
 
@@ -174,4 +185,17 @@ restyle <- function(plot, target = c("paper", "slide"), size_mm = NULL, output =
   attr(styled, "cellstyle_size_mm") <- stats::setNames(as.numeric(size_mm), c("width", "height"))
   if (!is.null(output)) .save_plot(styled, output, size_mm)
   styled
+}
+
+# A raw column name in words: -log10(padj) -> -log10 adjusted P, gene_ratio -> Gene ratio.
+.fields <- c(padj = "adjusted P", p_val_adj = "adjusted P", p.adjust = "adjusted P", pvalue = "P", p_val = "P", pvals = "P",
+             pvals_adj = "adjusted P", qvalue = "q", avg_log2fc = "log2 fold change", log2foldchange = "log2 fold change",
+             logfoldchanges = "log2 fold change", generatio = "Gene ratio", nes = "Normalized enrichment score")
+.readable_title <- function(text) {
+  log <- regmatches(text, regexec("^-log10\\((.+)\\)$", text))[[1]]
+  if (length(log)) return(paste0("\u2212log10 ", .readable_title(log[2])))
+  known <- .fields[tolower(text)]
+  if (!is.na(known)) return(unname(known))
+  words <- gsub("[_.]+", " ", text)
+  paste0(toupper(substring(words, 1, 1)), substring(words, 2))
 }

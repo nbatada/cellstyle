@@ -119,3 +119,19 @@ def test_a_tall_legend_in_a_multi_panel_figure_wraps_into_columns():
     axes[1].legend(loc="upper left", bbox_to_anchor=(1, 1))
     cs.restyle(fig, size_mm=(180, 50))
     assert axes[1].get_legend()._ncols > 1
+
+
+def test_gene_names_written_on_a_volcano_never_overlap_and_raw_titles_become_words():
+    rng = np.random.default_rng(1)
+    fig, ax = plt.subplots()
+    x, y = rng.normal(0, 2, 300), rng.exponential(20, 300)
+    ax.scatter(x, y, s=3)
+    for i in range(12):
+        ax.text(3 + rng.normal(0, .1), 100 + rng.normal(0, 2), f"GENE{i}", fontsize=10)
+    ax.set_xlabel("log2FoldChange")
+    ax.set_ylabel("-log10(pvalue)")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        cs.restyle(fig, size_mm=(80, 70))
+    assert "TEXT_OVERLAP" not in {d["code"] for d in cs.check(fig)["diagnostics"]}
+    assert ax.get_ylabel() == "$-$log$_{10}$ P"

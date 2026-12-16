@@ -58,6 +58,9 @@ def _readable(text):
         return project()["names"][text]
     if text.lower() in _FIELDS:
         return _FIELDS[text.lower()]
+    inner = re.fullmatch(r"-\s*log10\s*\((.+)\)", text)
+    if inner:
+        return "$-$log$_{10}$ " + _readable(inner[1].strip())
     words = text.split("_")
     if " " in text or "$" in text or len(text) < 2 or not (words[0].islower() or len(words) > 1):
         return text
