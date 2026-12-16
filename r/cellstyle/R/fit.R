@@ -133,9 +133,14 @@
 
 # Text drawn in the data (cluster names on a UMAP) at ggplot2's 11 pt default is set to the annotation size,
 # and moved apart where names collide (ggrepel, when installed). A size the plot sets is kept.
-.fit_data_text <- function(plot, size_pt) {
+.fit_data_text <- function(plot, size_pt, legend_pt = size_pt) {
   for (i in seq_along(plot$layers)) {
     layer <- plot$layers[[i]]
+    if (isTRUE(layer$cellstyle_direct)) {
+      # Series named by direct_labels() take the legend size they stand in for.
+      plot$layers[[i]] <- ggplot2::ggproto(NULL, layer, aes_params = utils::modifyList(layer$aes_params, list(size = legend_pt / ggplot2::.pt)))
+      next
+    }
     if (!inherits(layer$geom, "GeomText") || inherits(layer$geom, "GeomTextRepel")) next
     size <- layer$aes_params$size %||% (size_pt / ggplot2::.pt)
     movable <- !is.null(layer$mapping$label) && all(names(layer$aes_params) %in% c("size", "colour", "family", "fontface")) &&

@@ -9,7 +9,7 @@ Description: Composable scientific themes, identity colors, biological replicate
 License: MIT + file LICENSE
 Encoding: UTF-8
 Depends: R (>= 4.1.0)
-Imports: ggplot2 (>= 3.5.0), rlang
+Imports: ggplot2 (>= 3.5.0), grid, gtable, rlang
 Suggests: ggbeeswarm, ggrepel, jsonlite, digest, systemfonts, xml2, svglite
 Enhances: ComplexHeatmap, circlize
 URL: https://github.com/nbatada/cellstyle

@@ -2,64 +2,108 @@
 import numpy as np
 from matplotlib import patheffects
 from matplotlib.collections import PathCollection
+from matplotlib.container import BarContainer
 from matplotlib.lines import Line2D
+from matplotlib.transforms import Affine2D
+
+LEADER = "#777777"
 
 
-def direct_labels(ax, max_series=6):
-    """Replace the legend with each series' name on the data: at a line's last point, at a point group's median.
+def _spread(values, gap):
+    """Values moved apart to at least gap, in their order, each as little as possible (crowded runs centre on their
+    own positions); and the run each value ended up in."""
+    order = np.argsort(values)
+    runs = []
+    start = lambda run: np.mean(np.array(run) - gap * np.arange(len(run)))
+    for value in np.asarray(values, float)[order]:
+        runs.append([value])
+        while len(runs) > 1 and start(runs[-2]) + gap * len(runs[-2]) > start(runs[-1]):
+            runs[-2:] = [runs[-2] + runs[-1]]
+    placed = np.concatenate([start(r) + gap * np.arange(len(r)) for r in runs])
+    result, run = np.empty(len(placed)), np.empty(len(placed), int)
+    result[order], run[order] = placed, np.repeat(np.arange(len(runs)), [len(r) for r in runs])
+    return result, run
 
-    Works when the legend names lines or scatter groups one to one; otherwise the legend is kept.
-    """
-    legend = ax.get_legend()
-    handles, labels = ax.get_legend_handles_labels()
-    if legend is None or not 0 < len(handles) <= max_series or \
-            [text.get_text() for text in legend.get_texts()] != labels or \
-            not all(isinstance(handle, (Line2D, PathCollection)) for handle in handles):
-        return ax
-    ax.get_xlim(), ax.get_ylim()
+
+class _Beside:
+    """Names beside the ends of lines and stacked bars, set at draw time: each at its anchor, moved up or down only as
+    far as needed to clear its neighbours, and joined to its anchor by a leader when moved."""
+
+    def __init__(self, items):
+        self.items, self.texts = items, []
+
+    def at(self, i):
+        def transform(renderer):
+            pixel = renderer.points_to_pixels(1)
+            anchors = np.array([t.transform(point) for point, t, _ in self.items])
+            gap = 1.25 * max(text.get_fontsize() for text in self.texts) * pixel
+            ys, runs = _spread(anchors[:, 1], gap)
+            # A run of names that had to move apart sits a little further out, every name on a leader.
+            moved = (abs(ys - anchors[:, 1])[runs == runs[i]] > .3 * gap).any()
+            self.texts[i].arrow_patch.set_visible(moved)
+            return Affine2D().translate(anchors[i, 0] + (self.items[i][2] + (6 if moved else 0)) * pixel, ys[i])
+        return transform
+
+
+def _anchor(ax, handle):
+    """(point, its transform, clearance in points, colour, where) naming one legend entry on the data, or None."""
     x0, y0, x1, y1 = ax.bbox.extents
 
     def visible(points, transform):
         # Anchor only on data inside the axes, so a zoomed view never names a series off the canvas.
-        pixels = transform.transform(points)
-        return points[(pixels[:, 0] >= x0 - .5) & (pixels[:, 0] <= x1 + .5) & (pixels[:, 1] >= y0 - .5) & (pixels[:, 1] <= y1 + .5)]
+        points = points[np.isfinite(points).all(axis=1)]
+        pixels = transform.transform(points) if len(points) else points
+        return points[(pixels[:, 0] >= x0 - .5) & (pixels[:, 0] <= x1 + .5) & (pixels[:, 1] >= y0 - .5) & (pixels[:, 1] <= y1 + .5)] if len(points) else points
 
-    placed = []
-    for handle, label in zip(handles, labels):
-        if isinstance(handle, Line2D):
-            transform = handle.get_transform()
-            points = np.column_stack([handle.get_xdata(orig=False), handle.get_ydata(orig=False)]).astype(float)
-            points = visible(points[np.isfinite(points).all(axis=1)], transform)
-            if not len(points):
-                return ax
-            anchor, color, align = tuple(points[-1]), handle.get_color(), "left"
-            clearance = handle.get_markersize() / 2 + handle.get_linewidth() + 2
-        else:
-            transform = handle.get_offset_transform()
-            offsets = np.asarray(handle.get_offsets(), float)
-            offsets = visible(offsets[np.isfinite(offsets).all(axis=1)], transform)
-            colors = handle.get_facecolor() if len(handle.get_facecolor()) else handle.get_edgecolor()
-            if not len(offsets) or not len(colors):
-                return ax
-            anchor, color, align, clearance = tuple(np.median(offsets, axis=0)), colors[0], "center", 0
-        # Lines such as axhline use axes fractions on one axis: place every anchor in the artist's own coordinates.
-        placed.append([transform.transform(anchor)[1], anchor, color, align, label, clearance, transform])
-    size = legend.get_texts()[0].get_fontsize()
-    family = legend.get_texts()[0].get_fontfamily()
+    if isinstance(handle, Line2D):
+        points = visible(np.column_stack([handle.get_xdata(orig=False), handle.get_ydata(orig=False)]).astype(float), handle.get_transform())
+        return None if not len(points) else (tuple(points[-1]), handle.get_transform(),
+                                              handle.get_markersize() / 2 + handle.get_linewidth() + 2, handle.get_color(), "beside")
+    if isinstance(handle, PathCollection):
+        points = visible(np.asarray(handle.get_offsets(), float), handle.get_offset_transform())
+        colours = handle.get_facecolor() if len(handle.get_facecolor()) else handle.get_edgecolor()
+        return None if not len(points) or not len(colours) else (tuple(np.median(points, axis=0)), handle.get_offset_transform(), 0, colours[0], "on")
+    if isinstance(handle, BarContainer) and handle.orientation == "vertical" and len(handle):
+        # A level is named beside the last bar, level with its segment in the last bar that has it.
+        bars = [p for p in handle if p.get_height()] or list(handle)
+        bar, end = max(bars, key=lambda p: p.get_x()), max(p.get_x() + p.get_width() for p in handle)
+        return ((end, bar.get_y() + bar.get_height() / 2), ax.transData, 2, bar.get_facecolor(), "beside")
+    return None
+
+
+def direct_labels(ax, max_series=6):
+    """Replace the legend with each series' name on the data, as NEJM does: beside a line's last point or beside the
+    last bar of a stack (level with its segment), moved apart where names would collide and then joined to their data
+    by a leader; at the middle of a group of points, kept clear of the other names.
+
+    Works when the legend names lines, point groups or stacked bars one to one; otherwise the legend is kept.
+    """
+    legend = ax.get_legend()
+    handles, labels = ax.get_legend_handles_labels()
+    if legend is None or not 0 < len(handles) <= max_series or [text.get_text() for text in legend.get_texts()] != labels:
+        return ax
+    ax.get_xlim(), ax.get_ylim()
+    anchors = [_anchor(ax, handle) for handle in handles]
+    if any(anchor is None for anchor in anchors):
+        return ax
+    size, family = legend.get_texts()[0].get_fontsize(), legend.get_texts()[0].get_fontfamily()
     legend.remove()
-    # Keep line-end labels at least one text line apart, in their vertical order.
-    placed.sort(key=lambda item: item[0])
-    gap = ax.figure.dpi * size / 72 * 1.15
-    for previous, current in zip(placed, placed[1:]):
-        if current[3] == "left" and previous[3] == "left":
-            current[0] = max(current[0], previous[0] + gap)
-    for pixel_y, anchor, color, align, label, clearance, transform in placed:
-        shift = (pixel_y - transform.transform(anchor)[1]) * 72 / ax.figure.dpi
-        text = ax.annotate(label, anchor, xycoords=transform, xytext=(clearance, shift), textcoords="offset points",
-                           ha=align, va="center", color=color, fontsize=size, family=family,
-                           fontweight="bold", annotation_clip=False)
-        if align == "center":
+    beside = _Beside([(point, transform, clearance) for point, transform, clearance, _, where in anchors if where == "beside"])
+    groups = []
+    for (point, transform, _, colour, where), label in zip(anchors, labels):
+        style = dict(color=colour, fontsize=size, family=family, fontweight="bold", va="center", annotation_clip=False)
+        if where == "beside":
+            text = ax.annotate(label, point, xycoords=transform, xytext=(0, 0), textcoords=beside.at(len(beside.texts)), ha="left",
+                               arrowprops=dict(arrowstyle="-", color=LEADER, lw=.5, shrinkA=1, shrinkB=1), **style)
+            beside.texts.append(text)
+        else:
+            text = ax.annotate(label, point, xycoords=transform, ha="center", **style)
             text.set_path_effects([patheffects.withStroke(linewidth=2, foreground="white")])
+            groups.append(text)
+        text._cellstyle_role = "legend.fontsize"
+    if len(groups) > 1:
+        from .labels import repel_labels
+        repel_labels(groups, ax, leader_color=LEADER, leader_width=.5, leader_alpha=1)
     return ax
 
 

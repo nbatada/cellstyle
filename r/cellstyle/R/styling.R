@@ -49,7 +49,7 @@ style_plot <- function(plot, size_mm = NULL, output = NULL, group_titles = FALSE
   }
   if (fit) {
     base <- if (target == "slide") 18 else 8
-    styled <- fit_to_size(.fit_data_text(styled, .role_size(base, .72)), size_mm, if (target == "slide") 12 else 5)
+    styled <- fit_to_size(.fit_data_text(styled, .role_size(base, .72), .role_size(base, .8)), size_mm, if (target == "slide") 12 else 5)
   }
   attr(styled, "cellstyle_size_mm") <- size_mm
   if (!is.null(output)) {

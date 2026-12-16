@@ -1,0 +1,58 @@
+library(cellstyle)
+library(ggplot2)
+
+error_matches <- function(expr, pattern) {
+  message <- tryCatch({ force(expr); NULL }, error = conditionMessage)
+  stopifnot(!is.null(message), grepl(pattern, message))
+}
+texts <- function(grob) {
+  found <- character()
+  walk <- function(g) {
+    if (inherits(g, "text")) found <<- c(found, as.character(g$label))
+    for (child in c(g$children, g$grobs)) walk(child)
+  }
+  walk(grob)
+  found
+}
+
+# Spread keeps order, keeps neighbours a gap apart, and moves lone values not at all.
+s <- cellstyle:::.spread(c(10, 10.5, 11, 30), 2)
+stopifnot(all(diff(s$at[1:3]) >= 2 - 1e-9), s$at[4] == 30, abs(mean(s$at[1:3]) - 10.5) < 1e-9,
+          identical(s$run, c(1L, 1L, 1L, 2L)))
+
+lines <- data.frame(x = rep(1:3, 3), y = c(0, 1, 2, 0, 1.1, 2.05, 0, 2, 6), arm = rep(c("Low", "Mid", "High"), each = 3))
+p <- direct_labels(ggplot(lines, aes(x, y, colour = arm)) + geom_line())
+stopifnot(identical(p$guides$guides$colour, "none"), isTRUE(p$layers[[2]]$cellstyle_direct),
+          identical(sort(p$layers[[2]]$data$label), c("High", "Low", "Mid")),
+          all(p$layers[[2]]$data$x == 3))
+grDevices::pdf(NULL)
+drawn <- texts(grid::grid.force(ggplotGrob(p)))
+grDevices::dev.off()
+stopifnot(all(c("High", "Low", "Mid") %in% drawn))
+# restyle() sets the names at the legend size they stand in for.
+r <- restyle(p, size_mm = c(80, 60))
+stopifnot(abs(r$layers[[2]]$aes_params$size * .pt - calc_element("legend.text", theme_get() + r$theme)$size) < 1e-9)
+
+stack <- data.frame(arm = rep(c("A", "B"), each = 3), level = rep(c("G1", "S", "G2M"), 2), n = c(6, 3, 1, 5, 5, 0))
+b <- direct_labels(ggplot(stack, aes(arm, n, fill = level)) + geom_col())
+named <- b$layers[[2]]$data
+stopifnot(identical(b$guides$guides$fill, "none"), all(named$x == max(named$x)), nrow(named) == 3)
+
+d <- data.frame(type = factor(c("CD4 T", "CD8 T", "NK", "B", "Mono"), levels = c("CD4 T", "CD8 T", "NK", "B", "Mono")), y = 1:5)
+g <- ggplot(d, aes(type, y)) + geom_col()
+g <- counts_under(group_axis(g, c("T and NK", "T and NK", "T and NK", "B", "Myeloid")),
+                  c("CD4 T" = 1200, "CD8 T" = 20, NK = 30, B = 40, Mono = 50), title = "Cells")
+stopifnot(inherits(g$guides$guides$x, "GuideAxisUnder"))
+axis <- ggplotGrob(g)
+axis <- axis$grobs[[which(axis$layout$name == "axis-b")]]
+shown <- texts(axis)
+stopifnot(all(c("T and NK", "B", "Myeloid", "Cells", "1,200", "50") %in% shown))
+error_matches(counts_under(g, c(Plasma = 3)), "not at an x tick")
+error_matches(group_axis(g, c("a", "b")), "2 groups for 5 ticks")
+
+km <- data.frame(t = c(0, 6, 12, 0, 6, 12), s = c(100, 70, 40, 100, 50, 20), arm = rep(c("A", "B"), each = 3))
+k <- ggplot(km, aes(t, s, colour = arm)) + geom_step() + scale_x_continuous(breaks = c(0, 6, 12)) + labs(x = "Months")
+k <- counts_under(k, matrix(c(100, 80, 60, 100, 50, 20), 2, byrow = TRUE, dimnames = list(c("A", "B"), c(0, 6, 12))), title = "No. at risk")
+shown <- texts(ggplotGrob(k))
+stopifnot("Months" %in% shown, all(c("No. at risk", "A", "B", "100", "20") %in% shown))
+error_matches(counts_under(k, c("3" = 1)), "set breaks")

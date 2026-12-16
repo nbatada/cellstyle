@@ -1,0 +1,82 @@
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+from matplotlib.text import Text
+
+import cellstyle as cs
+
+
+def _boxes(fig, texts):
+    fig.canvas.draw()
+    return [Text.get_window_extent(t, fig.canvas.get_renderer()) for t in texts]  # the name, not its leader
+
+
+def test_direct_labels_spread_crowded_line_ends_and_draw_leaders():
+    fig, ax = plt.subplots(figsize=(3, 2), layout="constrained")
+    for name, end in [("Low", 1.0), ("Mid", 1.02), ("High", 1.04), ("Top", 3)]:
+        ax.plot([0, 1, 2], [0, end / 2, end], label=name)
+    ax.legend()
+    cs.direct_labels(ax)
+    assert ax.get_legend() is None and [t.get_text() for t in ax.texts] == ["Low", "Mid", "High", "Top"]
+    boxes = _boxes(fig, ax.texts)
+    assert not any(a.overlaps(b) for i, a in enumerate(boxes) for b in boxes[i + 1:])
+    assert [t.arrow_patch.get_visible() for t in ax.texts] == [True, True, True, False]
+    assert cs.check(fig)["status"] == "PASS"
+    plt.close(fig)
+
+
+def test_direct_labels_name_stacked_segments_beside_last_bar():
+    fig, ax = plt.subplots(figsize=(3, 2), layout="constrained")
+    bottom = np.zeros(3)
+    for name, values in [("G1", [60, 50, 70]), ("S", [30, 30, 20]), ("G2M", [10, 20, 10])]:
+        ax.bar(["A", "B", "C"], values, bottom=bottom, label=name)
+        bottom += values
+    ax.legend()
+    cs.direct_labels(ax)
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    last = ax.patches[2].get_window_extent(renderer)
+    for text, middle in zip(ax.texts, [35, 80, 95]):
+        box = text.get_window_extent(renderer)
+        assert box.x0 > last.x1 and abs(ax.transData.inverted().transform((0, (box.y0 + box.y1) / 2))[1] - middle) < 8
+    plt.close(fig)
+
+
+def test_counts_under_line_up_with_ticks_below_axis_title_and_follow_restyle():
+    fig, ax = plt.subplots(figsize=(3, 2), layout="constrained")
+    ax.step([0, 6, 12], [100, 70, 40], label="Arm A")
+    ax.set(xticks=[0, 6, 12], xlabel="Months")
+    cs.counts_under(ax, pd.DataFrame({0: [100], 6: [70], 12: [1234]}, index=["Arm A"]), title="No. at risk")
+    cs.restyle(fig, size_mm=(80, 60))
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    numbers = [t for t in ax.texts if t.get_text() in ("100", "70", "1,234")]
+    title = ax.xaxis.label.get_window_extent(renderer)
+    for text, tick in zip(numbers, [0, 6, 12]):
+        box = text.get_window_extent(renderer)
+        assert box.y1 < title.y0 and abs((box.x0 + box.x1) / 2 - ax.transData.transform((tick, 0))[0]) < 1
+        assert text.get_fontsize() == fig._cellstyle_roles["xtick.labelsize"]
+    names = [t for t in ax.texts if t.get_text() in ("No. at risk", "Arm A")]
+    assert all(t.get_window_extent(renderer).x1 < min(n.get_window_extent(renderer).x0 for n in numbers) for t in names)
+    assert cs.check(fig)["status"] == "PASS"
+    plt.close(fig)
+
+
+def test_group_axis_spans_ticks_and_moves_axis_title_below():
+    fig, ax = plt.subplots(figsize=(3, 2), layout="constrained")
+    ax.bar(["CD4 T", "CD8 T", "NK", "B", "Mono"], [1, 2, 3, 4, 5])
+    ax.set_xlabel("Cell type")
+    cs.group_axis(ax, ["T and NK", "T and NK", "T and NK", "B", "Myeloid"])
+    cs.counts_under(ax, {"CD4 T": 10, "CD8 T": 20, "NK": 30, "B": 40, "Mono": 50})
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    names = {t.get_text(): t.get_window_extent(renderer) for t in ax.texts}
+    ticks = [t.get_window_extent(renderer) for t in ax.get_xticklabels()]
+    title = ax.xaxis.label.get_window_extent(renderer)
+    assert all(names[g].y1 < min(b.y0 for b in ticks) and names[g].y0 > title.y1 for g in ("T and NK", "B", "Myeloid"))
+    assert abs((names["T and NK"].x0 + names["T and NK"].x1) / 2 - ax.transData.transform((1, 0))[0]) < 1
+    assert names["10"].y1 < title.y0
+    assert cs.check(fig)["status"] == "PASS"
+    plt.close(fig)
