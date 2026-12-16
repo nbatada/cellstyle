@@ -81,12 +81,24 @@ figure gives a value the same colour and order, whoever (or whichever agent) dra
  "names": {"pfs_months": "Progression-free survival (months)"}}
 ```
 
-`cs.restyle(fig)` (R: `restyle(plot)`) applies the look and these colours to a figure that already exists,
-and `cs.check(fig)` reports any group drawn in a colour that breaks the theme. Where the marks of a group cannot be
-recoloured safely (seaborn box and violin plots, Scanpy embeddings), `restyle` leaves the data and the legend in their
-drawn colours and names the group in a warning, and `cs.check` lists colours it cannot read under `unverified_colours`
-with status `PARTIAL`, never `PASS`. Pass the theme colours when plotting instead (`palette=cs.project()["colors"]`,
-with `saturation=1` in seaborn).
+`cs.restyle(fig, target="paper")` (R: `restyle(plot, target = "paper")`) makes a figure that already exists
+(Matplotlib, seaborn, Scanpy) paper- or slide-ready in one call:
+
+- **Same colour for a group in every figure.** Groups drawn in a library's default colours take their
+  `cellstyle.json` colour, else the colour the group got earlier in the session (`cs.group_colours`), else the next
+  free one, so a cell type is the same colour on the UMAP and on the violin. A palette you chose is kept.
+- **Fitted at the final size.** Tick labels rotate only where they collide; a legend outside a single panel goes at the
+  side or below, whichever leaves the larger panel (below, each key gets its own row); a legend repeating an axis is
+  dropped; UMAP and tSNE axes lose their numbers; names written on an embedding are set at annotation size and moved
+  apart; Scanpy's hand-laid figures (dot plots, violins, panel grids) are fitted to the canvas.
+- `target="slide"`: 18 pt text and heavier lines on a 300 x 150 mm slide.
+- `print_mm=`: for a canvas saved large and shrunk later (`size_mm=(203, 152), print_mm=90`), text and axis lines are
+  drawn larger so they print at 8 pt and 0.8 pt.
+
+A colour stands for a group only where it is unambiguous: one colour per name, and every filled mark of the panel in
+one of those colours. Where it is not, `restyle` leaves the data and the legend in their drawn colours and names the
+group in a warning, and `cs.check` lists colours it cannot read under `unverified_colours` with status `PARTIAL`, never
+`PASS`.
 
 ## For analysis agents
 

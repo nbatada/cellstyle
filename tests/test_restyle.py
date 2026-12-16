@@ -1,0 +1,142 @@
+import json
+import re
+from pathlib import Path
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import pytest
+from matplotlib.colors import to_hex
+
+import cellstyle as cs
+import importlib
+theme = importlib.import_module("cellstyle.project")
+
+
+@pytest.fixture(autouse=True)
+def fresh_session(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(theme, "_session", {})
+    yield
+    plt.close("all")
+
+
+def _adata(groups, n=40):
+    anndata = pytest.importorskip("anndata")
+    rng = np.random.default_rng(0)
+    adata = anndata.AnnData(rng.normal(size=(n * len(groups), 3)), var=pd.DataFrame(index=["g1", "g2", "g3"]))
+    adata.obs["cell"] = pd.Categorical(np.repeat(groups, n))
+    adata.obsm["X_umap"] = rng.normal(size=(adata.n_obs, 2)) + np.repeat(np.arange(len(groups)) * 5, n)[:, None]
+    return adata
+
+
+def test_palette_matches_r():
+    source = (Path(__file__).parents[1] / "r/cellstyle/R/project.R").read_text()
+    r = re.findall(r'"(#[0-9A-F]{6})"', source[source.index(".palette <-"):source.index("group_colours <-")])
+    assert r == theme.PALETTE
+
+
+def test_group_keeps_its_colour_in_every_figure_and_cellstyle_json_wins(tmp_path):
+    (tmp_path / "cellstyle.json").write_text(json.dumps({"colors": {"NK": "#0072B2"}}))
+    first = cs.group_colours(["B", "T", "NK"])
+    assert first["NK"] == "#0072b2" and "#0072b2" not in (first["B"], first["T"])
+    assert cs.group_colours(["T", "Mono"])["T"] == first["T"]
+
+
+def test_scanpy_umap_and_violin_get_the_same_colour_per_group():
+    sc = pytest.importorskip("scanpy")
+    adata = _adata(["B", "NK", "T"])
+    ax = sc.pl.umap(adata, color="cell", show=False)
+    cs.restyle(ax.figure)
+    points = matplotlib.colors.to_rgba_array(ax.collections[0].get_facecolor())
+    umap = {name: to_hex(points[np.flatnonzero(adata.obs.cell == name)[0]][:3]) for name in ("B", "NK", "T")}
+    assert umap == cs.group_colours(["B", "NK", "T"]) and not len(ax.get_xticks())
+    sub = adata[adata.obs.cell != "NK"].copy()
+    sub.obs["cell"] = sub.obs.cell.cat.remove_unused_categories()
+    sub.uns.pop("cell_colors", None)
+    sc.pl.violin(sub, "g1", groupby="cell", show=False)
+    fig = plt.gcf()
+    cs.restyle(fig)
+    fills = {to_hex(c.get_facecolor()[0][:3]) for c in fig.axes[0].collections if len(c.get_facecolor()) == 1}
+    assert {umap["B"], umap["T"]} <= fills
+    assert "TEXT_OUTSIDE_CANVAS" not in {d["code"] for d in cs.check(fig)["diagnostics"]}
+
+
+def test_chosen_palette_is_kept():
+    sns = pytest.importorskip("seaborn")
+    data = pd.DataFrame({"x": np.arange(6.), "y": np.arange(6.), "arm": ["a", "b"] * 3})
+    fig, ax = plt.subplots()
+    sns.scatterplot(data, x="x", y="y", hue="arm", palette={"a": "#123456", "b": "#abcdef"}, ax=ax)
+    cs.restyle(fig)
+    assert {to_hex(c) for c in ax.collections[0].get_facecolor()} == {"#123456", "#abcdef"}
+
+
+def test_on_data_names_are_moved_apart_at_annotation_size():
+    sc = pytest.importorskip("scanpy")
+    adata = _adata(["CD4 T cells", "CD8 T cells", "NK cells", "B cells"])
+    adata.obsm["X_umap"] = adata.obsm["X_umap"] / 20  # groups on top of one another
+    fig = sc.pl.umap(adata, color="cell", legend_loc="on data", return_fig=True)
+    cs.restyle(fig)
+    ax = fig.axes[0]
+    names = [t for t in ax.texts if t.get_text() in set(adata.obs.cell)]
+    assert {t.get_fontsize() for t in names} == {cs.theme.text_sizes()["annotation"]}
+    assert "TEXT_OVERLAP" not in {d["code"] for d in cs.check(fig)["diagnostics"]}
+
+
+def test_print_size_draws_text_for_the_printed_width():
+    fig, ax = plt.subplots(figsize=(8, 6))
+    ax.plot([0, 1], [0, 1])
+    ax.set_xlabel("dose_mg")
+    cs.restyle(fig, size_mm=(180, 120), print_mm=90)
+    assert ax.xaxis.label.get_fontsize() == 16 and ax.spines["left"].get_linewidth() == pytest.approx(1.6)
+    assert tuple(np.round(fig.get_size_inches() * 25.4)) == (180, 120)
+
+
+def test_slide_target_sets_slide_size_and_text():
+    fig, ax = plt.subplots()
+    ax.bar(["a", "b"], [1, 2])
+    cs.restyle(fig, target="slide")
+    assert tuple(np.round(fig.get_size_inches() * 25.4)) == (300, 150)
+    assert ax.get_xticklabels()[0].get_fontsize() == cs.theme.text_sizes(18)["xtick.labelsize"]
+    with pytest.raises(ValueError):
+        cs.restyle(fig, target="poster")
+
+
+def test_tick_labels_rotate_only_when_they_collide():
+    fig, ax = plt.subplots()
+    ax.bar(["A", "B", "C"], [1, 2, 3])
+    ax.tick_params(axis="x", rotation=90)
+    cs.restyle(fig)
+    assert {t.get_rotation() for t in ax.get_xticklabels()} == {0}
+    fig, ax = plt.subplots()
+    names = [f"Very long cell type name {i}" for i in range(12)]
+    ax.bar(names, np.arange(12))
+    cs.restyle(fig)
+    assert "TICK_LABEL_OVERLAP" not in {d["code"] for d in cs.check(fig)["diagnostics"]}
+
+
+def test_legend_repeating_the_axis_is_dropped():
+    sns = pytest.importorskip("seaborn")
+    data = pd.DataFrame({"arm": ["a", "b", "c"], "y": [1, 2, 3]})
+    fig, ax = plt.subplots()
+    sns.barplot(data, x="arm", y="y", hue="arm", legend=True, ax=ax)
+    cs.restyle(fig)
+    assert ax.get_legend() is None and not fig.legends
+
+
+def test_wide_legend_goes_below_in_one_row_per_key():
+    sns = pytest.importorskip("seaborn")
+    rng = np.random.default_rng(1)
+    data = pd.DataFrame({"gene": np.tile(list("ABCDEFGHIJ"), 6), "cluster": np.repeat([f"cluster {i}" for i in range(6)], 10),
+                         "Mean expression": rng.uniform(0, 8, 60), "Fraction expressing": rng.uniform(0, 1, 60)})
+    fig, ax = plt.subplots()
+    sns.scatterplot(data, x="gene", y="cluster", hue="Mean expression", size="Fraction expressing", palette="Reds", ax=ax)
+    cs.restyle(fig)
+    fig.canvas.draw()
+    legend = fig.legends[0]
+    assert legend.get_window_extent().y1 < ax.get_window_extent().y0
+    texts = [t.get_text() for t in legend.get_texts()]
+    assert texts[:2] == ["Mean expression", "Fraction expressing"]  # the two keys head their own rows
+    assert not {"TEXT_OVERLAP", "TEXT_OUTSIDE_CANVAS"} & {d["code"] for d in cs.check(fig)["diagnostics"]}

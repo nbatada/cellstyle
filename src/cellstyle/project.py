@@ -106,6 +106,59 @@ def keeps_palette(draw):
         return result
     return wrapper
 GREY = "#bdbdbd"  # cs.plot(highlight=...) context: left as drawn
+# Colours handed to groups that cellstyle.json does not name, in this order; the same list as R's group_colours().
+PALETTE = ["#0072B2", "#D55E00", "#009E73", "#E69F00", "#56B4E9", "#CC79A7", "#882255", "#332288",
+           "#44AA99", "#999933", "#AA4499", "#117733", "#E31A1C", "#6A3D9A", "#B15928", "#1F78B4",
+           "#33A02C", "#FF7F00", "#661100", "#6699CC", "#DDCC77", "#FB9A99", "#A6CEE3", "#CAB2D6"]
+_session = {}
+
+
+def group_colours(groups):
+    """{group: colour} that stays the same in every figure: cellstyle.json first, then the colour the group got
+    earlier in this session, else the next colour cellstyle.json and the session have not used."""
+    named = {name: colour.lower() for name, colour in project().get("colors", {}).items()}
+    known = named | {name: colour for name, colour in _session.items() if name not in named}
+    new = [group for group in dict.fromkeys(groups) if group not in known]
+    used = {colour.lower() for colour in known.values()}
+    free = [colour.lower() for colour in PALETTE if colour.lower() not in used]
+    if len(free) < len(new):
+        from colorsys import hls_to_rgb
+        hues = np.linspace(0, 1, len(new) - len(free), endpoint=False)
+        free += [to_hex(hls_to_rgb(hue, .45, .75)) for hue in hues]
+    _session.update(zip(new, free))
+    known.update(zip(new, free))
+    return {group: known[group] for group in groups}
+
+
+def _library_palettes():
+    """Default category palettes of Matplotlib, seaborn and Scanpy, as drawn (seaborn box and violin plots draw
+    them at saturation .75)."""
+    from colorsys import hls_to_rgb, rgb_to_hls
+    import matplotlib as mpl
+    palettes = [mpl.colormaps[name].colors for name in ("tab10", "tab20")]
+    palettes.append(mpl.rcParamsDefault["axes.prop_cycle"].by_key()["color"])
+    try:
+        from seaborn.palettes import SEABORN_PALETTES
+        palettes += list(SEABORN_PALETTES.values())
+    except ImportError:
+        pass
+    try:
+        from scanpy.plotting import palettes as scanpy
+        palettes += [scanpy.default_20, scanpy.default_28, scanpy.default_102, scanpy.vega_20, scanpy.godsnot_102]
+    except ImportError:
+        pass
+    palettes = [[to_hex(colour) for colour in palette] for palette in palettes]
+    # Scanpy files written before 1.5 store tab10 without its grey.
+    palettes += [[c for c in palette if not c[1:3] == c[3:5] == c[5:7]] for palette in palettes]
+    faded = [[to_hex(hls_to_rgb(h, l, s * .75)) for h, l, s in (rgb_to_hls(*to_rgb(c)) for c in palette)] for palette in palettes]
+    return palettes + faded
+
+
+def library_default(colours):
+    """True when these colours, in drawing order, are the first colours of a library's default palette: nobody
+    chose them, so cellstyle may give the groups their project colours."""
+    colours = [to_hex(colour) for colour in colours]
+    return bool(colours) and any(palette[:len(colours)] == colours for palette in _library_palettes())
 
 
 def _paint(artist, colour):
@@ -178,7 +231,7 @@ def _names(axis):
 
 
 def _numeric(text):
-    return text.replace("\u2212", "-").replace(".", "", 1).lstrip("-").isdigit()
+    return text.startswith("$\\mathdefault{") or text.replace("\u2212", "-").replace(".", "", 1).lstrip("-").isdigit()
 
 
 def _at_ticks(ax, skip=()):
@@ -303,6 +356,10 @@ def conflicts(figure):
         # A label is verified by marks cellstyle can attribute, or by labelled marks when no stand-in of it hides
         # others; marks of several colours at its tick keep it unverified, whatever else reads correctly.
         verified = (marks | (read - proxied)) - ambiguous
+        # cs.restyle tied these names to their marks by colour (one colour per name, every filled mark one of them).
+        keyed = getattr(ax, "_cellstyle_keyed", {})
+        fills = set().union(set(), *(_colours(artist) for artist in [*ax.collections, *ax.patches])) if keyed else set()
+        verified |= {label for label, colour in keyed.items() if label in colors and colour == colors[label] and colour in fills}
         # Labels of the source handles count too: a legend merged into the figure must not erase them.
         legend = [l for _, l in handles] + shown(index, ax.get_legend(), grey, read | marks)
         ticks = [n for axis in (ax.xaxis, ax.yaxis) for n, _ in _names(axis)]

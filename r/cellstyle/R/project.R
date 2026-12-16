@@ -31,8 +31,8 @@ scale_fill_project <- function(..., path = NULL) .project_scale(ggplot2::scale_f
 # Colours given to group names this session that cellstyle.json does not name, so a group keeps its colour in
 # every later figure. cellstyle.json colours always win and are never handed out again.
 .session <- new.env()
-.palette <- c("#0072B2", "#D55E00", "#009E73", "#E69F00", "#56B4E9", "#CC79A7", "#882255", "#44AA99",
-              "#332288", "#999933", "#AA4499", "#117733", "#E31A1C", "#6A3D9A", "#B15928", "#1F78B4",
+.palette <- c("#0072B2", "#D55E00", "#009E73", "#E69F00", "#56B4E9", "#CC79A7", "#882255", "#332288",
+              "#44AA99", "#999933", "#AA4499", "#117733", "#E31A1C", "#6A3D9A", "#B15928", "#1F78B4",
               "#33A02C", "#FF7F00", "#661100", "#6699CC", "#DDCC77", "#FB9A99", "#A6CEE3", "#CAB2D6")
 
 group_colours <- function(groups, path = NULL) {
