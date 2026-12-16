@@ -64,7 +64,7 @@ group_colours <- function(groups, path = NULL) {
     if (is.null(quo) || !is.data.frame(data)) next
     value <- tryCatch(rlang::eval_tidy(quo, data), error = function(e) NULL)
     if (is.character(value) || is.factor(value) || is.logical(value)) values[[length(values) + 1L]] <- value
-    else if (!is.null(value)) return(NULL)
+    else return(NULL)  # numeric, or computed by a stat: the groups are not known here
   }
   if (!length(values)) return(NULL)
   levels <- unique(unlist(lapply(values, function(v) if (is.factor(v)) levels(droplevels(v)) else sort(unique(as.character(v))))))
@@ -104,7 +104,8 @@ restyle <- function(plot, target = c("paper", "slide"), size_mm = NULL, output =
               "Add them to cellstyle.json to keep them in every session.", call. = FALSE)
     scale <- if (aesthetic == "colour") ggplot2::scale_colour_manual else ggplot2::scale_fill_manual
     order <- .project_order(groups, theme)
-    plot <- plot + scale(values = group_colours(groups$levels, path), breaks = if (is.null(order)) ggplot2::waiver() else order,
+    plot <- plot + scale(values = group_colours(groups$levels, path), breaks = if (is.null(order)) ggplot2::waiver() else
+                           local({ fixed <- order; function(levels) c(intersect(fixed, levels), levels[is.na(levels)]) }),
                          na.value = "#BDBDBD")
   }
   for (aesthetic in c("x", "y")) {
