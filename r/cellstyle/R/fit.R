@@ -282,6 +282,9 @@
   points <- which(vapply(plot$layers, function(l) inherits(l$geom, "GeomPoint"), logical(1)))
   if (is.null(scale) || !scale$is_discrete() || identical(.current_guide(plot, "colour"), "none") || length(points) != 1L) return(plot)
   groups <- stats::na.omit(scale$get_limits())
+  # A legend showing only some groups (breaks = a subset) is left as it is.
+  if (!setequal(stats::na.omit(scale$get_breaks()), groups)) return(plot)
+  groups <- stats::na.omit(scale$get_breaks())
   if (length(groups) < 2L || length(groups) > 20L) return(plot)
   colours <- scale$map(groups)
   if (anyDuplicated(colours)) return(plot)
@@ -316,7 +319,7 @@
   for (a in c("colour", "fill")) {
     scale <- built$plot$scales$get_scales(a)
     if (!is.null(scale) && scale$is_discrete() && !identical(.current_guide(plot, a), "none") && length(named) &&
-        all(as.character(scale$get_labels(stats::na.omit(scale$get_limits()))) %in% named)) plot <- plot + do.call(ggplot2::guides, stats::setNames(list("none"), a))
+        setequal(stats::na.omit(scale$get_breaks()), stats::na.omit(scale$get_limits())) && all(as.character(scale$get_labels()) %in% named)) plot <- plot + do.call(ggplot2::guides, stats::setNames(list("none"), a))
   }
   plot <- plot + ggplot2::theme(axis.text = ggplot2::element_blank(), axis.ticks = ggplot2::element_blank(),
                                 axis.line = ggplot2::element_blank(), axis.title = ggplot2::element_blank())

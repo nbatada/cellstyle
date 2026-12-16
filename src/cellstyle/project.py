@@ -127,11 +127,12 @@ def group_colours(groups, save=True):
     the next colour cellstyle.json has not used (backdrop groups such as "NS" or "Other" get grey). With save=True,
     new colours are written to cellstyle.json (the one in force, else a new one in the working directory) so later
     scripts, in either language, reuse them; if it cannot be written they hold for this session."""
-    named = {name: colour.lower() for name, colour in project().get("colors", {}).items()}
+    # Keys are compared as text: cluster 0 and "0" are one group, as in the saved file.
+    named = {str(name): colour.lower() for name, colour in project().get("colors", {}).items()}
     known = named | {name: colour for name, colour in _session.items() if name not in named}
     # New groups take colours in sorted order, as in R: the same names get the same colours whatever order a
     # plot lists them in.
-    new = sorted(group for group in dict.fromkeys(groups) if group not in known)
+    new = sorted(group for group in dict.fromkeys(map(str, groups)) if group not in known)
     used = {colour.lower() for colour in known.values()}
     free = [colour.lower() for colour in PALETTE if colour.lower() not in used]
     picked = {}
@@ -152,10 +153,10 @@ def group_colours(groups, save=True):
     _session.update(picked)
     known.update(picked)
     # Saved: every requested colour the file does not hold yet, also one picked earlier with save=False.
-    unsaved = {group: known[group] for group in dict.fromkeys(groups) if group not in named}
+    unsaved = {group: known[group] for group in dict.fromkeys(map(str, groups)) if group not in named}
     if save and unsaved:
         _save_colours(unsaved)
-    return {group: known[group] for group in groups}
+    return {group: known[str(group)] for group in groups}
 
 
 def _save_colours(picked):

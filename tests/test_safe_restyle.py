@@ -168,3 +168,12 @@ def test_donors_shared_by_other_groups_do_not_pair_the_groups_compared():
         warnings.simplefilter("always")
         table = cs.compare(ax, data, "group", "value", unit="donor", pairs=[("C", "D")])
     assert not any("paired" in str(w.message) for w in said) and len(table) == 1 and table["test"].iloc[0] == "Welch's t-test"
+
+
+def test_numeric_cluster_ids_keep_their_saved_colours_in_a_later_script():
+    with pytest.warns(UserWarning):
+        first = cs.group_colours([0, 1])
+    project._session.clear()
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert cs.group_colours([0, 1]) == first

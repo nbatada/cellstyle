@@ -237,3 +237,10 @@ if (requireNamespace("ggrepel", quietly = TRUE)) {
   at_b <- reversed$layers[[2]]$data
   stopifnot(abs(at_b$x[at_b$label == "B"] - stats::median(cells$UMAP_1[cells$type == "B"])) < .5)
 }
+# A legend showing a subset of the groups (breaks) is left as it is.
+if (requireNamespace("ggrepel", quietly = TRUE)) {
+  three <- transform(cells, type = rep(c("A", "B", "C"), length.out = 100))
+  subset <- restyle(ggplot(three, aes(UMAP_1, UMAP_2, colour = type)) + geom_point() +
+                      scale_colour_discrete(breaks = c("A", "B"), labels = c("T cells", "B cells")))
+  stopifnot(length(subset$layers) == 1L)
+}
