@@ -145,3 +145,14 @@ def test_export_preserves_existing_asset_or_receipt(tmp_path):
     assert receipt.read_text() == 'previous receipt'
     assert not target.exists()
     plt.close(fig)
+
+
+def test_a_category_axis_exports(tmp_path):
+    # copy.deepcopy of a categorical axis fails on Python 3.14; the export copies the figure another way there.
+    with matplotlib.rc_context({'font.family': 'DejaVu Sans', 'font.size': 6}):
+        fig, ax = plt.subplots(figsize=(4, 3))
+        fig.subplots_adjust(left=.18, bottom=.22)
+        ax.bar(['Blood', 'Lung'], [1, 2])
+    receipt = export(fig, tmp_path / 'a.svg')
+    assert abs(measure_panel(tmp_path / 'a.svg')['width_mm'] - 87) < .02 and receipt['source_sha256']
+    plt.close(fig)

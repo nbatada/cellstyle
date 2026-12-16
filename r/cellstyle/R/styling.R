@@ -45,7 +45,9 @@ style_plot <- function(plot, size_mm = NULL, output = NULL, group_titles = FALSE
     if (named[[1]]) styled <- styled + ggplot2::theme(axis.title.x = ggplot2::element_blank())
     if (named[[2]]) styled <- styled + ggplot2::theme(axis.title.y = ggplot2::element_blank())
   }
-  if (fit) styled <- fit_to_size(.fit_data_text(styled, .role_size(base, .72)), size_mm, if (target == "slide") 12 else 5 * k)
+  if (fit) styled <- fit_to_size(.fit_data_text(styled, .role_size(base, .72), ggplot2::calc_element("legend.text", .full_theme(styled))$size),
+                                  size_mm, if (target == "slide") 12 else 5 * k)
+  styled <- .under_colours(.direct_colours(styled))
   attr(styled, "cellstyle_size_mm") <- size_mm
   if (!is.null(output)) .save_plot(styled, output, size_mm)
   if (!is.null(output)) return(invisible(styled))

@@ -41,7 +41,9 @@ group_colours <- function(groups, path = NULL, save = TRUE) {
   groups <- as.character(groups)
   named <- project_theme(path)$colors
   known <- c(named, .session$colours[setdiff(names(.session$colours), names(named))])
-  new <- setdiff(groups, names(known))
+  # New groups take colours in sorted (C locale) order, as in Python: the same names get the same colours
+  # whatever order a plot lists them in.
+  new <- sort(setdiff(groups, names(known)), method = "radix")
   if (length(new)) {
     grey <- grepl(.background, new, ignore.case = TRUE)
     free <- .palette[!.palette %in% toupper(known)]
@@ -87,6 +89,7 @@ group_colours <- function(groups, path = NULL, save = TRUE) {
   for (i in 0:length(plot$layers)) {
     quo <- if (i) plot$layers[[i]]$mapping[[aesthetic]] else plot$mapping[[aesthetic]]
     if (i && is.null(quo) && isTRUE(plot$layers[[i]]$inherit.aes)) quo <- plot$mapping[[aesthetic]]
+    if (i && isTRUE(plot$layers[[i]]$cellstyle_direct)) next  # names direct_labels() wrote, coloured by hand
     if (i && is.function(plot$layers[[i]]$data)) return(NULL)
     data <- if (i && is.data.frame(plot$layers[[i]]$data)) plot$layers[[i]]$data else plot$data
     if (is.null(quo) || !is.data.frame(data)) next

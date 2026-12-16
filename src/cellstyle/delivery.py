@@ -16,7 +16,7 @@ from matplotlib.text import Text
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 
 from .checks import check_plot
-from .export import measure_panel
+from .export import _copy, measure_panel
 
 
 _ROOT = re.compile(r"(<svg\b[^>]*)(>)", re.IGNORECASE)
@@ -125,7 +125,7 @@ def save_for_paper_and_slides(plot, directory, *, slide_box_mm=(250, 145), min_s
     output.mkdir()
     created = []
     try:
-        inspection_figure = copy.deepcopy(figure)
+        inspection_figure = _copy(figure)
         FigureCanvasAgg(inspection_figure)
         geometry = check_plot(inspection_figure)
         manuscript = output / "manuscript.pdf"

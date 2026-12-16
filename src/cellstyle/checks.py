@@ -10,6 +10,7 @@ from matplotlib.ticker import ScalarFormatter
 from matplotlib.collections import PathCollection
 from matplotlib.container import BarContainer, ErrorbarContainer
 from matplotlib.figure import Figure
+from matplotlib.text import Text
 
 from .group_labels import _GroupLabels
 from .project import _names, conflicts
@@ -168,7 +169,8 @@ def check_plot(plot):
         if len({tuple(np.round(limits, 9)) for _, limits in members}) > 1:
             warn('SAME_QUANTITY_DIFFERENT_LIMITS', members[0][0], f'Panels {[i for i, _ in members]} show "{label}" on '
                  'different y ranges; give them one range (cs.style_plot does for panels in a row) or say so in the legend.')
-    boxes = [(text, text.get_window_extent(renderer)) for text in drawn
+    # The words only: an annotation's leader line is not text.
+    boxes = [(text, Text.get_window_extent(text, renderer)) for text in drawn
              if text.get_rotation() % 90 == 0 and all(ax.name == 'rectilinear' for ax in figure.axes)]
     for i, (first, a) in enumerate(boxes):
         hit = next((second for second, b in boxes[i + 1:]

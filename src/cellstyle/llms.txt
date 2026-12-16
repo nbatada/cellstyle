@@ -23,6 +23,9 @@ Every plotting verb takes (data, x, y, ...), an optional ax=, and output="file.p
    instead of restyling it by hand: no rotation=, fontsize=, legend bbox_to_anchor= or palettes for recurring groups.
    Groups in default colours get the same colour in every figure; a chosen palette is kept. If the canvas is saved
    large and shrunk later, pass print_mm= (the printed width). It warns about groups it could not recolour.
+8. Instead of a legend for up to six lines or stacked bars, call cs.direct_labels(ax) (R: direct_labels(p)). For
+   cell types under lineages call cs.group_axis(ax, {tick: group}); for N per group or numbers at risk call
+   cs.counts_under(ax, counts, title=...). R: group_axis(p, groups), counts_under(p, counts, title =).
 
 ## Project theme (cellstyle.json, shared by Python and R)
 {"colors": {"PR": "#009E73", "SD": "#CC79A7", "PD": "#E69F00"},      value -> colour, in every figure
