@@ -360,3 +360,14 @@ def test_black_group_colour_leaves_reference_lines_black():
     ref = ax.axhline(0, color="black")
     cs.restyle(fig)
     assert to_hex(ref.get_color()) == "#000000"
+
+
+def test_legend_stays_with_marks_that_cannot_be_repainted():
+    fig, ax = plt.subplots()
+    tab = plt.get_cmap("tab10").colors
+    for i, name in enumerate("AB"):
+        ax.scatter([i], [i], color=tab[i], edgecolors="#aa3377")
+    proxies = [matplotlib.lines.Line2D([], [], marker="o", ls="", color=tab[i]) for i in range(2)]
+    ax.legend(proxies, ["A", "B"])
+    cs.restyle(fig)
+    assert [to_hex(h.get_color()) for h in ax.get_legend().legend_handles] == [to_hex(c.get_facecolor()[0]) for c in ax.collections]

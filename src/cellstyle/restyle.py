@@ -164,16 +164,20 @@ def _recolour(figure):
         if any(getattr(ax, "_cellstyle_explicit", False) or not _fills(ax) <= set(drawn)
                or any(c.get_array() is not None for c in ax.collections) for ax in axes):
             continue
+        # Every mark not yet repainted must be drawn only in these colours, or the encoding is left as drawn
+        # (its legend too).
+        pending = [a for ax in axes for a in [*ax.collections, *ax.patches, *ax.lines] if id(a) not in done]
+        if not all(_drawn(a) <= {old for _, old in pairs} for a in pending):
+            continue
         wanted = group_colours(names)
         mapping = {old: wanted[name] for name, old in pairs}
         # Figure legends follow only when they name these groups.
         legends = [legend for legend in figure.legends if {t.get_text() for t in legend.get_texts()} <= set(names)]
+        for artist in pending:
+            done.add(id(artist))
+            _repaint(artist, mapping)
         for ax in axes:
             legends += [ax.get_legend()] if ax.get_legend() is not None else []
-            for artist in [*ax.collections, *ax.patches, *ax.lines]:
-                if id(artist) not in done and _drawn(artist) <= set(mapping):
-                    done.add(id(artist))
-                    _repaint(artist, mapping)
             ax._cellstyle_keyed = getattr(ax, "_cellstyle_keyed", {}) | {name: wanted[name] for name in names}
         for handle in [h for legend in legends for h in legend.legend_handles]:
             if id(handle) not in done and _drawn(handle) <= set(mapping):
