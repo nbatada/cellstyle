@@ -63,6 +63,9 @@ direct_labels <- function(plot, max_series = 6) {
     if (is.null(scale) || !scale$is_discrete() || identical(plot$guides$guides[[aesthetic]], "none")) next
     limits <- scale$get_limits()
     if (!length(limits) || length(limits) > max_series) next
+    # A legend that leaves some groups out (breaks =) stays: names would add groups it chose not to name.
+    breaks <- scale$get_breaks()
+    if (!setequal(as.character(stats::na.omit(breaks)), as.character(limits))) next
     drawn <- scale$map(limits)
     anchors <- do.call(rbind, lapply(seq_along(plot$layers), function(i) {
       d <- built$data[[i]]
@@ -85,8 +88,8 @@ direct_labels <- function(plot, max_series = 6) {
     }))
     if (is.null(anchors) || !all(limits %in% anchors$label)) next
     # Matched by group, written as the legend wrote it (labels = on the scale).
-    shown <- scale$get_labels(limits)
-    if (length(shown) == length(limits)) anchors$label <- as.character(shown)[match(anchors$label, limits)]
+    shown <- scale$get_labels(breaks)
+    if (length(shown) == length(breaks)) anchors$label <- as.character(shown)[match(anchors$label, breaks)]
     anchors <- anchors[!duplicated(anchors[c("label", "PANEL")]), , drop = FALSE]
     xs <- built$layout$panel_scales_x[[1]]
     ys <- built$layout$panel_scales_y[[1]]

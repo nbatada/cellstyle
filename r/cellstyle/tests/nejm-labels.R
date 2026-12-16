@@ -151,3 +151,12 @@ stopifnot(identical(unname(direct$data$colour), unname(palette$map(direct$data$g
 hidden <- ggplot(data.frame(g = c("A", "B", "C"), y = 1:3), aes(g, y)) + geom_col() + scale_x_discrete(breaks = c("A", "C"))
 stopifnot(inherits(tryCatch(counts_under(hidden, c(A = 1, B = 2, C = 3)), error = identity), "error"))
 stopifnot(all(c("1", "3", "N") %in% texts(ggplotGrob(counts_under(hidden, c(A = 1, C = 3))))))
+
+# A legend naming only some groups is kept; reordered breaks still name each series by its own label.
+some <- direct_labels(ggplot(lines, aes(x, y, colour = arm)) + geom_line() +
+  scale_colour_discrete(breaks = c("High", "Mid"), labels = c("Top", "Middle")))
+stopifnot(length(some$layers) == 1L)
+reordered <- direct_labels(ggplot(lines, aes(x, y, colour = arm)) + geom_line() +
+  scale_colour_discrete(breaks = c("Mid", "Low", "High"), labels = c("m", "l", "h")))
+d <- reordered$layers[[2]]$data
+stopifnot(identical(d$label[match(c("High", "Low", "Mid"), d$group)], c("h", "l", "m")))
