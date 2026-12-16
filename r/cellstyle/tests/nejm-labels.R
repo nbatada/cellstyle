@@ -146,3 +146,8 @@ direct <- Filter(function(layer) isTRUE(layer$cellstyle_direct), styled$layers)[
 palette <- ggplot_build(styled)$plot$scales$get_scales("colour")
 stopifnot(identical(unname(direct$data$colour), unname(palette$map(direct$data$group))),
           !identical(unname(direct$data$colour), unname(Filter(function(layer) isTRUE(layer$cellstyle_direct), named$layers)[[1]]$data$colour)))
+
+# Counts need a tick that is shown.
+hidden <- ggplot(data.frame(g = c("A", "B", "C"), y = 1:3), aes(g, y)) + geom_col() + scale_x_discrete(breaks = c("A", "C"))
+stopifnot(inherits(tryCatch(counts_under(hidden, c(A = 1, B = 2, C = 3)), error = identity), "error"))
+stopifnot(all(c("1", "3", "N") %in% texts(ggplotGrob(counts_under(hidden, c(A = 1, C = 3))))))

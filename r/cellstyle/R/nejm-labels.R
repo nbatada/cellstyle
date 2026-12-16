@@ -245,7 +245,8 @@ GuideAxisUnder <- ggplot2::ggproto("GuideAxisUnder", ggplot2::GuideAxis,
 
 .axis_names <- function(plot, aesthetic) {
   scale <- ggplot2::ggplot_build(plot)$layout[[paste0("panel_scales_", aesthetic)]][[1]]
-  if (scale$is_discrete()) return(list(discrete = TRUE, names = as.character(scale$get_limits())))
+  # Only ticks the axis shows: a scale's breaks can leave some groups unlabelled.
+  if (scale$is_discrete()) return(list(discrete = TRUE, names = as.character(stats::na.omit(scale$get_breaks()))))
   # Breaks in data units for matching, and as the guide keys them (transformed, e.g. on a log axis).
   keyed <- stats::na.omit(scale$get_breaks())
   list(discrete = FALSE, names = as.character(scale$get_transformation()$inverse(keyed)), keyed = as.character(keyed))
