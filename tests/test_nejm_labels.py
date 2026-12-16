@@ -188,3 +188,13 @@ def test_stack_zoomed_vertically_keeps_legend_when_a_level_is_hidden():
     fig.canvas.draw()
     high = next(t for t in ax.texts if t.get_text() == "high")
     assert high.xy[1] == 12.5
+
+
+def test_reversed_x_axis_keeps_legend():
+    fig, ax = plt.subplots()
+    ax.bar([0, 1], [1, 1], label="low")
+    ax.bar([0, 1], [1, 1], bottom=[1, 1], label="high")
+    ax.legend()
+    ax.invert_xaxis()
+    cs.direct_labels(ax)
+    assert ax.get_legend() is not None and not ax.texts

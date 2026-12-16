@@ -96,7 +96,8 @@ def direct_labels(ax, max_series=6):
     """
     legend = ax.get_legend()
     handles, labels = ax.get_legend_handles_labels()
-    if legend is None or not 0 < len(handles) <= max_series or [text.get_text() for text in legend.get_texts()] != labels:
+    # Names go right of the data: a reversed x axis keeps its legend.
+    if legend is None or ax.xaxis_inverted() or not 0 < len(handles) <= max_series or [text.get_text() for text in legend.get_texts()] != labels:
         return ax
     ax.get_xlim(), ax.get_ylim()
     anchors = [_anchor(ax, handle) for handle in handles]
