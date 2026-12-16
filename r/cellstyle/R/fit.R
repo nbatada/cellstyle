@@ -275,7 +275,7 @@
 # alone: a hidden legend, a plot that already writes text, facets, more than 20 groups, or colours not tied to names.
 .name_groups <- function(plot, size) {
   if (!requireNamespace("ggrepel", quietly = TRUE)) return(plot)
-  if (any(vapply(plot$layers, function(l) inherits(l$geom, c("GeomText", "GeomLabel")), logical(1))) ||
+  if (any(vapply(plot$layers, function(l) inherits(l$geom, c("GeomText", "GeomTextRepel", "GeomLabel", "GeomLabelRepel")), logical(1))) ||
       !inherits(plot$facet, "FacetNull")) return(plot)
   built <- ggplot2::ggplot_build(plot)
   scale <- built$plot$scales$get_scales("colour")
@@ -286,9 +286,11 @@
   colours <- scale$map(groups)
   if (anyDuplicated(colours)) return(plot)
   data <- built$data[[points]]
+  # The names the legend shows (a scale may relabel cluster "0" as "T cells").
+  shown <- as.character(scale$get_labels(groups))
   at <- do.call(rbind, lapply(seq_along(groups), function(k) {
     own <- data[data$colour == colours[k], c("x", "y")]
-    if (nrow(own)) data.frame(x = stats::median(own$x), y = stats::median(own$y), label = groups[k])
+    if (nrow(own)) data.frame(x = stats::median(own$x), y = stats::median(own$y), label = shown[k])
   }))
   if (is.null(at) || nrow(at) != length(groups)) return(plot)
   plot + ggrepel::geom_text_repel(ggplot2::aes(.data$x, .data$y, label = .data$label), data = at, inherit.aes = FALSE,
@@ -312,7 +314,7 @@
   for (a in c("colour", "fill")) {
     scale <- built$plot$scales$get_scales(a)
     if (!is.null(scale) && scale$is_discrete() && !identical(.current_guide(plot, a), "none") && length(named) &&
-        all(stats::na.omit(scale$get_limits()) %in% named)) plot <- plot + do.call(ggplot2::guides, stats::setNames(list("none"), a))
+        all(as.character(scale$get_labels(stats::na.omit(scale$get_limits()))) %in% named)) plot <- plot + do.call(ggplot2::guides, stats::setNames(list("none"), a))
   }
   plot <- plot + ggplot2::theme(axis.text = ggplot2::element_blank(), axis.ticks = ggplot2::element_blank(),
                                 axis.line = ggplot2::element_blank(), axis.title = ggplot2::element_blank())

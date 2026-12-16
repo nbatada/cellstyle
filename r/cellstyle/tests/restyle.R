@@ -222,3 +222,12 @@ if (requireNamespace("patchwork", quietly = TRUE)) {
   alone <- restyle(one, size_mm = c(90, 60), print_mm = 45)
   stopifnot(all.equal(pair$theme$axis.text$size %||% pair$theme$text$size, alone$theme$axis.text$size %||% alone$theme$text$size))
 }
+# Embeddings: names already repelled are not written twice; relabelled clusters are named as the legend shows them.
+if (requireNamespace("ggrepel", quietly = TRUE)) {
+  repelled <- restyle(ggplot(cells, aes(UMAP_1, UMAP_2, colour = type)) + geom_point() +
+                        ggrepel::geom_text_repel(aes(label = type), data = at))
+  stopifnot(length(repelled$layers) == 2L)
+  relabelled <- restyle(ggplot(cells, aes(UMAP_1, UMAP_2, colour = type)) + geom_point() +
+                          scale_colour_discrete(labels = c(B = "B cells", T = "T cells")))
+  stopifnot(identical(sort(relabelled$layers[[2]]$data$label), c("B cells", "T cells")))
+}
