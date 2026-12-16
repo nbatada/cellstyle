@@ -177,7 +177,11 @@ restyle <- function(plot, target = c("paper", "slide"), size_mm = NULL, output =
   }
   if (is.null(size_mm)) size_mm <- if (target == "slide") c(300, 150) else c(min(180, 90 * dims[2]), 60 * dims[1])
   # Each panel is fitted at the size it gets: its share of the layout's widths and heights over the cells it spans.
-  weights <- function(w, k) if (is.numeric(w) && !inherits(w, "unit")) rep_len(w, k) else rep(1, k)
+  # Flexible (NA) and unit weights count as one share each.
+  weights <- function(w, k) {
+    w <- if (is.numeric(w) && !inherits(w, "unit")) rep_len(w, k) else rep(1, k)
+    replace(w, !is.finite(w) | w <= 0, 1)
+  }
   w <- weights(layout$widths, dims[2])
   h <- weights(layout$heights, dims[1])
   areas <- if (!is.null(layout$design)) layout$design else {

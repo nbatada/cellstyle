@@ -264,3 +264,7 @@ if (requireNamespace("patchwork", quietly = TRUE)) {
   wide <- restyle(patchwork::wrap_plots(one, one, ncol = 2, widths = c(3, 1)), size_mm = c(160, 60))
   stopifnot(isTRUE(all.equal(unname(attr(wide$patches$plots[[1]], "cellstyle_size_mm")[1]), 120)))
 }
+if (requireNamespace("patchwork", quietly = TRUE)) {
+  flexible <- restyle(patchwork::wrap_plots(one, one, ncol = 2, widths = c(NA, 1)), size_mm = c(160, 60))
+  stopifnot(inherits(flexible, "patchwork"))
+}
