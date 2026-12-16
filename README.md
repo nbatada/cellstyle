@@ -86,7 +86,8 @@ figure gives a value the same colour and order, whoever (or whichever agent) dra
 
 - **Same colour for a group in every figure.** Groups drawn in a library's default colours take their
   `cellstyle.json` colour, else the colour the group got earlier in the session (`cs.group_colours`), else the next
-  free one, so a cell type is the same colour on the UMAP and on the violin. A palette you chose is kept.
+  free one, so a cell type is the same colour on the UMAP and on the violin. A palette you chose is kept, even for
+  groups `cellstyle.json` names (`cs.check` then reports the mismatch).
 - **Fitted at the final size.** Tick labels rotate only where they collide; a legend outside a single panel goes at the
   side or below, whichever leaves the larger panel (below, each key gets its own row); a legend repeating an axis is
   dropped; UMAP and tSNE axes lose their numbers; names written on an embedding are set at annotation size and moved

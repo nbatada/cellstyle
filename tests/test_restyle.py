@@ -140,3 +140,15 @@ def test_wide_legend_goes_below_in_one_row_per_key():
     texts = [t.get_text() for t in legend.get_texts()]
     assert texts[:2] == ["Mean expression", "Fraction expressing"]  # the two keys head their own rows
     assert not {"TEXT_OVERLAP", "TEXT_OUTSIDE_CANVAS"} & {d["code"] for d in cs.check(fig)["diagnostics"]}
+
+
+def test_chosen_palette_wins_over_cellstyle_json_as_in_r(tmp_path):
+    sns = pytest.importorskip("seaborn")
+    (tmp_path / "cellstyle.json").write_text(json.dumps({"colors": {"a": "#009E73"}}))
+    data = pd.DataFrame({"x": np.arange(6.), "y": np.arange(6.), "arm": ["a", "b"] * 3})
+    fig, ax = plt.subplots()
+    sns.scatterplot(data, x="x", y="y", hue="arm", palette={"a": "#123456", "b": "#abcdef"}, ax=ax)
+    with pytest.warns(UserWarning, match="cs.restyle left a"):
+        cs.restyle(fig)
+    assert {to_hex(c) for c in ax.collections[0].get_facecolor()} == {"#123456", "#abcdef"}
+    assert cs.check(fig)["status"] == "WARN"

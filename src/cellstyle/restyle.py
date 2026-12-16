@@ -113,7 +113,13 @@ def _recolour(figure):
         if len(set(drawn)) != len(drawn) or len(set(names)) != len(names):
             continue
         if not library_default(drawn):
-            continue  # the user's palette (groups cellstyle.json names still take its colours, as before)
+            # A palette the plot chose wins over cellstyle.json, as in R: the panel keeps its colours.
+            # cellstyle's own plots record a chosen palette themselves (keeps_palette).
+            drawn_by_cellstyle = any(hasattr(a, "_cellstyle_group") for ax in axes for a in [*ax.collections, *ax.patches])
+            if not all(_plain(c) for c in drawn) and not drawn_by_cellstyle:
+                for ax in axes:
+                    ax._cellstyle_explicit = True
+            continue
         if any(getattr(ax, "_cellstyle_explicit", False) or not _fills(ax) <= set(drawn) for ax in axes):
             continue
         wanted = group_colours(names)
@@ -276,7 +282,7 @@ def restyle(figure, target="paper", *, size_mm=None, print_mm=None, **options):
     300 x 150 mm, heavier lines). size_mm: (width, height) of the saved canvas. print_mm: the width the figure will
     be printed at, when the canvas is saved larger and shrunk later: text and lines are drawn size_mm / print_mm
     times larger so they print at their sizes.
-    Colours: a palette the plot chose is kept. Groups drawn in a library's default colours take their
+    Colours: a palette the plot chose is kept, also for groups cellstyle.json names (as in R). Groups drawn in a library's default colours take their
     cellstyle.json colour, else the colour the group got earlier in this session (cs.group_colours), else a new
     one; legends follow cellstyle.json's order. A group whose colour cannot be tied to its marks keeps its colours
     in the data and the legend alike, and is named in a warning.
