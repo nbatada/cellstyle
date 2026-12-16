@@ -78,7 +78,7 @@
   built <- ggplot2::ggplot_build(plot)
   Filter(function(a) {
     scale <- built$plot$scales$get_scales(a)
-    !is.null(scale) && scale$is_discrete() && !identical(plot$guides$guides[[a]], "none")
+    !is.null(scale) && scale$is_discrete() && !identical(plot$guides$guides[[a]], "none") && !identical(scale$guide, "none")
   }, c("colour", "fill", "shape"))
 }
 
@@ -140,14 +140,14 @@
     mapped <- names(if (isTRUE(layer$inherit.aes)) c(as.list(plot$mapping), as.list(layer$mapping)) else layer$mapping)
     size <- layer$aes_params$size %||% if (!"size" %in% mapped) size_pt / ggplot2::.pt
     movable <- !is.null(layer$mapping$label) && all(names(layer$aes_params) %in% c("size", "colour", "family", "fontface")) &&
-      inherits(layer$stat, "StatIdentity") &&
+      inherits(layer$stat, "StatIdentity") && !isTRUE(layer$geom_params$check_overlap) &&
       (inherits(layer$position, "PositionIdentity") ||
        (inherits(layer$position, "PositionNudge") && !any(c(layer$position$x, layer$position$y) != 0)))
     if (movable && requireNamespace("ggrepel", quietly = TRUE)) {
       fixed <- c(layer$aes_params, list(size = size))
       plot$layers[[i]] <- do.call(ggrepel::geom_text_repel, c(list(mapping = layer$mapping, data = layer$data,
         inherit.aes = layer$inherit.aes, show.legend = layer$show.legend, min.segment.length = Inf, box.padding = .1,
-        seed = 1), Filter(Negate(is.null), fixed)))
+        seed = 1, parse = isTRUE(layer$geom_params$parse)), Filter(Negate(is.null), fixed)))
     } else if (!is.null(size)) plot$layers[[i]]$aes_params$size <- size
   }
   plot

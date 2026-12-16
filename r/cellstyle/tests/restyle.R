@@ -67,3 +67,9 @@ stopifnot(identical(ggplot_build(counted)$data[[2]]$label, c(1, 1, 1)))
 coloured <- restyle(ggplot(d, aes(n, n, label = g, colour = g, size = n)) + geom_text())
 built <- ggplot_build(coloured)$data[[1]]
 stopifnot(length(unique(built$colour)) == 3L, length(unique(built$size)) == 3L)
+
+# A legend hidden on the scale stays hidden; parsed labels stay parsed.
+hidden <- restyle(ggplot(u, aes(x, y, colour = cluster)) + geom_point(size = .3) + scale_colour_discrete(guide = "none"))
+stopifnot(!any(grepl("guide-box", ggplotGrob(hidden)$layout$name[!vapply(ggplotGrob(hidden)$grobs, inherits, logical(1), "zeroGrob")])))
+parsed <- restyle(ggplot(data.frame(x = 1:2, y = 1:2, l = c("italic(TP53)", "alpha")), aes(x, y, label = l)) + geom_text(parse = TRUE))
+stopifnot(isTRUE(parsed$layers[[1]]$geom_params$parse))
