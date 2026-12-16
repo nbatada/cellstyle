@@ -419,22 +419,35 @@ def _faces(ax):
 
 
 @pytest.mark.parametrize("kind", ["boxplot", "violinplot"])
-def test_restyle_never_repaints_a_legend_without_its_seaborn_marks(response_theme, kind):
+def test_restyle_repaints_seaborn_marks_tied_to_their_legend_by_colour(response_theme, kind):
     sns = pytest.importorskip("seaborn")
     data = pd.DataFrame({"arm": np.repeat(["PR", "SD", "PD"], 20), "g": np.tile(["a", "b"], 30),
                          "y": np.random.default_rng(0).normal(size=60)})
     fig, ax = plt.subplots()
     getattr(sns, kind)(data, x="g", y="y", hue="arm", ax=ax)
-    before = _faces(ax)
-    with pytest.warns(UserWarning, match="cs.restyle left PR, SD, PD"):
-        cs.restyle(fig)
-    legend = {matplotlib.colors.to_hex(h.get_facecolor()) for h in ax.get_legend().legend_handles}
-    assert _faces(ax) == before and legend <= before and not legend & {"#009e73", "#cc79a7", "#e69f00"}
-    assert cs.check(fig)["status"] != "PASS"
+    cs.restyle(fig)
+    legend = fig.legends[0] if fig.legends else ax.get_legend()
+    keys = {t.get_text(): matplotlib.colors.to_hex(h.get_facecolor()) for h, t in zip(legend.legend_handles, legend.get_texts())}
+    assert keys == {"PR": "#009e73", "SD": "#cc79a7", "PD": "#e69f00"} and set(keys.values()) <= _faces(ax)
+    assert cs.check(fig)["status"] == "PASS"
     plt.close(fig)
 
 
-def test_restyle_never_repaints_a_scanpy_legend_without_its_points(response_theme):
+def test_restyle_never_repaints_seaborn_marks_whose_colours_are_ambiguous(response_theme):
+    sns = pytest.importorskip("seaborn")
+    data = pd.DataFrame({"arm": np.repeat(["PR", "SD", "PD"], 20), "g": np.tile(["a", "b"], 30),
+                         "y": np.random.default_rng(0).normal(size=60)})
+    fig, ax = plt.subplots()
+    sns.boxplot(data, x="g", y="y", hue="arm", ax=ax)
+    ax.fill_between([-.4, .4], 2, 2.2, color="#8a2be2")  # a filled mark no legend entry names
+    before = _faces(ax)
+    with pytest.warns(UserWarning, match="cs.restyle left PR, SD, PD"):
+        cs.restyle(fig)
+    assert _faces(ax) == before and cs.check(fig)["status"] != "PASS"
+    plt.close(fig)
+
+
+def test_restyle_repaints_scanpy_points_tied_to_their_legend_by_colour(response_theme):
     sc = pytest.importorskip("scanpy")
     import anndata
     rng = np.random.default_rng(0)
@@ -442,12 +455,10 @@ def test_restyle_never_repaints_a_scanpy_legend_without_its_points(response_them
     adata.obs["arm"] = pd.Categorical(np.repeat(["PR", "SD", "PD"], 20))
     adata.obsm["X_umap"] = rng.normal(size=(60, 2))
     ax = sc.pl.umap(adata, color="arm", show=False)
-    before = _faces(ax)
-    with pytest.warns(UserWarning, match="cs.restyle left"):
-        cs.restyle(ax.figure)
-    legend = {matplotlib.colors.to_hex(h.get_facecolor()[0]) for h in ax.get_legend().legend_handles}
-    assert _faces(ax) == before and legend <= before
-    assert cs.check(ax.figure)["status"] != "PASS"
+    cs.restyle(ax.figure)
+    points = {matplotlib.colors.to_hex(c) for c in ax.collections[0].get_facecolor()}
+    assert points == {"#009e73", "#cc79a7", "#e69f00"} and not ax.get_xticks().size
+    assert cs.check(ax.figure)["status"] == "PASS"
     plt.close(ax.figure)
 
 
@@ -1045,7 +1056,7 @@ def test_restyle_leaves_a_shared_identity_unless_every_panel_can_follow(response
     sns = pytest.importorskip("seaborn")
     rng = np.random.default_rng(0)
     data = pd.DataFrame({"arm": np.repeat(["PR", "SD", "PD"], 20), "g": np.tile(["a", "b"], 30), "y": rng.normal(size=60)})
-    original = {"PR": "#1f77b4", "SD": "#ff7f0e", "PD": "#2ca02c"}
+    original = {"PR": "#3366aa", "SD": "#ee8833", "PD": "#33aa55"}  # chosen colours, not a library default
     fig, (boxes, lines) = plt.subplots(1, 2)
     sns.boxplot(data, x="g", y="y", hue="arm", palette=original, saturation=1, ax=boxes)
     for name, colour in original.items():

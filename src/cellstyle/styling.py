@@ -15,7 +15,7 @@ import numpy as np
 
 from matplotlib.axes import Axes
 
-from .project import apply_colors, conflicts, project
+from .project import apply_colors, project
 from matplotlib.figure import Figure
 from matplotlib.category import StrCategoryLocator
 from matplotlib.ticker import AutoLocator, FixedLocator, FuncFormatter, LogFormatter, LogLocator, MaxNLocator, ScalarFormatter
@@ -77,7 +77,7 @@ def _share_limits(figure):
     rows = {}
     for ax in figure.axes:
         label, spec = ax.yaxis.label.get_text(), ax.get_subplotspec()
-        if label and spec is not None and ax.yaxis.get_visible() and isinstance(ax.yaxis.get_major_formatter(), (ScalarFormatter, LogFormatter)):
+        if label and spec is not None and ax.yaxis.get_visible() and len(ax.get_yticks()) and isinstance(ax.yaxis.get_major_formatter(), (ScalarFormatter, LogFormatter)):
             rows.setdefault((label, ax.get_yscale(), ax.yaxis.get_inverted(), spec.get_gridspec(), spec.rowspan.start, spec.rowspan.stop), []).append(ax)
     for axes in rows.values():
         if len(axes) < 2:
@@ -116,7 +116,7 @@ def _share_columns(figure):
     columns = {}
     for ax in figure.axes:
         label, spec = ax.xaxis.label.get_text(), ax.get_subplotspec()
-        if label and spec is not None and ax.xaxis.get_visible() and isinstance(ax.xaxis.get_major_formatter(), (ScalarFormatter, LogFormatter)):
+        if label and spec is not None and ax.xaxis.get_visible() and len(ax.get_xticks()) and isinstance(ax.xaxis.get_major_formatter(), (ScalarFormatter, LogFormatter)):
             columns.setdefault((label, ax.get_xscale(), ax.xaxis.get_inverted(), spec.get_gridspec(), spec.colspan.start, spec.colspan.stop), []).append(ax)
     for axes in columns.values():
         low, high = min(min(ax.get_xlim()) for ax in axes), max(max(ax.get_xlim()) for ax in axes)
@@ -251,6 +251,16 @@ def _one_legend(figure):
             pass
 
 
+def _handles(legend):
+    """The legend's handles as the plot made them (error-bar containers, tuples), when its axes still holds them
+    under these labels; otherwise the symbols the legend drew."""
+    labels = [t.get_text() for t in legend.get_texts()]
+    handles, names = legend.axes.get_legend_handles_labels() if legend.axes is not None else ([], [])
+    made = dict(zip(names, handles))
+    unique = len(set(labels)) == len(labels) and len(made) == len(names)
+    return [made[l] for l in labels] if unique and set(labels) <= set(made) else list(legend.legend_handles)
+
+
 def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, direct_labels=None, share_y=True,
                share_x=True, labels=None, widths=None, group_titles=None):
     """Style native axes or a figure, preserving its data and visual encodings.
@@ -307,6 +317,7 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, d
     _one_legend(figure)
     roles = _figure_roles(figure)
     slide = roles["mode"] == "presentation"
+    exact = slide or roles.get("exact", False)  # cs.restyle sets every text to its role, as slides do
     scale = roles["scale"]
     _pack_groups(figure, scale)
     family = _journal_sans()
@@ -314,7 +325,7 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, d
     def fit(text, role):
         # Cap at the manuscript role and keep a 5 pt floor; smaller guide text keeps its hierarchy.
         # Slides set every text to its role, since plot helpers draw at manuscript sizes.
-        text.set_fontsize(roles[role] if slide else max(5, min(text.get_fontsize(), roles[role])))
+        text.set_fontsize(roles[role] if exact else max(5, min(text.get_fontsize(), roles[role])))
         text.set_fontfamily(family)
 
     for ax in figure.axes:
@@ -363,14 +374,13 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, d
             ax.spines["right"].set_visible(False)
         legend = ax.get_legend()
         if legend is not None:
-            size = roles["legend.fontsize"] if slide else \
+            size = roles["legend.fontsize"] if exact else \
                 max(5, min(legend.get_texts()[0].get_fontsize() if legend.get_texts() else roles["legend.fontsize"],
                            roles["legend.fontsize"]))
             if size != legend._fontsize and legend.get_visible():
                 # Handle spacing is fixed when a legend is built, so rebuild it at the new size.
                 labels = [t.get_text() for t in legend.get_texts()]
-                original, original_labels = ax.get_legend_handles_labels()
-                handles = original if original_labels == labels else legend.legend_handles
+                handles = _handles(legend)
                 anchor = legend._bbox_to_anchor  # stored in display units; rebuild from its own coordinates
                 legend = ax.legend(handles, labels, handler_map=legend._custom_handler_map,
                                    title=legend.get_title().get_text() or None, loc=legend._loc,
@@ -503,20 +513,3 @@ def _artifact_dimensions(path):
         except (ImportError, ValueError) as exc:
             return {"format": kind, "inspection": "unverified", "reason": str(exc)}
     return {"format": kind, "inspection": "unverified"}
-
-
-def restyle(figure, **options):
-    """Restyle a figure drawn with plain Matplotlib, seaborn or Scanpy, without touching its plotting code:
-    the cellstyle look and sizes, readable axis names, fitted labels, placed legends and the project theme's
-    colours for every labelled group. Takes the options of cs.style_plot (size_mm=, output=, labels=, ...).
-    A group whose marks cannot be recoloured safely (seaborn box and violin plots, Scanpy) keeps its colours in the
-    data and the legend alike, and is named in a warning."""
-    result = style_plot(figure, **options)
-    found, unverified = conflicts(figure if isinstance(figure, Figure) else figure.figure)
-    left = list(dict.fromkeys([label for _, label, *_ in found] + [label for _, label in unverified]))
-    if left:
-        warnings.warn(f"cs.restyle left {', '.join(left)} in the colours they were drawn in: their marks cannot be "
-                      "recoloured safely or their colours cannot be read, and recolouring the legend alone would "
-                      "misreport the data. Pass the theme colours when plotting (palette=cs.project()['colors']; "
-                      "saturation=1 in seaborn). cs.check(fig) lists them.", UserWarning, stacklevel=2)
-    return result

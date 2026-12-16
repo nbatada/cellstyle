@@ -2,6 +2,13 @@
 
 ## 0.5.0 — development
 
+- Python `cs.restyle(fig, target="paper" | "slide", size_mm=, print_mm=)`, the port of R's `restyle()`: groups drawn
+  in a library's default colours get the same colour in every figure (`cellstyle.json`, then `cs.group_colours` for the
+  session; the list is shared with R), chosen palettes are kept, tick labels rotate only on collision, a single panel's
+  legend goes at the side or below (one row per key), a legend repeating an axis is dropped, embedding axes lose their
+  numbers, on-data names are moved apart, and Scanpy's hand-laid figures are fitted to the canvas. `print_mm` draws text
+  for a canvas that is shrunk to that width in print. Seaborn box/violin and Scanpy groups are now recoloured when their
+  colour names them unambiguously.
 - `cs.pl.honeycomb(obs, group, color)`: one packed hexagon of cells per group (cell type, cluster, clonotype), largest
   in the middle, split into colour blocks by condition or shaded by a value. Colours are balanced to equal depth by
   default (`balance="scale"` or `"downsample"`), small groups are counted rather than drawn, one dot can stand for

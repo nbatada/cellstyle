@@ -19,8 +19,10 @@ Every plotting verb takes (data, x, y, ...), an optional ax=, and output="file.p
 
 6. If the project has a cellstyle.json (found from the working directory), never pass colours or orders for the
    values it names: they are applied for you. To add a recurring category, add it to that file, not to the code.
-7. For a figure that already exists (Matplotlib, seaborn, Scanpy), call cs.restyle(fig, output=...) instead of
-   rewriting it. It does not recolour seaborn box/violin or Scanpy groups (it warns): pass palette= when plotting.
+7. For a figure that already exists (Matplotlib, seaborn, Scanpy), call cs.restyle(fig, target="paper", output=...)
+   instead of restyling it by hand: no rotation=, fontsize=, legend bbox_to_anchor= or palettes for recurring groups.
+   Groups in default colours get the same colour in every figure; a chosen palette is kept. If the canvas is saved
+   large and shrunk later, pass print_mm= (the printed width). It warns about groups it could not recolour.
 
 ## Project theme (cellstyle.json, shared by Python and R)
 {"colors": {"PR": "#009E73", "SD": "#CC79A7", "PD": "#E69F00"},      value -> colour, in every figure
