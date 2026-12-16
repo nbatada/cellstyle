@@ -259,3 +259,8 @@ if (requireNamespace("ggrepel", quietly = TRUE)) {
 worded <- restyle(ggplot(data.frame(x = 1:30, category = factor(1:30), gene = "G", score = 1:30), aes(x, category, label = gene, size = score)) +
                     geom_text(), size_mm = c(60, 40))
 stopifnot(ggplot_build(worded)$plot$scales$get_scales("size")$palette(1) > 3)
+# Unequal patchwork widths: each panel is fitted at its own width.
+if (requireNamespace("patchwork", quietly = TRUE)) {
+  wide <- restyle(patchwork::wrap_plots(one, one, ncol = 2, widths = c(3, 1)), size_mm = c(160, 60))
+  stopifnot(isTRUE(all.equal(unname(attr(wide$patches$plots[[1]], "cellstyle_size_mm")[1]), 120)))
+}

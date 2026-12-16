@@ -62,7 +62,7 @@ check_plot <- function(plot, path = NULL) {
     grouped <- built$layout$panel_scales_x[[1]]$is_discrete()
     many <- any(geoms == "GeomViolin") || grouped && any(vapply(which(geoms == "GeomPoint"), function(i) {
       d <- built$data[[i]]
-      nrow(d) && max(table(round(d$x))) > 100
+      nrow(d) && max(table(d$PANEL, round(d$x))) > 100  # per group within each facet
     }, logical(1)))
     if (many) warn("P_VALUE_FROM_CELLS", "A P value is drawn over a distribution of many observations (a violin, or more than 100 points per group): it usually comes from testing cells, which are not independent. Test one value per donor (compare_groups(..., unit = )).")
     else { partial <- TRUE; limitations <- c(limitations, "P values drawn by hand: the test and its n are not verified.") }

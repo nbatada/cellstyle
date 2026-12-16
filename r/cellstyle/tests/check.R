@@ -36,3 +36,7 @@ stopifnot(!"THEME_COLOUR_CONFLICT" %in% codes(ggplot(named, aes(t, v, fill = t))
 writeLines('{"colors": {"A": "#FF0000"}}', "cellstyle.json")
 stopifnot(!"THEME_COLOUR_CONFLICT" %in% codes(ggplot(data.frame(t = "A", v = 1), aes(t, v, fill = t)) + geom_col() +
                                                scale_fill_manual(values = c(A = "red"))))
+# Points are counted per group within each facet.
+faceted <- data.frame(arm = rep(c("A", "B"), 120), feature = rep(paste0("f", 1:6), each = 40), v = stats::rnorm(240))
+stopifnot(identical(check_plot(ggplot(faceted, aes(arm, v)) + geom_point() + facet_wrap(~feature) +
+                                 annotate("text", x = 1.5, y = 3, label = "P = 0.03"))$status, "PARTIAL"))

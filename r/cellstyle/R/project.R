@@ -176,12 +176,27 @@ restyle <- function(plot, target = c("paper", "slide"), size_mm = NULL, output =
     c(layout$nrow %||% ceiling(n / ncol), ncol)
   }
   if (is.null(size_mm)) size_mm <- if (target == "slide") c(300, 150) else c(min(180, 90 * dims[2]), 60 * dims[1])
-  cell <- as.numeric(size_mm) / rev(dims)
-  one <- function(p) if (inherits(p, "ggplot") && !inherits(p, "spacer"))
-    restyle(p, target, cell, NULL, group_titles, path, if (!is.null(print_mm)) print_mm / rev(dims)[seq_along(print_mm)]) else p
+  # Each panel is fitted at the size it gets: its share of the layout's widths and heights over the cells it spans.
+  weights <- function(w, k) if (is.numeric(w) && !inherits(w, "unit")) rep_len(w, k) else rep(1, k)
+  w <- weights(layout$widths, dims[2])
+  h <- weights(layout$heights, dims[1])
+  areas <- if (!is.null(layout$design)) layout$design else {
+    k <- seq_len(n) - 1L
+    byrow <- !isFALSE(layout$byrow)
+    row <- if (byrow) k %/% dims[2] + 1L else k %% dims[1] + 1L
+    col <- if (byrow) k %% dims[2] + 1L else k %/% dims[1] + 1L
+    data.frame(t = row, l = col, b = row, r = col)
+  }
+  one <- function(p, i) {
+    if (!inherits(p, "ggplot") || inherits(p, "spacer")) return(p)
+    a <- areas[min(i, nrow(areas)), ]
+    share <- c(sum(w[a$l:a$r]) / sum(w), sum(h[a$t:a$b]) / sum(h))
+    restyle(p, target, as.numeric(size_mm) * share, NULL, group_titles, path,
+            if (!is.null(print_mm)) print_mm * share[seq_along(print_mm)])
+  }
   patches <- plot$patches
-  patches$plots <- lapply(patches$plots, one)
-  styled <- one(.unpatched(plot))
+  patches$plots <- Map(one, patches$plots, seq_along(patches$plots))
+  styled <- one(.unpatched(plot), n)
   styled$patches <- patches
   class(styled) <- class(plot)
   attr(styled, "cellstyle_size_mm") <- stats::setNames(as.numeric(size_mm), c("width", "height"))
