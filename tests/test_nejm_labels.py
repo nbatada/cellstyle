@@ -126,3 +126,23 @@ def test_direct_labels_keep_the_legend_when_stacks_are_zoomed_out_of_view():
     cs.direct_labels(ax)
     assert ax.get_legend() is not None and not ax.texts
     plt.close(fig)
+
+
+def test_group_title_clear_on_first_draw_and_in_a_deep_copy():
+    import copy
+    fig, ax = plt.subplots(figsize=(3, 2.5))
+    ax.bar(["a", "b", "c", "d"], [1, 2, 3, 4])
+    ax.set_xlabel("cell type")
+    cs.group_axis(ax, ["L1", "L1", "L2", "L2"])
+    cs.counts_under(ax, {"a": 10, "b": 20, "c": 30, "d": 40})
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    group = next(t for t in ax.texts if t.get_text() == "L1").get_window_extent(renderer)
+    assert ax.xaxis.label.get_window_extent(renderer).y1 <= group.y0
+    work = copy.deepcopy(fig)
+    work.set_size_inches(6, 5)
+    work.canvas.draw()
+    renderer, wax = work.canvas.get_renderer(), work.axes[0]
+    tick = wax.xaxis.get_ticklabels()[0].get_window_extent(renderer)
+    count = next(t for t in wax.texts if t.get_text() == "10").get_window_extent(renderer)
+    assert abs((tick.x0 + tick.x1) - (count.x0 + count.x1)) < 2

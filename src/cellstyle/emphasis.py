@@ -1,4 +1,6 @@
 """Put the reader's eye on the message: series named on the data, and a headline that states the finding."""
+from functools import partial
+
 import numpy as np
 from matplotlib import patheffects
 from matplotlib.collections import PathCollection
@@ -33,19 +35,21 @@ class _Beside:
         self.items, self.texts = items, []
 
     def at(self, i):
-        def transform(renderer):
-            pixel = renderer.points_to_pixels(1)
-            anchors = np.array([t.transform(point) for point, t, *_ in self.items])
-            gap = 1.25 * max(text.get_fontsize() for text in self.texts) * pixel
-            ys, runs = _spread(anchors[:, 1], gap)
-            # A run of names that had to move apart sits a little further out, every name on a leader.
-            moved = (abs(ys - anchors[:, 1])[runs == runs[i]] > .3 * gap).any()
-            # A stack's level missing from the last bar is named in the column beside it, on a leader to where it is drawn.
-            point, transform, clearance, column = self.items[i]
-            start = anchors[i, 0] if column is None else transform.transform((column, point[1]))[0]
-            self.texts[i].arrow_patch.set_visible(moved or start - anchors[i, 0] > 1)
-            return Affine2D().translate(start + (clearance + (6 if moved else 0)) * pixel, ys[i])
-        return transform
+        # A bound method, not a closure, so a deep copy of the figure (cs.export) places its own copy.
+        return partial(self._at, i)
+
+    def _at(self, i, renderer):
+        pixel = renderer.points_to_pixels(1)
+        anchors = np.array([t.transform(point) for point, t, *_ in self.items])
+        gap = 1.25 * max(text.get_fontsize() for text in self.texts) * pixel
+        ys, runs = _spread(anchors[:, 1], gap)
+        # A run of names that had to move apart sits a little further out, every name on a leader.
+        moved = (abs(ys - anchors[:, 1])[runs == runs[i]] > .3 * gap).any()
+        # A stack's level missing from the last bar is named in the column beside it, on a leader to where it is drawn.
+        point, transform, clearance, column = self.items[i]
+        start = anchors[i, 0] if column is None else transform.transform((column, point[1]))[0]
+        self.texts[i].arrow_patch.set_visible(moved or start - anchors[i, 0] > 1)
+        return Affine2D().translate(start + (clearance + (6 if moved else 0)) * pixel, ys[i])
 
 
 def _anchor(ax, handle):

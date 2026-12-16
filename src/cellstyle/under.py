@@ -1,8 +1,11 @@
 """What NEJM sets under an axis: the names of groups of ticks under a line spanning them (cs.group_axis) and
 counts lined up under the ticks (cs.counts_under: N per group, number at risk). Positions are found when the figure
 is drawn, so they follow a later cs.restyle, resize or change of text size."""
+from functools import partial
+
 import numpy as np
 import pandas as pd
+from matplotlib.artist import Artist
 from matplotlib.colors import to_rgba_array
 from matplotlib.container import BarContainer
 from matplotlib.lines import Line2D
@@ -41,39 +44,53 @@ class _Under:
     def at(self, name, level, points):
         """Coordinates for group level `level`: positions along the axis in data units, and 0 across it at `points`
         beyond the levels before it."""
-        ax = self.ax
+        # Bound methods, not closures, so a deep copy of the figure (cs.export) places its own copy.
+        return partial(self._at, name, level, points)
 
-        def transform(renderer):
-            self._sync()
-            edge = self._edge(name, renderer) - renderer.points_to_pixels(self._depth(name, level) + points)
-            shift = Affine2D().translate(0, edge) if name == "x" else Affine2D().translate(edge, 0)
-            return blended_transform_factory(ax.transData, shift) if name == "x" else blended_transform_factory(shift, ax.transData)
-        return transform
+    def _at(self, name, level, points, renderer):
+        ax = self.ax
+        self._sync()
+        edge = self._edge(name, renderer) - renderer.points_to_pixels(self._depth(name, level) + points)
+        shift = Affine2D().translate(0, edge) if name == "x" else Affine2D().translate(edge, 0)
+        return blended_transform_factory(ax.transData, shift) if name == "x" else blended_transform_factory(shift, ax.transData)
 
     def below(self, row, across):
         """Coordinates for row `row` of the count tables: x in `across` units (None: left of the counts), 0 at the top of the row, below
         everything else under the x axis (tick labels, group names, axis title)."""
-        ax = self.ax
+        return partial(self._below, row, across)
 
-        def transform(renderer):
-            points = 3 + 1.25 * self.counts[0].get_fontsize() * row
-            self._sync()
-            box = ax.xaxis.get_tightbbox(renderer)
-            edge = min(box.y0 if box is not None else ax.bbox.y0, self._edge("x", renderer) - renderer.points_to_pixels(self._depth("x")))
-            y = Affine2D().translate(0, edge - renderer.points_to_pixels(points))
-            if across is not None:
-                return blended_transform_factory(across, y)
-            # Row names end left of every count and of the y tick labels.
-            boxes = [t.get_window_extent(renderer) for t in self.numbers if t.get_text()]
-            boxes += [t.label1.get_window_extent(renderer) for t in ax.yaxis._update_ticks() if t.label1.get_visible() and t.label1.get_text()]
-            left = min([b.x0 for b in boxes], default=ax.bbox.x0) - renderer.points_to_pixels(4)
-            return blended_transform_factory(Affine2D().translate(left, 0), y)
-        return transform
+    def _below(self, row, across, renderer):
+        ax = self.ax
+        points = 3 + 1.25 * self.counts[0].get_fontsize() * row
+        self._sync()
+        box = ax.xaxis.get_tightbbox(renderer)
+        edge = min(box.y0 if box is not None else ax.bbox.y0, self._edge("x", renderer) - renderer.points_to_pixels(self._depth("x")))
+        y = Affine2D().translate(0, edge - renderer.points_to_pixels(points))
+        if across is not None:
+            return blended_transform_factory(across, y)
+        # Row names end left of every count and of the y tick labels.
+        boxes = [t.get_window_extent(renderer) for t in self.numbers if t.get_text()]
+        boxes += [t.label1.get_window_extent(renderer) for t in ax.yaxis._update_ticks() if t.label1.get_visible() and t.label1.get_text()]
+        left = min([b.x0 for b in boxes], default=ax.bbox.x0) - renderer.points_to_pixels(4)
+        return blended_transform_factory(Affine2D().translate(left, 0), y)
+
+
+class _Pad(Artist):
+    """Drawn before the axis, so its title is already moved past the group names (no layout engine draws first)."""
+
+    def __init__(self, under):
+        super().__init__()
+        self.under, self.zorder = under, -1e9
+        self.set_in_layout(False)
+
+    def draw(self, renderer):
+        self.under._sync()
 
 
 def _under(ax):
     if not hasattr(ax, "_cellstyle_under"):
         ax._cellstyle_under = _Under(ax)
+        ax.add_artist(_Pad(ax._cellstyle_under))
     return ax._cellstyle_under
 
 
@@ -125,6 +142,7 @@ def group_axis(ax, groups, *, axis="x"):
         rule._cellstyle_final = True
         level.append(text)
     under.groups[axis].append(level or [ax.text(0, 0, "", visible=False)])
+    under._sync()
     return ax
 
 
