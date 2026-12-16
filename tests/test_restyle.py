@@ -298,3 +298,14 @@ def test_small_data_panel_keeps_every_point():
     small.set_yticks([])
     cs.restyle(fig)
     assert len(small.collections[0].get_offsets()) == 5
+
+
+def test_small_cluster_name_goes_with_its_own_points():
+    sc = pytest.importorskip("scanpy")
+    adata = _adata(["A", "B"], n=40)[35:].copy()  # 5 A points, 40 B points
+    adata.obs["cell"] = adata.obs["cell"].cat.remove_unused_categories()
+    fig = sc.pl.umap(adata, color="cell", legend_loc="on data", return_fig=True)
+    pairs = dict((t.get_text(), c) for t, c in importlib.import_module("cellstyle.restyle")._on_data(fig.axes[0]))
+    assert len(set(pairs.values())) == 2
+    cs.restyle(fig)
+    assert not [line for line in fig.axes[0].lines if line.get_color() == "#777777"]

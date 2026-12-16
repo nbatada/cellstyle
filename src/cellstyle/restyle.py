@@ -6,7 +6,6 @@ import math
 import re
 import textwrap
 import warnings
-from collections import Counter
 
 import numpy as np
 from matplotlib.collections import PathCollection
@@ -44,8 +43,9 @@ def _embedding(ax):
 
 
 def _on_data(ax):
-    """(text, colour) for group names Scanpy writes on an embedding (legend_loc="on data"): the colour most of the
-    points nearest each name are drawn in."""
+    """(text, colour) for group names Scanpy writes on an embedding (legend_loc="on data"): Scanpy writes each name at
+    the median of its group's points, so a name goes with the colour whose median is nearest. Names that would share
+    a colour are left unassociated."""
     points = [c for c in ax.collections if isinstance(c, PathCollection) and len(c.get_offsets()) >= 20 and c.get_array() is None]
     texts = [t for t in ax.texts if t.get_transform() == ax.transData and t.get_text() and not getattr(t, "_cellstyle_final", False)]
     if len(points) != 1 or len(texts) < 2:
@@ -53,11 +53,10 @@ def _on_data(ax):
     xy, faces = np.asarray(points[0].get_offsets()), to_rgba_array(points[0].get_facecolor())
     if len(faces) != len(xy):
         return []
-    pairs = []
-    for text in texts:
-        nearest = np.argsort(np.hypot(*(xy - text.get_position()).T))[:25]
-        pairs.append((text, Counter(to_hex(faces[i][:3]) for i in nearest).most_common(1)[0][0]))
-    return pairs
+    faces = np.array([to_hex(c[:3]) for c in faces])
+    medians = {colour: np.median(xy[faces == colour], axis=0) for colour in dict.fromkeys(faces)}
+    pairs = [(text, min(medians, key=lambda c: np.hypot(*(medians[c] - text.get_position())))) for text in texts]
+    return pairs if len({colour for _, colour in pairs}) == len(pairs) else []
 
 
 def _leaders(figure, ax, pairs, scale):
