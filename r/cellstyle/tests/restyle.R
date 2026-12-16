@@ -121,3 +121,7 @@ dots <- data.frame(g = rep(c("B cells", "CD14+ Monocytes", "CD4 T cells", "NK ce
 dotted <- restyle(ggplot(dots, aes(g, gene)) + geom_point(aes(size = pct, colour = avg)) +
                   labs(colour = "scaled average expression", size = "% cells expressing gene"), size_mm = c(70, 60))
 stopifnot(identical(dotted$theme$legend.position, "bottom"), identical(dotted$theme$legend.box, "vertical"))
+
+# A computed mapping next to an ordinary one leaves the scale to ggplot2.
+staged <- restyle(ggplot(d, aes(g, n, fill = g)) + geom_col() + geom_bar(aes(g, fill = stage(after_stat = factor(count))), inherit.aes = FALSE))
+stopifnot(!any(unlist(lapply(ggplot_build(staged)$data, `[[`, "fill")) == "#BDBDBD"))
