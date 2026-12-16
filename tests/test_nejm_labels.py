@@ -131,7 +131,9 @@ def test_direct_labels_keep_the_legend_when_stacks_are_zoomed_out_of_view():
 def test_group_title_clear_on_first_draw_and_in_a_deep_copy():
     import copy
     fig, ax = plt.subplots(figsize=(3, 2.5))
-    ax.bar(["a", "b", "c", "d"], [1, 2, 3, 4])
+    # Ticks named by hand: a categorical axis cannot be deep-copied on Python 3.14 (matplotlib's itertools.count).
+    ax.bar(range(4), [1, 2, 3, 4])
+    ax.set_xticks(range(4), ["a", "b", "c", "d"])
     ax.set_xlabel("cell type")
     cs.group_axis(ax, ["L1", "L1", "L2", "L2"])
     cs.counts_under(ax, {"a": 10, "b": 20, "c": 30, "d": 40})
