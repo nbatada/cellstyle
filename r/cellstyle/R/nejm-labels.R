@@ -69,7 +69,10 @@ direct_labels <- function(plot, max_series = 6) {
       geom <- plot$layers[[i]]$geom
       if (is.null(d[[aesthetic]]) || !nrow(d)) return(NULL)
       d$label <- limits[match(d[[aesthetic]], drawn)]
-      d <- d[!is.na(d$label), , drop = FALSE]
+      # Only drawable marks anchor a name: finite positions, and bar segments with height.
+      d <- d[!is.na(d$label) & is.finite(d$x %||% d$xmax) & is.finite(d$y %||% d$ymax), , drop = FALSE]
+      if (!is.null(d$ymin)) d <- d[d$ymax > d$ymin, , drop = FALSE]
+      if (!nrow(d)) return(NULL)
       one <- function(rows, x, y, where, xend = x) data.frame(PANEL = rows$PANEL[1], label = rows$label[1], colour = rows[[aesthetic]][1],
                                                               x = x, y = y, xend = xend, where = where)
       by <- split(d, list(d$label, d$PANEL), drop = TRUE)

@@ -115,3 +115,14 @@ def test_counts_under_take_hollow_point_colours():
     cs.counts_under(ax, pd.DataFrame({0: [5], 1: [3]}, index=["Arm A"]))
     assert [t for t in ax.texts if t.get_text() == "Arm A"][0].get_color() is not None
     plt.close(fig)
+
+
+def test_direct_labels_keep_the_legend_when_stacks_are_zoomed_out_of_view():
+    fig, ax = plt.subplots(figsize=(3, 2), layout="constrained")
+    ax.bar(["A", "B"], [1, 2], label="x")
+    ax.bar(["A", "B"], [1, 1], bottom=[1, 2], label="y")
+    ax.set_xlim(5, 6)
+    ax.legend()
+    cs.direct_labels(ax)
+    assert ax.get_legend() is not None and not ax.texts
+    plt.close(fig)

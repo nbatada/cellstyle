@@ -36,7 +36,8 @@ stopifnot(abs(r$layers[[2]]$aes_params$size * .pt - calc_element("legend.text", 
 stack <- data.frame(arm = rep(c("A", "B"), each = 3), level = rep(c("G1", "S", "G2M"), 2), n = c(6, 3, 1, 5, 5, 0))
 b <- direct_labels(ggplot(stack, aes(arm, n, fill = level)) + geom_col())
 named <- b$layers[[2]]$data
-stopifnot(identical(b$guides$guides$fill, "none"), all(named$x == max(named$x)), nrow(named) == 3)
+stopifnot(identical(b$guides$guides$fill, "none"), all(named$xend == max(named$xend)), nrow(named) == 3,
+          named$x[named$label == "G2M"] < named$xend[1])
 
 d <- data.frame(type = factor(c("CD4 T", "CD8 T", "NK", "B", "Mono"), levels = c("CD4 T", "CD8 T", "NK", "B", "Mono")), y = 1:5)
 g <- ggplot(d, aes(type, y)) + geom_col()
@@ -73,3 +74,11 @@ stopifnot(all(grepl("…$", shown)), calc_element("axis.text.x.bottom", theme_ge
 named <- direct_labels(ggplot(lines, aes(x, y, colour = arm)) + geom_line() +
                        scale_colour_discrete(labels = c(High = "High dose", Low = "Low dose", Mid = "Mid dose")))
 stopifnot(identical(sort(named$layers[[2]]$data$label), c("High dose", "Low dose", "Mid dose")))
+
+# A missing last value and a zero segment never anchor a name.
+gappy <- direct_labels(ggplot(data.frame(x = c(1:3, 1:3), y = c(1, 2, NA, 2, 3, 4), g = rep(c("a", "b"), each = 3)), aes(x, y, colour = g)) + geom_line())
+ends <- gappy$layers[[2]]$data
+stopifnot(identical(ends$x[ends$label == "a"], 2L) || ends$x[ends$label == "a"] == 2)
+zero <- direct_labels(ggplot(data.frame(arm = c("A", "A", "B", "B"), level = c("x", "y", "x", "y"), n = c(3, 2, 5, 0)), aes(arm, n, fill = level)) + geom_col())
+z <- zero$layers[[2]]$data
+stopifnot(z$x[z$label == "y"] < z$xend[z$label == "y"])

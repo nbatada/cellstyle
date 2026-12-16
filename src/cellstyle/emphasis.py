@@ -69,8 +69,12 @@ def _anchor(ax, handle):
         return None if not len(points) or not len(colours) else (tuple(np.median(points, axis=0)), handle.get_offset_transform(), (0, None), colours[0], "on")
     if isinstance(handle, BarContainer) and handle.orientation == "vertical" and len(handle):
         # A level is named beside the last bar, level with its segment in the last bar that has it.
-        bars = [p for p in handle if p.get_height()] or list(handle)
-        bar, end = max(bars, key=lambda p: p.get_x()), max(p.get_x() + p.get_width() for p in handle)
+        low, high = sorted(ax.get_xlim())
+        shown = [p for p in handle if low <= p.get_x() + p.get_width() / 2 <= high]
+        bars = [p for p in shown if p.get_height()]
+        if not bars:
+            return None
+        bar, end = max(bars, key=lambda p: p.get_x()), max(p.get_x() + p.get_width() for p in shown)
         right = bar.get_x() + bar.get_width()
         return ((right, bar.get_y() + bar.get_height() / 2), ax.transData, (2, None if right == end else end), bar.get_facecolor(), "beside")
     return None
