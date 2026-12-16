@@ -216,6 +216,16 @@ def test_figure_legend_of_another_panel_keeps_its_own_colours():
     assert [to_hex(h.get_color()) for h in fig.legends[0].legend_handles] == [to_hex(line.get_color()) for line in lines]
 
 
+def test_each_figure_legend_repaints_only_its_own_panel():
+    fig, (left, right) = plt.subplots(1, 2)
+    pairs = [(ax, [ax.plot([0, 1], [i, 1 - i], label=name)[0] for i, name in enumerate(names)]) for ax, names in ((left, "AB"), (right, "CD"))]
+    for (_, lines), loc in zip(pairs, ("upper left", "lower right")):
+        fig.legend(lines, [line.get_label() for line in lines], loc=loc)
+    cs.restyle(fig)
+    for legend, (_, lines) in zip(fig.legends, pairs):
+        assert [to_hex(h.get_color()) for h in legend.legend_handles] == [to_hex(line.get_color()) for line in lines]
+
+
 def test_embedding_sizes_that_encode_a_value_are_kept():
     fig, ax = plt.subplots()
     sizes = np.linspace(1, 50, 100)

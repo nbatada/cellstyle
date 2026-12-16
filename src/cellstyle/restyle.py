@@ -94,8 +94,14 @@ def _encodings(figure):
         on_data = _on_data(ax)
         if on_data:
             found.append(([ax], [(text.get_text(), colour) for text, colour in on_data]))
-    found += [(figure.axes, [(t.get_text(), _hex(_look(h))) for h, t in zip(legend.legend_handles, legend.get_texts())])
-              for legend in figure.legends]
+    for legend in figure.legends:
+        # A figure legend covers the panels that name its groups, by their marks' labels or by their ticks (any
+        # panel, when there is only one).
+        labels = {t.get_text() for t in legend.get_texts()}
+        axes = [ax for ax in figure.axes if any(a.get_label() in labels for a in ax.get_children())
+                or labels & {name for axis in (ax.xaxis, ax.yaxis) for name, _ in _names(axis)}] or figure.axes[:len(figure.axes) == 1]
+        if axes:
+            found.append((axes, [(t.get_text(), _hex(_look(h))) for h, t in zip(legend.legend_handles, legend.get_texts())]))
     return [(axes, pairs) for axes, pairs in found if pairs and all(c for _, c in pairs)]
 
 
