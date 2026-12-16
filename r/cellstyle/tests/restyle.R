@@ -97,3 +97,9 @@ if (requireNamespace("jsonlite", quietly = TRUE)) {
                   facet_wrap(~f, scales = "free_x"), path = file.path(folder, "cellstyle.json"))
   stopifnot(identical(ggplot_build(free)$layout$panel_params[[2]]$x$get_labels(), "PR"))
 }
+
+# Each axis keeps its own project order when only one axis is covered.
+if (requireNamespace("jsonlite", quietly = TRUE)) {
+  tiles <- restyle(ggplot(data.frame(r = c("PD", "PR"), g = c("u", "v")), aes(r, g)) + geom_tile(), path = file.path(folder, "cellstyle.json"))
+  stopifnot(identical(ggplot_build(tiles)$layout$panel_params[[1]]$x$get_labels(), c("PR", "PD")))
+}

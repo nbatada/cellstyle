@@ -110,7 +110,7 @@ restyle <- function(plot, target = c("paper", "slide"), size_mm = NULL, output =
     order <- .project_order(groups, theme)
     # A limits function keeps free facet scales free: each panel shows its own groups, in project order.
     if (!is.null(order)) plot <- plot + (if (aesthetic == "x") ggplot2::scale_x_discrete else ggplot2::scale_y_discrete)(
-      limits = function(levels) intersect(order, levels))
+      limits = local({ fixed <- order; function(levels) intersect(fixed, levels) }))
   }
   style_plot(plot, size_mm = size_mm, output = output, group_titles = group_titles, target = target)
 }
