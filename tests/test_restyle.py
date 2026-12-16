@@ -192,3 +192,34 @@ def test_line_markers_follow_their_own_group():
     for line, name in zip(ax.lines, ("A", "B")):
         assert to_hex(line.get_color()) == to_hex(line.get_markerfacecolor()) == wanted[name]
     assert [to_hex(h.get_color()) for h in fig.legends[0].legend_handles] == [wanted["A"], wanted["B"]]
+
+
+def test_bars_named_by_legend_and_ticks_are_repainted_once():
+    theme.group_colours(["B", "A"])
+    okabe = cs.OKABE_ITO
+    fig, ax = plt.subplots()
+    ax.bar(["A", "B"], [1, 2], color=okabe[:2], label=["A", "B"])
+    ax.legend()
+    cs.restyle(fig)
+    wanted = cs.group_colours(["A", "B"])
+    assert [to_hex(p.get_facecolor()) for p in ax.patches] == [wanted["A"], wanted["B"]]
+
+
+def test_figure_legend_of_another_panel_keeps_its_own_colours():
+    fig, (left, right) = plt.subplots(1, 2)
+    for name in ("A", "B"):
+        left.plot([0, 1], [0, 1], label=name)
+    left.legend()
+    lines = [right.plot([0, 1], [1, 0], label=name)[0] for name in ("C", "D")]
+    fig.legend(lines, ["C", "D"])
+    cs.restyle(fig)
+    assert [to_hex(h.get_color()) for h in fig.legends[0].legend_handles] == [to_hex(line.get_color()) for line in lines]
+
+
+def test_embedding_sizes_that_encode_a_value_are_kept():
+    fig, ax = plt.subplots()
+    sizes = np.linspace(1, 50, 100)
+    ax.scatter(np.random.default_rng(0).normal(size=100), np.random.default_rng(1).normal(size=100), s=sizes)
+    ax.set(xlabel="UMAP1", ylabel="UMAP2")
+    cs.restyle(fig)
+    assert np.allclose(ax.collections[0].get_sizes(), sizes)
