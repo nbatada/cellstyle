@@ -1,6 +1,7 @@
 importFrom(rlang,.data)
 importFrom(rlang,"%||%")
 importFrom(grid,makeContent)
+importFrom(gtable,gtable_col)
 importFrom(ggplot2,ggplot_add)
 export(theme_cellstyle)
 export(editorial_vivid)
