@@ -177,3 +177,11 @@ def test_numeric_cluster_ids_keep_their_saved_colours_in_a_later_script():
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         assert cs.group_colours([0, 1]) == first
+
+
+def test_an_empty_legend_proxy_does_not_break_the_check():
+    fig, ax = plt.subplots()
+    ax.bar(["a", "b"], [1, 2])
+    ax.scatter([], [], label="proxy")
+    ax.text(.5, 2, "P = 0.03")
+    assert cs.check(fig)["status"] == "PARTIAL"

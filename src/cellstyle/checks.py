@@ -35,7 +35,7 @@ def _many_observations(ax):
     if not points or not _names(ax.xaxis):
         return False
     x = np.rint(np.concatenate(points)[:, 0])
-    return np.unique(x, return_counts=True)[1].max() > MAX_REPLICATES
+    return len(x) > 0 and np.unique(x, return_counts=True)[1].max() > MAX_REPLICATES
 
 
 def check_plot(plot):
