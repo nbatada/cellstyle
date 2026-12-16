@@ -523,7 +523,7 @@ def restyle(figure, target="paper", *, size_mm=None, print_mm=None, **options):
         guide = area[ax] < .3 * max(area.values()) and not ax.texts and not _embedding(ax)
         for text in ax.texts:
             if not getattr(text, "_cellstyle_final", False):
-                text.set_fontsize(roles["annotation" if guide else "xtick.labelsize"])
+                text.set_fontsize(roles[getattr(text, "_cellstyle_role", "annotation" if guide else "xtick.labelsize")])
         if guide:
             ax.title.set_fontsize(roles["annotation"])
             ax.tick_params(labelsize=roles["annotation"])

@@ -45,6 +45,34 @@
   min(diff(positions[o]) - (extents[o][-1] + extents[o][-length(o)]) / 2)
 }
 
+# A name cut to fit limit_mm with an ellipsis, ending on a whole, meaningful word when that keeps most of the room:
+# Python's labelfit._shorten.
+.shorten <- function(text, limit_mm, element) {
+  if (.text_mm(text, element) <= limit_mm) return(text)
+  line <- text
+  while (nchar(line) > 1 && .text_mm(paste0(line, "\u2026"), element) > limit_mm) line <- sub("\\s+$", "", substr(line, 1, nchar(line) - 1))
+  whole <- if (startsWith(text, paste0(line, " "))) line else if (grepl(" ", line)) sub(" [^ ]*$", "", line) else ""
+  if (nchar(whole) >= .6 * nchar(line))
+    line <- sub("(\\s+(of|in|to|the|and|by|for|via|&|reg\\.))+$", "", whole)
+  paste0(line, "\u2026")
+}
+
+# The plot with the names on a discrete axis rewritten by fn (applied to the labels the scale would show).
+.relabel <- function(plot, axis, fn) {
+  if (is.null(plot$scales$get_scales(axis)))
+    plot <- plot + (if (axis == "x") ggplot2::scale_x_discrete() else ggplot2::scale_y_discrete())
+  plot$scales <- plot$scales$clone()
+  i <- which(vapply(plot$scales$scales, function(s) axis %in% s$aesthetics, logical(1)))[1]
+  old <- plot$scales$scales[[i]]
+  new <- old$clone()
+  given <- old$labels
+  new$labels <- function(breaks) fn(as.character(
+    if (inherits(given, "waiver")) breaks else if (is.function(given)) given(breaks)
+    else if (!is.null(names(given))) ifelse(breaks %in% names(given), given[as.character(breaks)], breaks) else given))
+  plot$scales$scales[[i]] <- new
+  plot
+}
+
 .fit_axis <- function(plot, size_mm, axis, min_pt) {
   measured <- .panel_mm(plot, size_mm)
   built <- ggplot2::ggplot_build(plot)
@@ -55,8 +83,10 @@
   if (is.null(element) || !is.numeric(tryCatch(element$size, error = function(e) NULL))) return(plot)
   element <- list(size = element$size, family = element$family, face = element$face, lineheight = element$lineheight)
   lengths_mm <- if (axis == "x") measured$widths[match(layout$COL, sort(unique(layout$COL)))] else measured$heights[match(layout$ROW, sort(unique(layout$ROW)))]
-  gap <- function(element, rotated = FALSE) min(vapply(seq_along(built$layout$panel_params), function(i) {
-    params <- built$layout$panel_params[[i]][[axis]]
+  gap <- function(plot, element, rotated = FALSE) {
+    panels <- (if (identical(plot, original)) built else ggplot2::ggplot_build(plot))$layout$panel_params
+    min(vapply(seq_along(panels), function(i) {
+    params <- panels[[i]][[axis]]
     length_mm <- lengths_mm[i]
     if (is.null(params) || is.null(params$get_labels)) return(Inf)
     labels <- params$get_labels()
@@ -64,20 +94,32 @@
     if (rotated) extent <- extent / sin(rotated * pi / 180)
     .tick_gap(params, extent, length_mm)
   }, numeric(1)))
+  }
+  original <- plot
   space <- .5
-  if (gap(element) >= space) return(plot)
+  if (gap(plot, element) >= space) return(plot)
   set <- function(plot, ...) plot + do.call(ggplot2::theme, stats::setNames(list(ggplot2::element_text(...)), name))
   if (axis == "x") {
-    for (angle in c(45, 90)) if (gap(element, angle) >= space)
-      return(set(plot, angle = angle, hjust = 1, vjust = if (angle == 90) .5 else 1))
+    named <- ggplot2::ggplot_build(plot)$layout$panel_scales_x[[1]]$is_discrete()
+    if (named) {
+      # As in Python: multiword names wrap onto two lines before anything is rotated.
+      wrapped <- .relabel(plot, "x", function(labels) vapply(labels, function(t)
+        paste(strwrap(t, max(6, (nchar(t) + 1) %/% 2)), collapse = "\n"), character(1)))
+      if (gap(wrapped, element) >= space) return(wrapped)
+    }
+    # Rotated names longer than 30% of the figure height are cut, as in Python.
+    cut <- function(plot, angle) if (!named) plot else .relabel(plot, "x", function(labels)
+      vapply(labels, .shorten, character(1), limit_mm = .3 * size_mm[[2]] / sin(angle * pi / 180), element = element))
+    for (angle in c(45, 90)) if (gap(plot, element, angle) >= space)
+      return(cut(set(plot, angle = angle, hjust = 1, vjust = if (angle == 90) .5 else 1), angle))
   }
   angle <- if (axis == "x") 90 else 0
   size <- element$size
-  while (size > min_pt && gap(utils::modifyList(element, list(size = size)), angle) < space) size <- size - .5
-  if (gap(utils::modifyList(element, list(size = size)), angle) < space)
+  while (size > min_pt && gap(plot, utils::modifyList(element, list(size = size)), angle) < space) size <- size - .5
+  if (gap(plot, utils::modifyList(element, list(size = size)), angle) < space)
     warning(axis, " tick labels overlap at ", size_mm[[1]], " x ", size_mm[[2]], " mm even at ", size,
             " pt: give the figure more room or show fewer ", axis, " labels.", call. = FALSE)
-  if (axis == "x") set(plot, size = size, angle = 90, hjust = 1, vjust = .5) else set(plot, size = size)
+  if (axis == "x") cut(set(plot, size = size, angle = 90, hjust = 1, vjust = .5), 90) else set(plot, size = size)
 }
 
 # The legend guide in force for an aesthetic: the plot's guides() first, else the one given on the scale.
@@ -165,10 +207,15 @@
 
 # Text drawn in the data (cluster names on a UMAP) at ggplot2's 11 pt default is set to the annotation size,
 # and moved apart where names collide (ggrepel, when installed). A size the plot sets is kept.
-.fit_data_text <- function(plot, size_pt) {
+.fit_data_text <- function(plot, size_pt, legend_pt = size_pt) {
   embedding <- .is_embedding(plot)
   for (i in seq_along(plot$layers)) {
     layer <- plot$layers[[i]]
+    if (isTRUE(layer$cellstyle_direct)) {
+      # Series named by direct_labels() take the legend size they stand in for.
+      plot$layers[[i]] <- ggplot2::ggproto(NULL, layer, aes_params = utils::modifyList(layer$aes_params, list(size = legend_pt / ggplot2::.pt)))
+      next
+    }
     if (embedding && inherits(layer$geom, "GeomTextRepel")) {
       plot$layers[[i]] <- .haloed(layer, names(c(as.list(plot$mapping), as.list(layer$mapping))))
       next

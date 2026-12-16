@@ -118,7 +118,9 @@ def group_colours(groups):
     earlier in this session, else the next colour cellstyle.json and the session have not used."""
     named = {name: colour.lower() for name, colour in project().get("colors", {}).items()}
     known = named | {name: colour for name, colour in _session.items() if name not in named}
-    new = [group for group in dict.fromkeys(groups) if group not in known]
+    # New groups take colours in sorted order, as in R: the same names get the same colours whatever order a
+    # plot lists them in.
+    new = sorted(group for group in dict.fromkeys(groups) if group not in known)
     used = {colour.lower() for colour in known.values()}
     free = [colour.lower() for colour in PALETTE if colour.lower() not in used]
     if len(free) < len(new):
@@ -237,7 +239,8 @@ def _names(axis):
 
 
 def _numeric(text):
-    return text.startswith("$\\mathdefault{") or text.replace("\u2212", "-").replace(".", "", 1).lstrip("-").isdigit()
+    # Thousands separators ("10,000", as cellstyle formats counts) still make a number.
+    return text.startswith("$\\mathdefault{") or text.replace("\u2212", "-").replace(",", "").replace(".", "", 1).lstrip("-").isdigit()
 
 
 def _at_ticks(ax, skip=()):
