@@ -244,3 +244,35 @@ def test_scatter_edges_follow_their_own_face():
     wanted = cs.group_colours(["A", "B"])
     for points, name in zip(ax.collections, ("A", "B")):
         assert to_hex(points.get_facecolor()[0]) == to_hex(points.get_edgecolor()[0]) == wanted[name]
+
+
+def test_lone_embedding_drops_its_title_and_links_far_names_to_their_group():
+    sc = pytest.importorskip("scanpy")
+    adata = _adata(["CD4 T cells", "B cells", "Megakaryocytes"])
+    far = np.where(adata.obs.cell == "Megakaryocytes")[0]
+    adata.obsm["X_umap"][far] = adata.obsm["X_umap"][far] * .02 + np.repeat([[-20, 0], [-20, 30]], len(far) // 2, axis=0)  # two clumps, name between
+    fig = sc.pl.umap(adata, color="cell", legend_loc="on data", return_fig=True)
+    cs.restyle(fig)
+    ax = fig.axes[0]
+    assert ax.get_title() == ""
+    fig.canvas.draw()
+    name = next(t for t in ax.texts if t.get_text() == "Megakaryocytes")
+    own = ax.transData.transform(adata.obsm["X_umap"][far])
+    box = name.get_window_extent().padded(fig.dpi / 25.4)
+    assert not box.count_contains(own)
+    ends = [np.asarray(line.get_xydata())[-1] for line in ax.lines if line.get_color() == "#777777"]
+    assert len(ends) == 1 and np.hypot(*(adata.obsm["X_umap"][far] - ends[0]).T).min() < 1e-6
+
+
+def test_scanpy_dot_plot_guides_read_as_one_row_with_three_keys():
+    sc = pytest.importorskip("scanpy")
+    adata = _adata(["B", "T", "NK"])
+    adata.X = np.abs(adata.X)
+    dp = sc.pl.dotplot(adata, ["g1", "g2", "g3"], groupby="cell", return_fig=True)
+    dp.make_figure()
+    fig = dp.fig
+    cs.restyle(fig)
+    size = next(ax for ax in fig.axes if any(len(c.get_offsets()) == 3 for c in ax.collections if hasattr(c, "get_offsets")) and ax.get_ylabel())
+    assert len(size.get_xticks()) == 3 and size.get_title() == "" and "\n" not in size.get_ylabel()
+    assert all("\n" not in ax.get_ylabel() + ax.get_title() for ax in fig.axes)
+    assert not {"TEXT_OVERLAP", "TEXT_OUTSIDE_CANVAS"} & {d["code"] for d in cs.check(fig)["diagnostics"]}

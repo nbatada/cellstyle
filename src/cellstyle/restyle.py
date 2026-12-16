@@ -60,6 +60,25 @@ def _on_data(ax):
     return pairs
 
 
+def _leaders(figure, ax, pairs, scale):
+    """A name that does not touch its group (a small or scattered one) gets a thin line to its nearest point."""
+    figure.canvas.draw()
+    points = next(c for c in ax.collections if isinstance(c, PathCollection) and len(c.get_offsets()) >= 20 and c.get_array() is None)
+    xy = ax.transData.transform(points.get_offsets())
+    faces = np.array([to_hex(c[:3]) for c in to_rgba_array(points.get_facecolor())])
+    pad = figure.dpi / 25.4  # 1 mm
+    for text, colour in pairs:
+        own = xy[faces == colour]
+        box = text.get_window_extent().padded(pad)
+        if not len(own) or box.count_contains(own):
+            continue
+        centre = np.array([box.x0 + box.x1, box.y0 + box.y1]) / 2
+        target = own[np.argmin(np.hypot(*(own - centre).T))]
+        d = target - centre
+        start = centre + d * min(box.width / 2 / max(abs(d[0]), 1e-9), box.height / 2 / max(abs(d[1]), 1e-9), 1)
+        ax.plot(*ax.transData.inverted().transform([start, target]).T, color="#777777", lw=.5 * scale, zorder=text.get_zorder() - .1, scalex=False, scaley=False)
+
+
 def _encodings(figure):
     """(axes, [(group, colour as drawn)]) for every way the figure ties names to colours: a legend, ticks whose
     marks carry one colour each, or names written on the data."""
@@ -266,6 +285,12 @@ def _place_legend(figure):
                   frameon=False, handlelength=1, handletextpad=.4, ncols=math.ceil(box.height / (.95 * figure.bbox.height)))
 
 
+def _laid_out(figure):
+    """Constrained layout is placing every panel (Scanpy's hand-made grids defeat it)."""
+    return isinstance(figure.get_layout_engine(), ConstrainedLayoutEngine) and \
+        all(ax.get_subplotspec() is not None and ax.get_subplotspec().get_gridspec().figure is not None for ax in figure.axes)
+
+
 def _quiet_guides(figure):
     """Legends and colour bars must never draw the eye: legend text at annotation size, colour bars at most 15 mm
     long and 1.5 mm thick (scaled for slides), wherever the layout lets them be set."""
@@ -274,8 +299,7 @@ def _quiet_guides(figure):
         if legend is not None:
             for text in [*legend.get_texts(), legend.get_title()]:
                 text.set_fontsize(size)
-    laid_out = isinstance(figure.get_layout_engine(), ConstrainedLayoutEngine) and \
-        all(ax.get_subplotspec() is not None and ax.get_subplotspec().get_gridspec().figure is not None for ax in figure.axes)
+    laid_out = _laid_out(figure)
     width, height = figure.get_size_inches() * 25.4
     for ax in figure.axes:
         if getattr(ax, "_colorbar", None) is None:
@@ -296,11 +320,43 @@ def _quiet_guides(figure):
             ax.set_position([box.x0, box.y1 - h, w, h])
 
 
+def _guide_row(figure, ax, scale):
+    """A side guide (Scanpy's dot-size key and colour bar) reads as one quiet row: its title on one line to the left
+    of the keys, three size keys (smallest, middle, largest) and three colour ticks."""
+    title, size = " ".join(ax.get_title().split()), ax.title.get_fontsize()
+    dots = [c for c in ax.collections if isinstance(c, PathCollection) and 2 < len(c.get_offsets()) <= 10]
+    if dots and len(ax.get_xticks()) == len(dots[0].get_offsets()):
+        keep = [0, len(dots[0].get_offsets()) // 2, -1]
+        xy, sizes, ticks = dots[0].get_offsets(), dots[0].get_sizes(), ax.get_xticklabels()
+        dots[0].set_offsets(np.asarray(xy)[keep])
+        dots[0].set_sizes(np.resize(sizes, len(xy))[keep])
+        ax.set_xticks(np.asarray(xy)[keep, 0], [ticks[i].get_text() for i in keep])
+        ax.set_xlim(xy[0][0] - 1, xy[-1][0] + 1)
+    elif any(c.get_array() is not None for c in ax.collections):
+        lo, hi = sorted(ax.get_xlim())
+        ticks = [t for t in ax.get_xticks() if lo <= t <= hi]
+        ax.set_xticks([ticks[0], ticks[len(ticks) // 2], ticks[-1]] if len(ticks) > 3 else ticks)
+    if not title:
+        return
+    ax.set_title("")
+    # The title takes room to the left of the keys; the canvas is refitted afterwards, so the row may overhang.
+    text = figure.text(0, 0, title, fontsize=size)
+    figure.canvas.draw()
+    width = (text.get_window_extent().width / figure.dpi + 1.5 * scale / 25.4) / figure.get_figwidth()
+    text.remove()
+    box = ax.get_position()
+    ax.set_position([box.x0 + width, box.y0, min(box.width, (20 if dots else 15) * scale / 25.4 / figure.get_figwidth()), box.height])
+    ax.set_ylabel(title, rotation=0, ha="right", va="center", fontsize=size)
+    ax.yaxis.set_label_coords(-1.5 * scale / 25.4 / figure.get_figwidth() / ax.get_position().width,
+                              ax.transLimits.transform((0, dots[0].get_offsets()[0][1]))[1] if dots else .5)
+    ax.yaxis.set_visible(True)
+    ax.tick_params(axis="y", left=False, labelleft=False)
+
+
 def _fit_canvas(figure, margin_mm=1):
     """Figures laid out by hand (Scanpy's dot plots, violins and panel grids) keep their arrangement; the panels
     are moved and scaled so every label sits inside the canvas without leaving empty margins."""
-    laid_out = all(ax.get_subplotspec() is not None and ax.get_subplotspec().get_gridspec().figure is not None for ax in figure.axes)
-    if (isinstance(figure.get_layout_engine(), ConstrainedLayoutEngine) and laid_out) or not figure.axes:
+    if _laid_out(figure) or not figure.axes:
         return False
     figure.set_layout_engine(None)
     for _ in range(4):
@@ -405,10 +461,14 @@ def restyle(figure, target="paper", *, size_mm=None, print_mm=None, **options):
         warnings.filterwarnings("ignore", "CellStyle layout still has clipped")  # checked once the figure is fitted
         result = style_plot(figure, size_mm=size_mm, **options)
     roles = figure._cellstyle_roles
-    names = {ax: [text for text, _ in _on_data(ax)] for ax in figure.axes if _embedding(ax)}
+    pairs = {ax: _on_data(ax) for ax in figure.axes if _embedding(ax)}
+    names = {ax: [text for text, _ in pairs[ax]] for ax in pairs}
     for ax in names:
-        # Embedding coordinates mean nothing: no axes at all. Points large enough that clusters read as filled shapes.
+        # Embedding coordinates mean nothing: no axes at all. A lone embedding's title repeats its legend or names.
+        # Points large enough that clusters read as filled shapes.
         ax.set_axis_off()
+        if len(names) == 1:
+            ax.set_title("")
         box = ax.get_position()
         area = box.width * figure.get_figwidth() * box.height * figure.get_figheight() * 72 ** 2
         for points in [c for c in ax.collections if isinstance(c, PathCollection) and len(c.get_offsets()) >= 20]:
@@ -417,6 +477,7 @@ def restyle(figure, target="paper", *, size_mm=None, print_mm=None, **options):
     # Text the plot wrote itself (group brackets, notes) at tick size; small side axes (Scanpy's dot-size and colour
     # guides) are legends, so their text takes the legend size.
     area = {ax: ax.get_position().width * ax.get_position().height for ax in figure.axes}
+    guides = []
     for ax in figure.axes:
         guide = area[ax] < .3 * max(area.values()) and not ax.texts and not _embedding(ax)
         for text in ax.texts:
@@ -425,12 +486,15 @@ def restyle(figure, target="paper", *, size_mm=None, print_mm=None, **options):
         if guide:
             ax.title.set_fontsize(roles["annotation"])
             ax.tick_params(labelsize=roles["annotation"])
+            guides.append(ax)
     for text in sum(names.values(), []):
         text.set_fontsize(roles["annotation"] * (1.25 if target == "slide" else 1))
         text.set(fontweight="bold", path_effects=[withStroke(linewidth=2 * roles["scale"], foreground="white")])  # a halo: readable on any colour
     _place_legend(figure)
     panels = [ax for ax in figure.axes if ax.get_visible() and ax.name == "rectilinear" and getattr(ax, "_colorbar", None) is None]
     _quiet_guides(figure)
+    for ax in guides if not _laid_out(figure) else []:
+        _guide_row(figure, ax, roles["scale"])
     if _fit_canvas(figure):
         # Figures laid out by hand get their tick labels fitted at the panel sizes they end up with.
         with warnings.catch_warnings():
@@ -447,8 +511,8 @@ def restyle(figure, target="paper", *, size_mm=None, print_mm=None, **options):
         if texts:
             # Names stay on their groups: only names that collide move, as little as needed.
             figure.canvas.draw()
-            adjust_text(texts, ax=ax, expand=(1.05, 1.1), force_text=(.2, .3), force_explode=(0, 0), force_pull=(.05, .05),
-                        arrowprops=dict(arrowstyle="-", color="#777777", lw=.5))
+            adjust_text(texts, ax=ax, expand=(1.05, 1.1), force_text=(.2, .3), force_explode=(0, 0), force_pull=(.05, .05))
+            _leaders(figure, ax, pairs[ax], roles["scale"])
     found, unverified = conflicts(figure)
     left = list(dict.fromkeys([label for _, label, *_ in found] + [label for _, label in unverified]))
     if left:
