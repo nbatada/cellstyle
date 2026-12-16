@@ -21,7 +21,7 @@ from .layout import _correct_axes_layout, _warn_if_clipped
 from adjustText import adjust_text
 from .project import _at_ticks, _hex, _lab, _look, _names, conflicts, group_colours, library_default, project
 from .styling import _destination, _groups, _readable, _save_figure, style_plot
-from .theme import text_sizes
+from .theme import roles, text_sizes
 
 PAPER_MAX_MM = 180  # a two-column figure
 _EMBEDDING = re.compile(r"^(x_)?(umap|tsne|t-sne|phate|fdl|fa|draw_graph_fr|draw_graph|diffmap|dc|pca|pc)[ _.-]?[12]$")
@@ -142,26 +142,48 @@ def _key_length(handles, size):
     return max([1, *(w / size for w in widths)])
 
 
-def _legend_from(legend, figure, rows=None, **where):
-    """A figure legend with the symbols, names and text size of this one, its title wrapped to the names' width.
-    rows: one row per sub-legend (seaborn writes the hue and size titles as entries), else rows of up to `rows`."""
-    handles, texts = list(legend.legend_handles), [t.get_text() for t in legend.get_texts()]
-    title, size = legend.get_title().get_text(), legend.get_texts()[0].get_fontsize()
-    title = textwrap.fill(title, max(max(map(len, texts)), 10), break_long_words=False) if title else None
-    options = dict(title=title, fontsize=size, title_fontsize=size, frameon=False, handlelength=_key_length(handles, size),
-                   handletextpad=.4, columnspacing=1, borderaxespad=.2, alignment="left")
-    if rows is not None:
-        # Matplotlib fills columns first: order the entries so each row reads left to right.
-        heads = [i for i, h in enumerate(handles) if not h.get_visible() or (isinstance(h, PathCollection) and not len(h.get_sizes()))]
-        starts = heads if heads and heads[0] == 0 and len(heads) > 1 else list(range(0, len(texts), rows))
-        lines = [list(zip(handles, texts))[a:b] for a, b in zip(starts, [*starts[1:], len(texts)])]
-        width = max(map(len, lines))
-        blank = (Rectangle((0, 0), 0, 0, visible=False), "")
-        lines = [line + [blank] * (width - len(line)) for line in lines]
-        entries = [line[column] for column in range(width) for line in lines]
-        handles, texts = [h for h, _ in entries], [t for _, t in entries]
-        options["ncols"] = width
-    return figure.legend(handles, texts, **options, **where)
+def _numeric_label(text):
+    return re.fullmatch(r"[-\u2212+]?[\d.,]+(e[-+]?\d+)?%?", text.strip()) is not None
+
+
+def _empty(handle):
+    """A legend symbol that draws nothing: seaborn's stand-in before each key's name."""
+    if not handle.get_visible() or (isinstance(handle, PathCollection) and not len(handle.get_sizes())):
+        return True
+    return hasattr(handle, "get_marker") and handle.get_marker() in ("", " ", "None", None) and handle.get_linestyle() in ("None", "", " ")
+
+
+def _keys(legend):
+    """The legend as keys: (name, [(symbol, label)]). Seaborn writes each key's name as an entry with an empty
+    symbol; a legend title names the only key. A numeric scale keeps its first, middle and last steps: enough to
+    read it, and the legend stays small."""
+    entries = list(zip(legend.legend_handles, [t.get_text() for t in legend.get_texts()]))
+    heads = [i for i, (h, _) in enumerate(entries) if _empty(h)]
+    if not heads or heads[0] != 0:
+        return [(legend.get_title().get_text(), entries)]
+    keys = [(entries[a][1], entries[a + 1:b]) for a, b in zip(heads, [*heads[1:], len(entries)])]
+    return [(name, [items[0], items[len(items) // 2], items[-1]] if len(items) > 3 and all(_numeric_label(t) for _, t in items)
+             else items) for name, items in keys]
+
+
+def _legend_from(legend, figure, layout, **where):
+    """A figure legend with this one's symbols at legend text size, each key's name written in its row instead of
+    above it. layout: "line" puts every key on one line, "rows" one row per key, a number rows of that many entries."""
+    keys, size = _keys(legend), roles(figure)["annotation"]
+    blank = (Rectangle((0, 0), 0, 0, visible=False), "")
+    lines = [[(blank[0], name)] * bool(name) + items for name, items in keys]
+    if layout == "line":
+        lines = [sum(lines, [])]
+    elif layout != "rows":
+        lines = [line[k:k + layout] for line in lines for k in range(0, len(line), layout)]
+    width = max(map(len, lines))
+    lines = [line + [blank] * (width - len(line)) for line in lines]
+    # Matplotlib fills columns first: order the entries so each row reads left to right.
+    entries = [line[column] for column in range(width) for line in lines]
+    handles = [h for h, _ in entries]
+    return figure.legend(handles, [t for _, t in entries], fontsize=size, frameon=False, ncols=width,
+                         handlelength=_key_length(handles, size), handletextpad=.3, columnspacing=.8, borderaxespad=.2,
+                         labelspacing=.2, **where)
 
 
 def _order_legends(figure):
@@ -193,8 +215,8 @@ def _redundant_legends(figure):
 
 
 def _place_legend(figure):
-    """A one-panel legend outside the panel stays at the side (in columns if too tall) unless a legend below, in rows,
-    leaves a panel more than 15% larger, as in R."""
+    """A one-panel legend outside the panel stays at the side (in columns if too tall) unless a legend below, on one
+    line if it fits, leaves a panel more than 15% larger, as in R."""
     axes = [ax for ax in figure.axes if getattr(ax, "_colorbar", None) is None]
     if len(axes) != 1 or axes[0].get_legend() is None or not isinstance(figure.get_layout_engine(), ConstrainedLayoutEngine):
         return
@@ -206,16 +228,14 @@ def _place_legend(figure):
         return  # inside, in a free corner
     side = ax.bbox.width * ax.bbox.height
     legend.set_visible(False)
-    columns, below = len(legend.get_texts()), None
-    while columns:
+    below = None
+    for layout in ("line", "rows", *range(len(legend.get_texts()), 0, -1)):
         if below is not None:
             below.remove()
-        below = _legend_from(legend, figure, rows=columns, loc="outside lower center")
+        below = _legend_from(legend, figure, layout, loc="outside lower center")
         figure.canvas.draw()
-        width = below.get_window_extent(renderer).width
-        if width <= .95 * figure.bbox.width or columns == 1:
+        if below.get_window_extent(renderer).width <= .95 * figure.bbox.width:
             break
-        columns = max(1, min(columns - 1, math.floor(columns * .9 * figure.bbox.width / width)))
     if ax.bbox.width * ax.bbox.height > 1.15 * side:
         legend.remove()
         return
@@ -228,6 +248,36 @@ def _place_legend(figure):
         ax.legend(legend.legend_handles, [t.get_text() for t in legend.get_texts()], title=legend.get_title().get_text() or None,
                   loc=legend._loc, bbox_to_anchor=legend._bbox_to_anchor, fontsize=legend.get_texts()[0].get_fontsize(),
                   frameon=False, handlelength=1, handletextpad=.4, ncols=math.ceil(box.height / (.95 * figure.bbox.height)))
+
+
+def _quiet_guides(figure):
+    """Legends and colour bars must never draw the eye: legend text at annotation size, colour bars at most 15 mm
+    long and 1.5 mm thick (scaled for slides), wherever the layout lets them be set."""
+    size, scale = roles(figure)["annotation"], roles(figure)["scale"]
+    for legend in [*(ax.get_legend() for ax in figure.axes), *figure.legends]:
+        if legend is not None:
+            for text in [*legend.get_texts(), legend.get_title()]:
+                text.set_fontsize(size)
+    laid_out = isinstance(figure.get_layout_engine(), ConstrainedLayoutEngine) and \
+        all(ax.get_subplotspec() is not None and ax.get_subplotspec().get_gridspec().figure is not None for ax in figure.axes)
+    width, height = figure.get_size_inches() * 25.4
+    for ax in figure.axes:
+        if getattr(ax, "_colorbar", None) is None:
+            continue
+        ax.tick_params(labelsize=size, length=1.5 * scale, width=.5 * scale)
+        ax.xaxis.label.set_fontsize(size)
+        ax.yaxis.label.set_fontsize(size)
+        ax.title.set_fontsize(size)
+        if laid_out:
+            continue
+        box = ax.get_position()
+        long, thick = 15 * scale, 1.5 * scale
+        if box.width * width >= box.height * height:  # horizontal
+            w, h = min(box.width, long / width), min(box.height, thick / height)
+            ax.set_position([box.x0, box.y1 - h, w, h])
+        else:
+            w, h = min(box.width, thick / width), min(box.height, long / height)
+            ax.set_position([box.x0, box.y1 - h, w, h])
 
 
 def _fit_canvas(figure, margin_mm=1):
@@ -340,22 +390,30 @@ def restyle(figure, target="paper", *, size_mm=None, print_mm=None, **options):
         result = style_plot(figure, size_mm=size_mm, **options)
     roles = figure._cellstyle_roles
     names = {ax: [text for text, _ in _on_data(ax)] for ax in figure.axes if _embedding(ax)}
+    for ax in names:
+        # Embedding coordinates mean nothing: no axes at all. Points large enough that clusters read as filled shapes.
+        ax.set_axis_off()
+        box = ax.get_position()
+        area = box.width * figure.get_figwidth() * box.height * figure.get_figheight() * 72 ** 2
+        for points in [c for c in ax.collections if isinstance(c, PathCollection) and len(c.get_offsets()) >= 20]:
+            points.set_sizes([float(np.clip(3 * area / len(points.get_offsets()), 4, 40))])
     # Text the plot wrote itself (group brackets, notes) at tick size; small side axes (Scanpy's dot-size and colour
     # guides) are legends, so their text takes the legend size.
     area = {ax: ax.get_position().width * ax.get_position().height for ax in figure.axes}
     for ax in figure.axes:
-        guide = area[ax] < .15 * max(area.values())
+        guide = area[ax] < .3 * max(area.values()) and not ax.texts and not _embedding(ax)
         for text in ax.texts:
             if not getattr(text, "_cellstyle_final", False):
-                text.set_fontsize(roles["legend.fontsize" if guide else "xtick.labelsize"])
+                text.set_fontsize(roles["annotation" if guide else "xtick.labelsize"])
         if guide:
-            ax.title.set_fontsize(roles["legend.title_fontsize"])
-            ax.tick_params(labelsize=roles["legend.fontsize"])
+            ax.title.set_fontsize(roles["annotation"])
+            ax.tick_params(labelsize=roles["annotation"])
     for text in sum(names.values(), []):
         text.set_fontsize(roles["annotation"] * (1.25 if target == "slide" else 1))
-        text.set_path_effects([withStroke(linewidth=1.5 * roles["scale"], foreground="white")])  # readable on any colour
+        text.set(fontweight="bold", path_effects=[withStroke(linewidth=2 * roles["scale"], foreground="white")])  # a halo: readable on any colour
     _place_legend(figure)
     panels = [ax for ax in figure.axes if ax.get_visible() and ax.name == "rectilinear" and getattr(ax, "_colorbar", None) is None]
+    _quiet_guides(figure)
     if _fit_canvas(figure):
         # Figures laid out by hand get their tick labels fitted at the panel sizes they end up with.
         with warnings.catch_warnings():
@@ -363,9 +421,11 @@ def restyle(figure, target="paper", *, size_mm=None, print_mm=None, **options):
             for ax in panels:
                 _correct_axes_layout(figure, ax)
         _fit_canvas(figure)
+    _quiet_guides(figure)  # fitting the canvas may have scaled the colour bars up again
     figure.canvas.draw()
     for ax in panels:
-        _warn_if_clipped(figure, ax, figure.canvas.get_renderer())
+        if ax.axison:
+            _warn_if_clipped(figure, ax, figure.canvas.get_renderer())
     for ax, texts in names.items():
         if texts:
             # Names stay on their groups: only names that collide move, as little as needed.

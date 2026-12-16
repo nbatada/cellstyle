@@ -81,7 +81,8 @@ def test_on_data_names_are_moved_apart_at_annotation_size():
     cs.restyle(fig)
     ax = fig.axes[0]
     names = [t for t in ax.texts if t.get_text() in set(adata.obs.cell)]
-    assert {t.get_fontsize() for t in names} == {cs.theme.text_sizes()["annotation"]}
+    assert {t.get_fontsize() for t in names} == {cs.theme.text_sizes()["annotation"]} and not ax.axison
+    assert ax.collections[0].get_sizes().min() >= 4  # clusters read as filled shapes, not sparse dots
     assert "TEXT_OVERLAP" not in {d["code"] for d in cs.check(fig)["diagnostics"]}
 
 
@@ -138,7 +139,8 @@ def test_wide_legend_goes_below_in_one_row_per_key():
     legend = fig.legends[0]
     assert legend.get_window_extent().y1 < ax.get_window_extent().y0
     texts = [t.get_text() for t in legend.get_texts()]
-    assert texts[:2] == ["Mean expression", "Fraction expressing"]  # the two keys head their own rows
+    assert texts[:2] == ["Mean expression", "Fraction expressing"]  # each key's name starts its own row
+    assert len(texts) <= 2 * 4 + 2 and {t.get_fontsize() for t in legend.get_texts()} == {cs.theme.text_sizes()["annotation"]}
     assert not {"TEXT_OVERLAP", "TEXT_OUTSIDE_CANVAS"} & {d["code"] for d in cs.check(fig)["diagnostics"]}
 
 
@@ -152,3 +154,14 @@ def test_chosen_palette_wins_over_cellstyle_json_as_in_r(tmp_path):
         cs.restyle(fig)
     assert {to_hex(c) for c in ax.collections[0].get_facecolor()} == {"#123456", "#abcdef"}
     assert cs.check(fig)["status"] == "WARN"
+
+
+def test_colour_bar_is_small():
+    sc = pytest.importorskip("scanpy")
+    adata = _adata(["B", "T"])
+    sc.pl.umap(adata, color="g1", show=False)
+    fig = plt.gcf()
+    cs.restyle(fig)
+    bar = next(ax for ax in fig.axes if getattr(ax, "_colorbar", None) is not None)
+    box = bar.get_position()
+    assert max(box.width * fig.get_figwidth(), box.height * fig.get_figheight()) * 25.4 <= 15.5
