@@ -165,3 +165,30 @@ def test_colour_bar_is_small():
     bar = next(ax for ax in fig.axes if getattr(ax, "_colorbar", None) is not None)
     box = bar.get_position()
     assert max(box.width * fig.get_figwidth(), box.height * fig.get_figheight()) * 25.4 <= 15.5
+
+
+def test_session_colours_never_repeat_past_the_list():
+    colours = [cs.group_colours([f"g{i}"])[f"g{i}"] for i in range(30)]
+    assert len(set(colours)) == 30
+
+
+def test_colour_mapped_points_keep_legend_and_points_together():
+    fig, ax = plt.subplots()
+    points = ax.scatter([0, 1], [0, 1], c=[0, 1], cmap="tab10", vmin=0, vmax=9)
+    ax.legend(*points.legend_elements())
+    before = [to_hex(h.get_color()) for h in ax.get_legend().legend_handles]
+    cs.restyle(fig)
+    assert [to_hex(h.get_color()) for h in ax.get_legend().legend_handles] == before
+
+
+def test_line_markers_follow_their_own_group():
+    theme.group_colours(["B", "A"])
+    fig, ax = plt.subplots()
+    for name in ("A", "B"):
+        ax.plot([0, 1], [0, 1], marker="o", label=name)
+    fig.legend()
+    cs.restyle(fig)
+    wanted = cs.group_colours(["A", "B"])
+    for line, name in zip(ax.lines, ("A", "B")):
+        assert to_hex(line.get_color()) == to_hex(line.get_markerfacecolor()) == wanted[name]
+    assert [to_hex(h.get_color()) for h in fig.legends[0].legend_handles] == [wanted["A"], wanted["B"]]

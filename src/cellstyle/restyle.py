@@ -91,8 +91,10 @@ def _swap(colours, mapping):
 
 def _repaint(artist, mapping):
     if hasattr(artist, "set_markerfacecolor"):
-        for get, set_ in (("get_color", "set_color"), ("get_markerfacecolor", "set_markerfacecolor"), ("get_markeredgecolor", "set_markeredgecolor")):
-            colour = getattr(artist, get)()
+        # Read every colour before setting any: automatic marker colours follow the line colour.
+        parts = [(set_, getattr(artist, get)()) for get, set_ in (("get_color", "set_color"),
+                 ("get_markerfacecolor", "set_markerfacecolor"), ("get_markeredgecolor", "set_markeredgecolor"))]
+        for set_, colour in parts:
             if not isinstance(colour, str) or colour not in ("none", "auto"):
                 getattr(artist, set_)(to_hex(_swap(colour, mapping)[0], keep_alpha=True))
         return
@@ -120,7 +122,9 @@ def _recolour(figure):
                 for ax in axes:
                     ax._cellstyle_explicit = True
             continue
-        if any(getattr(ax, "_cellstyle_explicit", False) or not _fills(ax) <= set(drawn) for ax in axes):
+        # Marks coloured through a colour map cannot follow a new colour per group: leave the panel as drawn.
+        if any(getattr(ax, "_cellstyle_explicit", False) or not _fills(ax) <= set(drawn)
+               or any(c.get_array() is not None for c in ax.collections) for ax in axes):
             continue
         wanted = group_colours(names)
         mapping = {old: wanted[name] for name, old in pairs}
@@ -129,10 +133,9 @@ def _recolour(figure):
             for artist in [*ax.collections, *ax.patches, *ax.lines, *(h for legend in legends for h in legend.legend_handles)]:
                 _repaint(artist, mapping)
             ax._cellstyle_keyed = getattr(ax, "_cellstyle_keyed", {}) | {name: wanted[name] for name in names}
-        if len(axes) > 1:
-            for legend in figure.legends:
-                for handle in legend.legend_handles:
-                    _repaint(handle, mapping)
+        for legend in figure.legends:
+            for handle in legend.legend_handles:
+                _repaint(handle, mapping)
 
 
 def _key_length(handles, size):
