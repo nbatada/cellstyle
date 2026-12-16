@@ -309,3 +309,23 @@ def test_small_cluster_name_goes_with_its_own_points():
     assert len(set(pairs.values())) == 2
     cs.restyle(fig)
     assert not [line for line in fig.axes[0].lines if line.get_color() == "#777777"]
+
+
+def test_mark_named_only_by_figure_legend_still_follows_it():
+    fig, ax = plt.subplots()
+    a, b = ax.plot([0, 1], [0, 1])[0], ax.plot([0, 1], [1, 0])[0]
+    ax.legend([a], ["A"])
+    fig.legend([a, b], ["A", "B"], loc="lower left")
+    cs.restyle(fig)
+    handles = {t.get_text(): to_hex(h.get_color()) for h, t in zip(fig.legends[0].legend_handles, fig.legends[0].get_texts())}
+    assert handles == {"A": to_hex(a.get_color()), "B": to_hex(b.get_color())}
+
+
+def test_embedding_sizes_spread_over_collections_are_kept():
+    fig, ax = plt.subplots()
+    rng = np.random.default_rng(0)
+    for s in (10, 100):
+        ax.scatter(*rng.normal(size=(2, 30)), s=s)
+    ax.set(xlabel="UMAP1", ylabel="UMAP2")
+    cs.restyle(fig)
+    assert [c.get_sizes()[0] for c in ax.collections] == [10, 100]
