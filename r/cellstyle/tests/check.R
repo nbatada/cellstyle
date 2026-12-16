@@ -29,3 +29,10 @@ stopifnot(grepl("paired t-test", figure_caption(tested)))
 spread <- ggplot2::ggplot(data.frame(x = seq(0, 1, length.out = 300), y = stats::rnorm(300)), ggplot2::aes(x, y)) +
   ggplot2::geom_point() + ggplot2::annotate("text", x = .5, y = 3, label = "P = 0.03")
 stopifnot(identical(check_plot(spread)$status, "PARTIAL"))
+# A named colour equal to the project's hex value is no conflict.
+named <- data.frame(t = c("Blood", "Lung"), v = 1:2)
+stopifnot(!"THEME_COLOUR_CONFLICT" %in% codes(ggplot(named, aes(t, v, fill = t)) + geom_col() +
+                                               scale_fill_manual(values = c(Blood = "#d55e00", Lung = rgb(0, 114, 178, maxColorValue = 255)))))
+writeLines('{"colors": {"A": "#FF0000"}}', "cellstyle.json")
+stopifnot(!"THEME_COLOUR_CONFLICT" %in% codes(ggplot(data.frame(t = "A", v = 1), aes(t, v, fill = t)) + geom_col() +
+                                               scale_fill_manual(values = c(A = "red"))))

@@ -423,7 +423,8 @@ fit_to_size <- function(plot, size_mm, min_pt = 5) {
 .fit_point_sizes <- function(plot, size_mm) {
   built <- ggplot2::ggplot_build(plot)
   scale <- built$plot$scales$get_scales("size")
-  if (is.null(scale) || scale$is_discrete() || !is.null(plot$scales$get_scales("size"))) return(plot)
+  dots <- any(vapply(plot$layers, function(l) inherits(l$geom, "GeomPoint"), logical(1)))
+  if (!dots || is.null(scale) || scale$is_discrete() || !is.null(plot$scales$get_scales("size"))) return(plot)
   measured <- .panel_mm(plot, size_mm)
   params <- built$layout$panel_params[[1]]
   flip <- inherits(plot$coordinates, "CoordFlip")

@@ -29,8 +29,10 @@ check_plot <- function(plot, path = NULL) {
       shown <- !identical(.current_guide(plot, a), "none") && !identical(scale$guide, "none")
       if (shown && length(limits) > 8)
         warn("TOO_MANY_COLOURS", paste0("More than eight ", a, "s in one legend cannot be told apart reliably; label groups on the data or facet."))
-      drawn <- stats::setNames(toupper(scale$map(limits)), limits)
-      for (name in intersect(names(colours), limits)) if (!identical(drawn[[name]], toupper(colours[[name]])))
+      # Compared as RGB: "red" and "#FF0000" are one colour.
+      hex <- function(x) grDevices::rgb(t(grDevices::col2rgb(x)), maxColorValue = 255)
+      drawn <- stats::setNames(hex(scale$map(limits)), limits)
+      for (name in intersect(names(colours), limits)) if (!identical(drawn[[name]], hex(colours[[name]])))
         warn("THEME_COLOUR_CONFLICT", paste0('"', name, '" is drawn in ', drawn[[name]], " but cellstyle.json gives it ",
                                              colours[[name]], ". Call restyle(p), or use scale_", a, "_project()."))
     } else {

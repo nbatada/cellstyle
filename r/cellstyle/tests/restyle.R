@@ -255,3 +255,7 @@ if (requireNamespace("ggrepel", quietly = TRUE)) {
   silent <- restyle(ggplot(cells, aes(UMAP_1, UMAP_2, colour = type)) + geom_point(show.legend = FALSE))
   stopifnot(length(silent$layers) == 1L)
 }
+# Text sized by a value keeps its size scale: dot fitting is for points.
+worded <- restyle(ggplot(data.frame(x = 1:30, category = factor(1:30), gene = "G", score = 1:30), aes(x, category, label = gene, size = score)) +
+                    geom_text(), size_mm = c(60, 40))
+stopifnot(ggplot_build(worded)$plot$scales$get_scales("size")$palette(1) > 3)
