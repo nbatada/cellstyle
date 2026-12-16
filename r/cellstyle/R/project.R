@@ -31,8 +31,8 @@ scale_fill_project <- function(..., path = NULL) .project_scale(ggplot2::scale_f
 # Colours given to group names this session that cellstyle.json does not name, so a group keeps its colour in
 # every later figure. cellstyle.json colours always win and are never handed out again.
 .session <- new.env()
-.palette <- c("#0072B2", "#D55E00", "#009E73", "#E69F00", "#56B4E9", "#CC79A7", "#882255", "#44AA99",
-              "#332288", "#999933", "#AA4499", "#117733", "#E31A1C", "#6A3D9A", "#B15928", "#1F78B4",
+.palette <- c("#0072B2", "#D55E00", "#009E73", "#E69F00", "#56B4E9", "#CC79A7", "#882255", "#332288",
+              "#44AA99", "#999933", "#AA4499", "#117733", "#E31A1C", "#6A3D9A", "#B15928", "#1F78B4",
               "#33A02C", "#FF7F00", "#661100", "#6699CC", "#DDCC77", "#FB9A99", "#A6CEE3", "#CAB2D6")
 
 group_colours <- function(groups, path = NULL) {
@@ -83,7 +83,8 @@ group_colours <- function(groups, path = NULL) {
 # Restyle an existing ggplot in one call: the cellstyle look for a paper or a slide at its final size, the same
 # colour and order for each group in every figure (cellstyle.json first, then colours kept for the session),
 # and tick labels and legends fitted to that size. A colour scale the plot already sets is kept.
-restyle <- function(plot, target = c("paper", "slide"), size_mm = NULL, output = NULL, group_titles = FALSE, path = NULL) {
+restyle <- function(plot, target = c("paper", "slide"), size_mm = NULL, output = NULL, group_titles = FALSE, path = NULL,
+                    print_mm = NULL) {
   if (!inherits(plot, "ggplot")) stop("plot must be a ggplot.", call. = FALSE)
   target <- match.arg(target)
   # Seurat returns a single plot wrapped as a one-panel patchwork.
@@ -112,5 +113,5 @@ restyle <- function(plot, target = c("paper", "slide"), size_mm = NULL, output =
     if (!is.null(order)) plot <- plot + (if (aesthetic == "x") ggplot2::scale_x_discrete else ggplot2::scale_y_discrete)(
       limits = local({ fixed <- order; function(levels) c(intersect(fixed, levels), levels[is.na(levels)]) }))
   }
-  style_plot(plot, size_mm = size_mm, output = output, group_titles = group_titles, target = target)
+  style_plot(plot, size_mm = size_mm, output = output, group_titles = group_titles, target = target, print_mm = print_mm)
 }

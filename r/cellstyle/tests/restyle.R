@@ -111,3 +111,13 @@ if (requireNamespace("jsonlite", quietly = TRUE)) {
 }
 pts <- restyle(ggplot(data.frame(x = 1, y = 1, l = "a"), aes(x, y, label = l)) + geom_text(size = 8, size.unit = "pt"))
 stopifnot(inherits(pts$layers[[1]]$geom, "GeomText"), !inherits(pts$layers[[1]]$geom, "GeomTextRepel"))
+
+# print_mm: a canvas saved at 180 mm and printed at 90 mm gets text drawn twice as large.
+big <- restyle(ggplot(d, aes(g, n)) + geom_col(), size_mm = c(180, 120), print_mm = 90)
+stopifnot(calc_element("axis.title.x", theme_get() + big$theme)$size == 16)
+# A dot plot's colour bar and size legend go below, each on its own row, when that leaves a bigger panel.
+dots <- data.frame(g = rep(c("B cells", "CD14+ Monocytes", "CD4 T cells", "NK cells"), 3), gene = rep(c("LYZ", "CD3E", "NKG7"), each = 4),
+                   avg = runif(12), pct = runif(12, 0, 100))
+dotted <- restyle(ggplot(dots, aes(g, gene)) + geom_point(aes(size = pct, colour = avg)) +
+                  labs(colour = "scaled average expression", size = "% cells expressing gene"), size_mm = c(70, 60))
+stopifnot(identical(dotted$theme$legend.position, "bottom"), identical(dotted$theme$legend.box, "vertical"))
