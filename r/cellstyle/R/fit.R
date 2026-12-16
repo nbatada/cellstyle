@@ -424,8 +424,10 @@ fit_to_size <- function(plot, size_mm, min_pt = 5) {
     if (!is.null(plot$scales$get_scales(aesthetic))) next
     span <- diff(params[[a]]$continuous_range) / 1.1  # the range without ggplot2's default 5% each side
     add <- largest / 2 / extent[[a]] * span * 1.1
-    plot <- plot + (if (aesthetic == "x") ggplot2::scale_x_continuous else ggplot2::scale_y_continuous)(
-      expand = ggplot2::expansion(mult = .05, add = add))
+    # The inferred scale is copied, so a date, time or log axis keeps its transformation and labels.
+    widened <- built$plot$scales$get_scales(aesthetic)$clone()
+    widened$expand <- ggplot2::expansion(mult = .05, add = add)
+    plot <- plot + widened
   }
   plot
 }

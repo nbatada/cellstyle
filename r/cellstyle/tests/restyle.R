@@ -212,3 +212,13 @@ stopifnot(is.null(labels$colour) || identical(as.character(labels$colour), ""), 
           grepl("log10 adjusted P$", as.character(labels$size)))
 kept <- restyle(ggplot(data.frame(x = 1:2, y = 1:2, g = c("a", "b")), aes(x, y, colour = g)) + geom_point() + labs(colour = "Arm"))
 stopifnot(identical(as.character(ggplot_build(kept)$plot$labels$colour), "Arm"))
+# Dots sized by a value on a date axis keep the date axis.
+dated <- restyle(ggplot(data.frame(day = as.Date("2026-01-01") + 0:4, value = 1:5, n = 1:5), aes(day, value, size = n)) + geom_point())
+stopifnot(inherits(ggplot_build(dated)$layout$panel_scales_x[[1]], "ScaleContinuousDate"))
+# A two-column patchwork printed at half its width is drawn as large as one plot printed at half its width.
+if (requireNamespace("patchwork", quietly = TRUE)) {
+  one <- ggplot(data.frame(x = 1:3, y = 1:3), aes(x, y)) + geom_point()
+  pair <- restyle(patchwork::wrap_plots(one, one, ncol = 2), size_mm = c(180, 60), print_mm = 90)
+  alone <- restyle(one, size_mm = c(90, 60), print_mm = 45)
+  stopifnot(all.equal(pair$theme$axis.text$size %||% pair$theme$text$size, alone$theme$axis.text$size %||% alone$theme$text$size))
+}

@@ -178,7 +178,7 @@ restyle <- function(plot, target = c("paper", "slide"), size_mm = NULL, output =
   if (is.null(size_mm)) size_mm <- if (target == "slide") c(300, 150) else c(min(180, 90 * dims[2]), 60 * dims[1])
   cell <- as.numeric(size_mm) / rev(dims)
   one <- function(p) if (inherits(p, "ggplot") && !inherits(p, "spacer"))
-    restyle(p, target, cell, NULL, group_titles, path, print_mm) else p
+    restyle(p, target, cell, NULL, group_titles, path, if (!is.null(print_mm)) print_mm / rev(dims)[seq_along(print_mm)]) else p
   patches <- plot$patches
   patches$plots <- lapply(patches$plots, one)
   styled <- one(.unpatched(plot))
