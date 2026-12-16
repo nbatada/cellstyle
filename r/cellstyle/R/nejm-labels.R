@@ -138,7 +138,7 @@ direct_labels <- function(plot, max_series = 6) {
 
 # The x axis guide with group names and count rows beneath its tick labels.
 GuideAxisUnder <- ggplot2::ggproto("GuideAxisUnder", ggplot2::GuideAxis,
-  params = c(ggplot2::GuideAxis$params, list(groups = list(), counts = NULL, colours = NULL, under_title = NULL)),
+  params = c(ggplot2::GuideAxis$params, list(groups = list(), counts = NULL, colours = NULL, drawn = NULL, under_title = NULL)),
 
   draw = function(self, theme, position = NULL, direction = NULL, params = self$params) {
     axis <- ggplot2::ggproto_parent(ggplot2::GuideAxis, self)$draw(theme, position, direction, params)
@@ -197,7 +197,7 @@ GuideAxisUnder <- ggplot2::ggproto("GuideAxisUnder", ggplot2::GuideAxis,
         rows[[length(rows) + 1L]] <- grid::grobTree(
           if (any(!is.na(x))) grid::textGrob(shown, grid::unit(x, "npc"), top, vjust = 1, gp = gp),
           grid::textGrob(named, left, top, hjust = 1, vjust = 1,
-                         gp = grid::gpar(fontsize = element$size, fontfamily = element$family %||% "", col = params$colours[[named]] %||% "#000000")))
+                         gp = grid::gpar(fontsize = element$size, fontfamily = element$family %||% "", col = params$colours[[named]] %||% params$drawn[[named]] %||% "#000000")))
         sizes[[length(sizes) + 1L]] <- grid::unit((if (i == 1) 3 else 0) + 1.25 * element$size, "pt")
       }
     }
@@ -206,6 +206,16 @@ GuideAxisUnder <- ggplot2::ggproto("GuideAxisUnder", ggplot2::GuideAxis,
     else gtable::gtable_col("axis", rows, width = grid::unit(1, "npc"), heights = sizes)
   }
 )
+
+# Colours of the series that count rows are named after, read again by restyle so the names follow a new palette.
+.under_colours <- function(plot) {
+  if (!inherits(plot$guides$guides$x, "GuideAxisUnder")) return(plot)
+  built <- ggplot2::ggplot_build(plot)
+  scale <- built$plot$scales$get_scales("colour") %||% built$plot$scales$get_scales("fill")
+  guide <- .under_guide(plot, "x")
+  guide$params$drawn <- if (!is.null(scale) && scale$is_discrete()) as.list(stats::setNames(scale$map(scale$get_limits()), scale$get_limits()))
+  plot + ggplot2::guides(x = guide)
+}
 
 .under_guide <- function(plot, aesthetic) {
   old <- plot$guides$guides[[aesthetic]]
@@ -252,10 +262,7 @@ counts_under <- function(plot, counts, title = NULL, colours = NULL) {
          if (!ticks$discrete) " (set breaks= on the x scale)", call. = FALSE)
   if (!is.null(title)) counts <- rbind(stats::setNames(rep(NA, ncol(counts)), colnames(counts)), counts)
   if (!is.null(title)) rownames(counts)[1] <- title
-  # A row named like a series is written in its colour.
   built <- ggplot2::ggplot_build(plot)
-  scale <- built$plot$scales$get_scales("colour") %||% built$plot$scales$get_scales("fill")
-  drawn <- if (!is.null(scale) && scale$is_discrete()) stats::setNames(scale$map(scale$get_limits()), scale$get_limits()) else character()
   guide <- .under_guide(plot, "x")
   # Rows of earlier calls and this one line up by tick name.
   old <- guide$params$counts
@@ -266,11 +273,11 @@ counts_under <- function(plot, counts, title = NULL, colours = NULL) {
     out
   }
   guide$params$counts <- rbind(pad(old), pad(counts))
-  # Earlier rows keep their colours; this call's own colours win for its rows.
-  guide$params$colours <- utils::modifyList(as.list(drawn), utils::modifyList(guide$params$colours %||% list(), as.list(colours)))
+  # Given colours are kept (this call's win for its rows); a row named like a series takes the series' colour.
+  guide$params$colours <- utils::modifyList(guide$params$colours %||% list(), as.list(colours))
   # The axis title moves below the group names, above the counts.
   guide$params$under_title <- built$plot$labels$x %||% guide$params$under_title
-  plot <- plot + ggplot2::guides(x = guide) + ggplot2::labs(x = NULL)
+  plot <- .under_colours(plot + ggplot2::guides(x = guide) + ggplot2::labs(x = NULL))
   # Row names sit left of the panel: widen the left margin where the y axis leaves too little room.
   current <- grDevices::dev.cur()
   grDevices::pdf(NULL)

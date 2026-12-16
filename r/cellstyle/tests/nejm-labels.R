@@ -106,3 +106,13 @@ stopifnot(all(c("5", "50", "70") %in% texts(ggplotGrob(lg))))
 c1 <- counts_under(k, matrix(1:3, 1, dimnames = list("Arm A", c(0, 6, 12))), colours = c("Arm A" = "red"))
 c2 <- counts_under(c1, matrix(4:6, 1, dimnames = list("Arm B", c(0, 6, 12))))
 stopifnot(identical(c2$guides$guides$x$params$colours[["Arm A"]], "red"))
+
+# Row names take the colour of their series when drawn, so they follow restyle's palette; given colours stay.
+arms <- ggplot(data.frame(x = rep(c(0, 6, 12), 2), y = c(1, .8, .6, 1, .7, .5), arm = rep(c("Arm A", "Arm B"), each = 3)),
+               aes(x, y, colour = arm)) + geom_step() + scale_x_continuous(breaks = c(0, 6, 12))
+arms <- counts_under(arms, matrix(1:6, 2, dimnames = list(c("Arm A", "Arm B"), c(0, 6, 12))), colours = c("Arm B" = "#123456"))
+styled <- restyle(arms)
+shown <- ggplot_build(styled)$plot$scales$get_scales("colour")$map("Arm A")
+params <- styled$guides$guides$x$params
+stopifnot(identical(params$drawn[["Arm A"]], shown), identical(params$colours[["Arm B"]], "#123456"),
+          !identical(shown, ggplot_build(arms)$plot$scales$get_scales("colour")$map("Arm A")))

@@ -68,6 +68,9 @@ class _Under:
         y = Affine2D().translate(0, edge - renderer.points_to_pixels(points))
         if across is not None:
             return blended_transform_factory(across, y)
+        name = self.counts[row]
+        if getattr(name, "_cellstyle_series", None) is not None:
+            name.set_color(_colour(name._cellstyle_series))
         # Row names end left of every count and of the y tick labels.
         boxes = [t.get_window_extent(renderer) for t in self.numbers if t.get_text()]
         boxes += [t.label1.get_window_extent(renderer) for t in ax.yaxis._update_ticks() if t.label1.get_visible() and t.label1.get_text()]
@@ -103,6 +106,16 @@ def _positions(axis, keys):
             raise ValueError(f"not on the axis: {', '.join(map(str, missing))}; ticks are {', '.join(names)}")
         return [names[str(k)] for k in keys]
     return [float(k) for k in keys]
+
+
+def _colour(artist):
+    """The colour a series is drawn in: a line's, a point group's first face (else edge: hollow points), a bar stack's."""
+    if isinstance(artist, Line2D):
+        return artist.get_color()
+    if isinstance(artist, BarContainer):
+        return artist.patches[0].get_facecolor()
+    faces = [*to_rgba_array(artist.get_facecolor()), *to_rgba_array(artist.get_edgecolor())]
+    return faces[0] if faces else None
 
 
 def _size(ax):
@@ -158,14 +171,11 @@ def counts_under(ax, counts, *, title=None, colours=None):
         table.index = [title or "N"]
         title = None
     positions = _positions(ax.xaxis, list(table.columns))
-    # A row named like a series (a line, point group or bar stack) is written in its colour.
-    drawn = {a.get_label(): a.get_color() for a in ax.lines}
-    for a in ax.collections:  # hollow points have edge colours only
-        faces = [*to_rgba_array(a.get_facecolor()), *to_rgba_array(a.get_edgecolor())]
-        if faces:
-            drawn[a.get_label()] = faces[0]
-    drawn |= {c.get_label(): c.patches[0].get_facecolor() for c in ax.containers if isinstance(c, BarContainer) and len(c)}
-    colours = {**drawn, **(colours or {})}
+    # A row named like a series (a line, point group or bar stack) is written in its colour, read when drawn so it
+    # follows a later cs.restyle; explicit colours stay.
+    series = {a.get_label(): a for a in [*ax.lines, *ax.collections]}
+    series |= {c.get_label(): c for c in ax.containers if isinstance(c, BarContainer) and len(c)}
+    series = {name: a for name, a in series.items() if _colour(a) is not None and name not in (colours or {})}
     rows = ([(title, None)] if title else []) + list(table.iterrows())
     for name, values in rows:
         offset = len(under.counts)
@@ -173,6 +183,9 @@ def counts_under(ax, counts, *, title=None, colours=None):
             for x, value in zip(positions, values):
                 text = "" if pd.isna(value) else f"{value:,.0f}" if float(value).is_integer() else f"{value:,}"
                 under.numbers.append(ax.annotate(text, (x, 0), xycoords=under.below(offset, ax.transData), ha="center", va="top", fontsize=size, color="#000000", annotation_clip=False))
-        under.counts.append(ax.annotate(str(name), (0, 0), xycoords=under.below(offset, None), ha="right", va="top", fontsize=size, annotation_clip=False,
-                                        color=colours.get(name, "#000000") if values is not None else "#000000"))
+        text = ax.annotate(str(name), (0, 0), xycoords=under.below(offset, None), ha="right", va="top", fontsize=size, annotation_clip=False,
+                           color=(colours or {}).get(name, "#000000") if values is not None else "#000000")
+        if values is not None and name in series:
+            text._cellstyle_series = series[name]
+        under.counts.append(text)
     return ax

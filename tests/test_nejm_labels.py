@@ -146,3 +146,17 @@ def test_group_title_clear_on_first_draw_and_in_a_deep_copy():
     tick = wax.xaxis.get_ticklabels()[0].get_window_extent(renderer)
     count = next(t for t in wax.texts if t.get_text() == "10").get_window_extent(renderer)
     assert abs((tick.x0 + tick.x1) - (count.x0 + count.x1)) < 2
+
+
+def test_count_row_names_follow_series_recoloured_later():
+    from matplotlib.colors import to_hex
+    fig, ax = plt.subplots(figsize=(3, 2.5))
+    line, = ax.plot([0, 1, 2], [1, .8, .6], label="Arm A")
+    ax.plot([0, 1, 2], [1, .7, .5], label="Arm B")
+    ax.legend()
+    cs.counts_under(ax, pd.DataFrame({0: [10, 12], 1: [8, 9], 2: [5, 7]}, index=["Arm A", "Arm B"]), colours={"Arm B": "#123456"})
+    cs.restyle(fig)
+    line.set_color("#cc0000")
+    fig.canvas.draw()
+    names = {t.get_text(): to_hex(t.get_color()) for t in ax.texts}
+    assert names["Arm A"] == "#cc0000" and names["Arm B"] == "#123456"

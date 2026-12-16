@@ -55,6 +55,7 @@ style_plot <- function(plot, size_mm = NULL, output = NULL, group_titles = FALSE
   }
   if (fit) styled <- fit_to_size(.fit_data_text(styled, .role_size(base, .72), ggplot2::calc_element("legend.text", .full_theme(styled))$size),
                                   size_mm, if (target == "slide") 12 else 5 * k)
+  styled <- .under_colours(styled)
   attr(styled, "cellstyle_size_mm") <- size_mm
   if (!is.null(output)) {
     if (extension == "pdf" && !capabilities("cairo"))
