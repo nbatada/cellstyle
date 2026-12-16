@@ -75,12 +75,15 @@ def _anchor(ax, handle):
         # A level is named beside the last bar, level with its segment in the last bar that has it.
         low, high = sorted(ax.get_xlim())
         shown = [p for p in handle if np.isfinite([p.get_x(), p.get_width()]).all() and low <= p.get_x() + p.get_width() / 2 <= high]
-        bars = [p for p in shown if np.isfinite([p.get_y(), p.get_height()]).all() and p.get_height()]
+        bottom, top = sorted(ax.get_ylim())
+        # The visible part of each segment (a y-zoomed axis can hide some or all of it).
+        span = lambda p: (max(min(p.get_y(), p.get_y() + p.get_height()), bottom), min(max(p.get_y(), p.get_y() + p.get_height()), top))
+        bars = [p for p in shown if np.isfinite([p.get_y(), p.get_height()]).all() and p.get_height() and span(p)[0] < span(p)[1]]
         if not bars:
             return None
         bar, end = max(bars, key=lambda p: p.get_x()), max(p.get_x() + p.get_width() for p in shown)
         right = bar.get_x() + bar.get_width()
-        return ((right, bar.get_y() + bar.get_height() / 2), ax.transData, (2, None if right == end else end), bar.get_facecolor(), "beside")
+        return ((right, sum(span(bar)) / 2), ax.transData, (2, None if right == end else end), bar.get_facecolor(), "beside")
     return None
 
 

@@ -173,3 +173,18 @@ def test_bar_series_ending_in_nan_is_named_at_its_last_drawn_bar():
     fig.canvas.draw()
     name = next(t for t in ax.texts if t.get_text() == "A")
     assert np.isfinite(name.xy).all() and name.xy[1] == 1
+
+
+def test_stack_zoomed_vertically_keeps_legend_when_a_level_is_hidden():
+    fig, ax = plt.subplots(figsize=(3, 2.5))
+    ax.bar([0, 1], [10, 10], label="low")
+    ax.bar([0, 1], [10, 10], bottom=[10, 10], label="high")
+    ax.legend()
+    ax.set_ylim(0, 5)
+    cs.direct_labels(ax)
+    assert ax.get_legend() is not None
+    ax.set_ylim(0, 15)
+    cs.direct_labels(ax)
+    fig.canvas.draw()
+    high = next(t for t in ax.texts if t.get_text() == "high")
+    assert high.xy[1] == 12.5
