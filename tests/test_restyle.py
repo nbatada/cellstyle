@@ -350,3 +350,13 @@ def test_embedding_drawn_with_plot_is_restyled():
     ax.set(xlabel="UMAP1", ylabel="UMAP2")
     cs.restyle(fig)
     assert not ax.axison
+
+
+def test_black_group_colour_leaves_reference_lines_black():
+    fig, ax = plt.subplots()
+    for i, colour in enumerate(cs.OKABE_ITO[:8]):
+        ax.plot([0, 1], [i, i + 1], color=colour, label=f"G{i}")
+    ax.legend()
+    ref = ax.axhline(0, color="black")
+    cs.restyle(fig)
+    assert to_hex(ref.get_color()) == "#000000"

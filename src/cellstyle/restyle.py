@@ -149,7 +149,8 @@ def _recolour(figure):
     # The widest encodings first; a mark is repainted only by a mapping that covers all its colours.
     for axes, pairs in sorted(_encodings(figure), key=lambda e: -len(e[1])):
         names, drawn = [n for n, _ in pairs], [c for _, c in pairs]
-        if len(set(drawn)) != len(drawn) or len(set(names)) != len(names):
+        # A group drawn in black, white or grey cannot be told from edges and reference lines: leave it as drawn.
+        if len(set(drawn)) != len(drawn) or len(set(names)) != len(names) or any(_plain(c) for c in drawn):
             continue
         if not library_default(drawn):
             # A palette the plot chose wins over cellstyle.json, as in R: the panel keeps its colours.
