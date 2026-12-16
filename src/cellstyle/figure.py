@@ -171,17 +171,21 @@ def plot(data, x, y, *, hue=None, pair=None, palette=None, highlight=None, compa
     independent replicate (donor, mouse); one mean per unit is drawn and tested; unit="row": each row is one. fit: "linear" (R², P, n) or "dose-response" (EC50); corr: "spearman" or "pearson".
     cs.caption(ax.figure) returns the legend sentence for whatever was tested.
     """
-    from .project import EXPLICIT, INSIDE_PLOT
+    from .project import EXPLICIT, HIGHLIGHT, INSIDE_PLOT
     # Colours the caller chose are kept: the project theme does not repaint them, now or when the figure is restyled.
     token, inside = EXPLICIT.set(palette is not None or EXPLICIT.get()), INSIDE_PLOT.set(True)
+    context = HIGHLIGHT.set(highlight is not None or HIGHLIGHT.get())
     try:
         ax = _draw(data, x, y, hue=hue, pair=pair, palette=palette, highlight=highlight, compare=compare, unit=unit,
                    test=test, fit=fit, corr=corr, ax=ax, output=output, _vertical=_vertical)
     finally:
         EXPLICIT.reset(token)
         INSIDE_PLOT.reset(inside)
+        HIGHLIGHT.reset(context)
     if palette is not None:
         ax._cellstyle_explicit = True
+    if highlight is not None:
+        ax._cellstyle_highlight = True  # its grey is context, not a theme conflict
     return ax
 
 

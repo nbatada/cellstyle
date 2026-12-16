@@ -51,7 +51,11 @@ def _listed(values):
 
 
 def _per_row(data, unit):
-    return unit == "row" and "row" not in data.columns
+    """unit="row" always means every row is one replicate; a column named "row" would make it ambiguous."""
+    if unit == "row" and "row" in data.columns:
+        raise ValueError('unit="row" means every row is an independent replicate, but the data also has a column '
+                         'named "row". Rename that column to use it as the replicate, or drop it.')
+    return unit == "row"
 
 
 def compare(ax, data, x, y, *, pairs=True, unit=None, pair=None, test=None):
@@ -59,7 +63,7 @@ def compare(ax, data, x, y, *, pairs=True, unit=None, pair=None, test=None):
 
     pairs: True (every pair; above four pairs, each group against the first), a reference level, or a
     list of (a, b). unit: the column naming the independent replicate (donor, mouse, culture); the test
-    then uses one mean per unit; unit="row" states that every row is one. pair: the column matching
+    then uses one mean per unit; unit="row" states that every row is one (refused when a "row" column exists). pair: the column matching
     observations across groups (paired test). Without unit or pair nothing is tested: cellstyle cannot tell
     cells from donors. Naming the unit does not make a test right for the design (nested or repeated
     measures, very few replicates: with 3 against 3 an exact Mann-Whitney P cannot fall below 0.1).

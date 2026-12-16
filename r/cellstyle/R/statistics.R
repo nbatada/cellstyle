@@ -32,7 +32,11 @@ compare_groups <- function(plot, data, x, y, pairs = TRUE, unit = NULL, pair = N
             "of one donor are not independent, and cellstyle cannot tell from the data.", call. = FALSE)
     return(plot)
   }
-  per_row <- identical(unit, "row") && !"row" %in% names(data)
+  # unit = "row" always means every row is one replicate; a column named "row" would make it ambiguous.
+  if (identical(unit, "row") && "row" %in% names(data))
+    stop("unit = \"row\" means every row is an independent replicate, but the data also has a column named \"row\". ",
+         "Rename that column to use it as the replicate, or drop it.", call. = FALSE)
+  per_row <- identical(unit, "row")
   by <- if (!is.null(pair)) pair else if (per_row) NULL else unit
   # Matched measurements nested in fewer independent units: pair the unit means.
   if (!is.null(pair) && !is.null(unit) && !per_row && length(unique(data[[unit]])) < length(unique(data[[pair]]))) by <- unit

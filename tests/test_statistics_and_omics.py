@@ -1091,3 +1091,90 @@ def test_names_set_with_set_xticks_are_groups(response_theme):
     ax.set_xticks([0, 1], ["PR", "SD"])
     assert sum(d["code"] == "THEME_COLOUR_CONFLICT" for d in cs.check(fig)["diagnostics"]) == 2
     plt.close(fig)
+
+
+@pytest.fixture
+def ab_theme(tmp_path, monkeypatch):
+    (tmp_path / "cellstyle.json").write_text(json.dumps({"colors": {"A": "#009e73", "B": "#cc79a7"}}))
+    monkeypatch.chdir(tmp_path)
+
+
+def test_restyle_leaves_a_group_whose_boxes_cannot_follow_its_line(ab_theme):
+    sns = pytest.importorskip("seaborn")
+    fig, ax = plt.subplots()
+    sns.boxplot(x=["x"] * 4 + ["y"] * 4, y=[1, 4, 2, 3, 3, 6, 4, 5], hue=["A"] * 8, palette={"A": "#112233"},
+                saturation=1, legend=True, ax=ax)
+    ax.plot([0, 1], [2.5, 4.5], color="#112233", label="A")
+    with pytest.warns(UserWarning, match="cs.restyle left A"):
+        cs.restyle(fig)
+    assert matplotlib.colors.to_hex(ax.lines[-1].get_color()) == "#112233"
+    assert matplotlib.colors.to_hex(ax.get_legend().legend_handles[0].get_facecolor()) == "#112233"
+    assert cs.check(fig)["status"] == "WARN"
+    plt.close(fig)
+
+
+@pytest.mark.parametrize("symbol", ["#bdbdbd", "none"])
+def test_grey_or_hollow_legend_symbols_are_conflicts_outside_highlight(ab_theme, symbol):
+    fig, ax = plt.subplots()
+    ax.scatter([1, 2], [1, 2], color="#009e73", label="A")
+    ax.legend().legend_handles[0].set_facecolor(symbol)
+    assert cs.check(fig)["status"] == "WARN"
+    plt.close(fig)
+    fig, ax = plt.subplots()
+    bars = ax.bar(["x", "y", "z"], [1, 2, 3], color="#009e73", label="A")
+    bars.patches[1].set_facecolor("#bdbdbd")
+    ax.legend()
+    assert cs.check(fig)["status"] == "WARN"
+    plt.close(fig)
+
+
+@pytest.mark.parametrize("groups", [["x", "y"], ["0", "1"]])
+@pytest.mark.parametrize("saturation", [1, .75])
+def test_unnamed_dodged_theme_colours_are_unverified(ab_theme, groups, saturation):
+    sns = pytest.importorskip("seaborn")
+    data = pd.DataFrame({"g": np.tile(groups, 20), "arm": np.repeat(["A", "B"], 20),
+                         "y": np.random.default_rng(0).normal(size=40)})
+    fig, ax = plt.subplots()
+    sns.boxplot(data=data, x="g", y="y", hue="arm", palette=cs.project()["colors"], saturation=saturation,
+                legend=False, ax=ax)
+    ax.patches[0].set_facecolor("black")
+    report = cs.check(fig)
+    assert report["status"] == "PARTIAL" and {c["label"] for c in report["unverified_colours"]} == {"A", "B"}
+    plt.close(fig)
+
+
+def test_shared_legend_keeps_an_explicit_palette(ab_theme):
+    rng = np.random.default_rng(0)
+    palette = {"A": "#1f77b4", "B": "#ff7f0e"}
+    fig, (explicit, other) = plt.subplots(1, 2)
+    cs.plot(pd.DataFrame({"arm": np.repeat(["A", "B"], 8), "y": rng.normal(size=16)}), "arm", "y", palette=palette, ax=explicit)
+    for name, colour in palette.items():
+        other.scatter(rng.normal(size=3), rng.normal(size=3), color=colour, label=name)
+    fig.legend([matplotlib.patches.Patch(color=c) for c in palette.values()], list(palette))
+    with pytest.warns(UserWarning, match="cs.restyle left"):
+        cs.restyle(fig)
+    hexes = matplotlib.colors.to_hex
+    assert [hexes(c.get_facecolor()[0]) for c in other.collections] == list(palette.values())
+    assert [hexes(h.get_facecolor()) for h in fig.legends[0].legend_handles] == list(palette.values())
+    plt.close(fig)
+
+
+def test_restyle_names_bars_by_the_tick_under_them(ab_theme):
+    fig, ax = plt.subplots()
+    ax.bar([1, 0], [2, 1], color=["#cc79a7", "#009e73"])
+    ax.set_xticks([0, 1], ["A", "B"])
+    assert cs.check(fig)["status"] == "PASS"
+    cs.restyle(fig)
+    assert cs.check(fig)["status"] == "PASS"
+    assert [matplotlib.colors.to_hex(p.get_facecolor()) for p in ax.patches] == ["#cc79a7", "#009e73"]
+    plt.close(fig)
+
+
+def test_unit_row_is_refused_when_a_row_column_exists():
+    data = pd.DataFrame({"arm": ["A"] * 6 + ["B"] * 6, "y": [1, 2, 4, 6, 8, 9, 2, 5, 4, 10, 9, 13.]})
+    ax = cs.plot(data, "arm", "y", compare=True, unit="row")
+    assert list(ax.cellstyle_stats[["n_a", "n_b"]].iloc[0]) == [6, 6]
+    plt.close(ax.figure)
+    with pytest.raises(ValueError, match='column named "row"'):
+        cs.plot(data.assign(row=[1, 1, 2, 2, 3, 3] * 2), "arm", "y", compare=True, unit="row")
+    plt.close("all")

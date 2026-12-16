@@ -100,3 +100,12 @@ local({
   p <- pca_plot(m, scale = TRUE)
   stopifnot(!"z" %in% rownames(attr(p, "cellstyle_pca")$loadings), all(is.finite(attr(p, "cellstyle_pca")$loadings)))
 })
+
+# unit = "row" always means every row; a column named "row" makes it ambiguous and is refused.
+rows <- data.frame(arm = rep(c("A", "B"), each = 6), y = c(1, 2, 4, 6, 8, 9, 2, 5, 4, 10, 9, 13))
+by_row <- compare_groups(replicate_distribution(rows, "arm", "y"), rows, "arm", "y", unit = "row")
+stopifnot(all(attr(by_row, "cellstyle_stats")$n_a == 6L))
+rows$row <- rep(c(1, 1, 2, 2, 3, 3), 2)
+clash <- tryCatch(compare_groups(replicate_distribution(rows, "arm", "y"), rows, "arm", "y", unit = "row"),
+                  error = function(e) conditionMessage(e))
+stopifnot(is.character(clash), grepl("column named", clash))
