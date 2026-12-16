@@ -68,7 +68,7 @@ stopifnot(identical(group_colours(c("G1", "G2M", "S")), first[c("G1", "G2M", "S"
 long <- data.frame(x = factor(paste("CD4+/CD45RA+/CD25- naive T cell population", 1:10)), y = 1:10)
 f <- restyle(ggplot(long, aes(x, y)) + geom_col(), size_mm = c(90, 60))
 shown <- ggplot_build(f)$layout$panel_params[[1]]$x$get_labels()
-stopifnot(all(grepl("…$", shown)), calc_element("axis.text.x.bottom", theme_get() + f$theme)$angle %in% c(45, 90))
+stopifnot(all(endsWith(shown, "\u2026")), calc_element("axis.text.x.bottom", theme_get() + f$theme)$angle %in% c(45, 90))
 
 # Names are written as the scale labels them.
 named <- direct_labels(ggplot(lines, aes(x, y, colour = arm)) + geom_line() +
@@ -86,6 +86,10 @@ stopifnot(z$x[z$label == "y"] < z$xend[z$label == "y"])
 # A zoomed plot keeps its legend: names beside the data would need the panel unclipped.
 zoomed <- direct_labels(ggplot(lines, aes(x, y, colour = arm)) + geom_line() + coord_cartesian(xlim = c(1, 2)))
 stopifnot(length(zoomed$layers) == 1L, !identical(zoomed$coordinates$clip, "off"))
+# So does a flipped plot, which still draws.
+flipped <- direct_labels(ggplot(lines, aes(x, y, colour = arm)) + geom_line() + coord_flip())
+stopifnot(length(flipped$layers) == 1L)
+invisible(ggplotGrob(flipped))
 
 # A second call keeps the axis title the first one moved into the guide.
 twice <- counts_under(k, c("0" = 1, "6" = 2, "12" = 3), title = "Events")
