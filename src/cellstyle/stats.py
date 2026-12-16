@@ -78,14 +78,16 @@ def compare(ax, data, x, y, *, pairs=True, unit=None, pair=None, test=None):
                       UserWarning, stacklevel=2)
         return None
     per_row = _per_row(data, unit)
-    if pair is None and not per_row and test in (None, "paired-t", "wilcoxon") and \
-            (data.dropna(subset=[y]).groupby(unit, observed=True)[x].nunique() > 1).any():
+    # Matching is judged on the groups being compared: donors shared by other groups do not pair these.
+    asked = data[data[x].isin({level for ab in pairs for level in ab})] if isinstance(pairs, list) else data
+    shared = pair is None and not per_row and (asked.dropna(subset=[y]).groupby(unit, observed=True)[x].nunique() > 1).any()
+    if pair is None and shared and test in (None, "paired-t", "wilcoxon"):
         # The same donor in several groups (blood and lung of each patient): the groups are matched, not independent.
         pair = unit
         if test is None:
             warnings.warn(f"The same {unit} appears in several groups of {x}: tested as paired (one mean per {unit} "
                           "and group). Pass test= to choose the paired test.", UserWarning, stacklevel=2)
-    elif pair is None and not per_row and (data.dropna(subset=[y]).groupby(unit, observed=True)[x].nunique() > 1).any():
+    elif pair is None and shared:
         warnings.warn(f"The same {unit} appears in several groups of {x}, but test={test!r} treats the groups as "
                       "independent; a paired test (pair=) fits matched samples.", UserWarning, stacklevel=2)
     test = test or ("paired-t" if pair is not None else "welch")

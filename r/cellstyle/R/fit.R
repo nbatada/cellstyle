@@ -290,7 +290,9 @@
   shown <- as.character(scale$get_labels(groups))
   at <- do.call(rbind, lapply(seq_along(groups), function(k) {
     own <- data[data$colour == colours[k], c("x", "y")]
-    if (nrow(own)) data.frame(x = stats::median(own$x), y = stats::median(own$y), label = shown[k])
+    # Built coordinates are on the transformed scale (scale_x_reverse); the new layer takes data values.
+    if (nrow(own)) data.frame(x = .data_scale(built$layout$panel_scales_x[[1]], stats::median(own$x)),
+                              y = .data_scale(built$layout$panel_scales_y[[1]], stats::median(own$y)), label = shown[k])
   }))
   if (is.null(at) || nrow(at) != length(groups)) return(plot)
   plot + ggrepel::geom_text_repel(ggplot2::aes(.data$x, .data$y, label = .data$label), data = at, inherit.aes = FALSE,

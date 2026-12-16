@@ -109,3 +109,14 @@ rows$row <- rep(c(1, 1, 2, 2, 3, 3), 2)
 clash <- tryCatch(compare_groups(replicate_distribution(rows, "arm", "y"), rows, "arm", "y", unit = "row"),
                   error = function(e) conditionMessage(e))
 stopifnot(is.character(clash), grepl("column named", clash))
+# Donors shared by other groups do not pair the groups compared.
+local({
+  set.seed(3)
+  d <- data.frame(group = rep(c("A", "B", "C", "D"), each = 5),
+                  donor = c(paste0("s", 1:5), paste0("s", 1:5), paste0("c", 1:5), paste0("d", 1:5)), value = stats::rnorm(20))
+  p <- ggplot2::ggplot(d, ggplot2::aes(group, value)) + ggplot2::geom_point()
+  said <- character()
+  out <- withCallingHandlers(compare_groups(p, d, "group", "value", pairs = list(c("C", "D")), unit = "donor"),
+                             warning = function(w) { said <<- c(said, conditionMessage(w)); invokeRestart("muffleWarning") })
+  stopifnot(!any(grepl("paired", said)), nrow(attr(out, "cellstyle_stats")) == 1L)
+})

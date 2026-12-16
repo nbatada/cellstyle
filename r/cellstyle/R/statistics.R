@@ -35,7 +35,9 @@ compare_groups <- function(plot, data, x, y, pairs = TRUE, unit = NULL, pair = N
          "Rename that column to use it as the replicate, or drop it.", call. = FALSE)
   per_row <- identical(unit, "row")
   # The same donor in several groups (blood and lung of each patient): the groups are matched, not independent.
-  shared <- is.null(pair) && !per_row && any(tapply(as.character(data[[x]])[!is.na(data[[y]])], data[[unit]][!is.na(data[[y]])],
+  # Matching is judged on the groups being compared: donors shared by other groups do not pair these.
+  asked <- !is.na(data[[y]]) & (if (is.list(pairs)) as.character(data[[x]]) %in% unlist(pairs) else TRUE)
+  shared <- is.null(pair) && !per_row && any(tapply(as.character(data[[x]])[asked], data[[unit]][asked],
                                                     function(g) length(unique(g))) > 1, na.rm = TRUE)
   if (shared && (is.null(test) || test %in% c("paired-t", "wilcoxon"))) {
     pair <- unit

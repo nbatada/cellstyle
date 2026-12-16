@@ -231,3 +231,9 @@ if (requireNamespace("ggrepel", quietly = TRUE)) {
                           scale_colour_discrete(labels = c(B = "B cells", T = "T cells")))
   stopifnot(identical(sort(relabelled$layers[[2]]$data$label), c("B cells", "T cells")))
 }
+# Names on a reversed embedding sit on their points.
+if (requireNamespace("ggrepel", quietly = TRUE)) {
+  reversed <- restyle(ggplot(cells, aes(UMAP_1, UMAP_2, colour = type)) + geom_point() + scale_x_reverse())
+  at_b <- reversed$layers[[2]]$data
+  stopifnot(abs(at_b$x[at_b$label == "B"] - stats::median(cells$UMAP_1[cells$type == "B"])) < .5)
+}

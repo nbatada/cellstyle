@@ -155,3 +155,16 @@ def test_a_colour_first_kept_for_the_session_is_saved_by_a_later_saving_call(tmp
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         cs.group_colours(["B"])
+
+
+def test_donors_shared_by_other_groups_do_not_pair_the_groups_compared():
+    rng = np.random.default_rng(3)
+    rows = [("A", f"s{i}") for i in range(5)] + [("B", f"s{i}") for i in range(5)] + \
+           [("C", f"c{i}") for i in range(5)] + [("D", f"d{i}") for i in range(5)]
+    data = pd.DataFrame(rows, columns=["group", "donor"]).assign(value=rng.normal(size=20))
+    fig, ax = plt.subplots()
+    ax.scatter(data.group, data.value)
+    with warnings.catch_warnings(record=True) as said:
+        warnings.simplefilter("always")
+        table = cs.compare(ax, data, "group", "value", unit="donor", pairs=[("C", "D")])
+    assert not any("paired" in str(w.message) for w in said) and len(table) == 1 and table["test"].iloc[0] == "Welch's t-test"
