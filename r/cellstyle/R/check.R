@@ -56,7 +56,9 @@ check_plot <- function(plot, path = NULL) {
   }
   texts <- unlist(lapply(seq_along(plot$layers), function(i) if (grepl("Text|Label", geoms[i])) as.character(built$data[[i]]$label)))
   if (is.null(attr(plot, "cellstyle_stats")) && any(grepl(.p_text, texts, perl = TRUE))) {
-    many <- any(geoms == "GeomViolin") || any(vapply(which(geoms == "GeomPoint"), function(i) {
+    # Points are counted per group only on an axis of group names; a numeric x has no groups to count.
+    grouped <- built$layout$panel_scales_x[[1]]$is_discrete()
+    many <- any(geoms == "GeomViolin") || grouped && any(vapply(which(geoms == "GeomPoint"), function(i) {
       d <- built$data[[i]]
       nrow(d) && max(table(round(d$x))) > 100
     }, logical(1)))

@@ -25,3 +25,7 @@ said <- tryCatch(compare_groups(ggplot(donors, aes(t, v)) + geom_point(), donors
 stopifnot(grepl("tested as paired", said))
 tested <- suppressWarnings(compare_groups(ggplot(donors, aes(t, v)) + geom_point(), donors, "t", "v", unit = "d"))
 stopifnot(grepl("paired t-test", figure_caption(tested)))
+# Many points along a numeric x are not groups of cells.
+spread <- ggplot2::ggplot(data.frame(x = seq(0, 1, length.out = 300), y = stats::rnorm(300)), ggplot2::aes(x, y)) +
+  ggplot2::geom_point() + ggplot2::annotate("text", x = .5, y = 3, label = "P = 0.03")
+stopifnot(identical(check_plot(spread)$status, "PARTIAL"))
