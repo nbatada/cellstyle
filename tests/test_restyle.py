@@ -223,3 +223,24 @@ def test_embedding_sizes_that_encode_a_value_are_kept():
     ax.set(xlabel="UMAP1", ylabel="UMAP2")
     cs.restyle(fig)
     assert np.allclose(ax.collections[0].get_sizes(), sizes)
+
+
+def test_hue_legend_with_axis_names_is_kept_when_it_encodes_something_else():
+    sns = pytest.importorskip("seaborn")
+    data = pd.DataFrame({"source": ["A", "A", "B", "B"], "target": ["A", "B", "A", "B"], "n": [1, 2, 3, 4]})
+    fig, ax = plt.subplots()
+    sns.barplot(data, x="source", y="n", hue="target", ax=ax)
+    cs.restyle(fig)
+    assert ax.get_legend() is not None or fig.legends
+
+
+def test_scatter_edges_follow_their_own_face():
+    theme.group_colours(["B", "A"])
+    fig, ax = plt.subplots()
+    for name, colour in zip(("A", "B"), cs.OKABE_ITO):
+        ax.scatter([0, 1], [0, 1], color=colour, label=name)
+    ax.legend()
+    cs.restyle(fig)
+    wanted = cs.group_colours(["A", "B"])
+    for points, name in zip(ax.collections, ("A", "B")):
+        assert to_hex(points.get_facecolor()[0]) == to_hex(points.get_edgecolor()[0]) == wanted[name]

@@ -100,9 +100,12 @@ def _repaint(artist, mapping):
         return
     if getattr(artist, "get_array", lambda: None)() is not None:
         return
-    for get, set_ in (("get_facecolor", "set_facecolor"), ("get_edgecolor", "set_edgecolor")):
-        if hasattr(artist, get) and len(to_rgba_array(getattr(artist, get)())):
-            swapped = _swap(getattr(artist, get)(), mapping)
+    # Read faces and edges before setting either: edges drawn as 'face' follow the face colour.
+    parts = [(set_, getattr(artist, get)()) for get, set_ in (("get_facecolor", "set_facecolor"), ("get_edgecolor", "set_edgecolor"))
+             if hasattr(artist, get)]
+    for set_, colours in parts:
+        if len(to_rgba_array(colours)):
+            swapped = _swap(colours, mapping)
             getattr(artist, set_)(swapped if len(swapped) > 1 else swapped[0])
 
 
@@ -219,8 +222,11 @@ def _redundant_legends(figure):
     for ax in figure.axes:
         legend = ax.get_legend()
         if legend is not None:
-            labels = {t.get_text() for t in legend.get_texts()}
-            if any(labels == {name for name, _ in _names(axis)} for axis in (ax.xaxis, ax.yaxis)):
+            # Only when the marks at each tick are drawn in that name's legend colour alone.
+            keys = {t.get_text(): _hex(_look(h)) for h, t in zip(legend.legend_handles, legend.get_texts())}
+            drawn = {name: {c for c in colours if not _plain(c)} for name, colours in _at_ticks(ax).items()}
+            if any(set(keys) == {name for name, _ in _names(axis)} for axis in (ax.xaxis, ax.yaxis)) \
+                    and all(drawn.get(name) == {colour} for name, colour in keys.items()):
                 legend.remove()
 
 
