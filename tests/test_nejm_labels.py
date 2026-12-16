@@ -162,3 +162,14 @@ def test_count_row_names_follow_series_recoloured_later():
     fig.canvas.draw()
     names = {t.get_text(): to_hex(t.get_color()) for t in ax.texts}
     assert names["Arm A"] == "#cc0000" and names["Arm B"] == "#123456"
+
+
+def test_bar_series_ending_in_nan_is_named_at_its_last_drawn_bar():
+    fig, ax = plt.subplots(figsize=(3, 2.5))
+    ax.bar([0, 1, 2], [1, 2, np.nan], label="A")
+    ax.bar([0, 1, 2], [1, 1, 1], bottom=[1, 2, 0], label="B")
+    ax.legend()
+    cs.direct_labels(ax)
+    fig.canvas.draw()
+    name = next(t for t in ax.texts if t.get_text() == "A")
+    assert np.isfinite(name.xy).all() and name.xy[1] == 1

@@ -74,8 +74,8 @@ def _anchor(ax, handle):
     if isinstance(handle, BarContainer) and handle.orientation == "vertical" and len(handle):
         # A level is named beside the last bar, level with its segment in the last bar that has it.
         low, high = sorted(ax.get_xlim())
-        shown = [p for p in handle if low <= p.get_x() + p.get_width() / 2 <= high]
-        bars = [p for p in shown if p.get_height()]
+        shown = [p for p in handle if np.isfinite([p.get_x(), p.get_width()]).all() and low <= p.get_x() + p.get_width() / 2 <= high]
+        bars = [p for p in shown if np.isfinite([p.get_y(), p.get_height()]).all() and p.get_height()]
         if not bars:
             return None
         bar, end = max(bars, key=lambda p: p.get_x()), max(p.get_x() + p.get_width() for p in shown)

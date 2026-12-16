@@ -116,3 +116,9 @@ shown <- ggplot_build(styled)$plot$scales$get_scales("colour")$map("Arm A")
 params <- styled$guides$guides$x$params
 stopifnot(identical(params$drawn[["Arm A"]], shown), identical(params$colours[["Arm B"]], "#123456"),
           !identical(shown, ggplot_build(arms)$plot$scales$get_scales("colour")$map("Arm A")))
+
+# A title given by the x scale moves under the axis and is not drawn twice.
+scaled <- ggplot(data.frame(t = c(0, 6, 12), s = c(1, .8, .6)), aes(t, s)) + geom_step() + scale_x_continuous("Months", breaks = c(0, 6, 12))
+scaled <- counts_under(scaled, c("0" = 10, "6" = 8, "12" = 5))
+shown <- texts(ggplotGrob(scaled))
+stopifnot(sum(shown == "Months") == 1L, !"t" %in% shown)

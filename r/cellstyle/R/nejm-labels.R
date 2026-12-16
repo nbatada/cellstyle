@@ -276,7 +276,16 @@ counts_under <- function(plot, counts, title = NULL, colours = NULL) {
   # Given colours are kept (this call's win for its rows); a row named like a series takes the series' colour.
   guide$params$colours <- utils::modifyList(guide$params$colours %||% list(), as.list(colours))
   # The axis title moves below the group names, above the counts.
-  guide$params$under_title <- built$plot$labels$x %||% guide$params$under_title
+  # The title, given by the scale or by labs, moves into the guide and is no longer drawn on its own.
+  scale <- plot$scales$get_scales("x")
+  named <- !is.null(scale) && !inherits(scale$name, "waiver")
+  guide$params$under_title <- (if (named) scale$name else built$plot$labels$x) %||% guide$params$under_title
+  if (named) {
+    plot$scales <- plot$scales$clone()
+    i <- which(vapply(plot$scales$scales, function(s) "x" %in% s$aesthetics, logical(1)))[1]
+    plot$scales$scales[[i]] <- scale$clone()
+    plot$scales$scales[[i]]$name <- NULL
+  }
   plot <- .under_colours(plot + ggplot2::guides(x = guide) + ggplot2::labs(x = NULL))
   # Row names sit left of the panel: widen the left margin where the y axis leaves too little room.
   current <- grDevices::dev.cur()
