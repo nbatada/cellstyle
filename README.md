@@ -86,11 +86,15 @@ figure gives a value the same colour and order, whoever (or whichever agent) dra
 
 - **Same colour for a group in every figure.** Groups drawn in a library's default colours take their
   `cellstyle.json` colour, else the colour the group got earlier in the session (`cs.group_colours`), else the next
-  free one, so a cell type is the same colour on the UMAP and on the violin. A palette you chose is kept.
+  free one, so a cell type is the same colour on the UMAP and on the violin. A palette you chose is kept, even for
+  groups `cellstyle.json` names (`cs.check` then reports the mismatch).
 - **Fitted at the final size.** Tick labels rotate only where they collide; a legend outside a single panel goes at the
-  side or below, whichever leaves the larger panel (below, each key gets its own row); a legend repeating an axis is
-  dropped; UMAP and tSNE axes lose their numbers; names written on an embedding are set at annotation size and moved
-  apart; Scanpy's hand-laid figures (dot plots, violins, panel grids) are fitted to the canvas.
+  side or below, whichever leaves the larger panel (below, on one line if it fits, else one row per key); a legend
+  repeating an axis is dropped; Scanpy's hand-laid figures (dot plots, violins, panel grids) are fitted to the canvas.
+- **Quiet guides.** Legend text at annotation size (6 pt), numeric scales cut to three steps, colour bars at most
+  15 x 1.5 mm: a legend never draws the eye.
+- **Embeddings** (UMAP, tSNE): no axes, points sized so clusters read as filled shapes, names written on the data in
+  bold at annotation size with a white halo, moved apart where they collide.
 - `target="slide"`: 18 pt text and heavier lines on a 300 x 150 mm slide.
 - `print_mm=`: for a canvas saved large and shrunk later (`size_mm=(203, 152), print_mm=90`), text and axis lines are
   drawn larger so they print at 8 pt and 0.8 pt.

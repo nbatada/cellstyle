@@ -122,9 +122,14 @@ def group_colours(groups):
     used = {colour.lower() for colour in known.values()}
     free = [colour.lower() for colour in PALETTE if colour.lower() not in used]
     if len(free) < len(new):
+        # Past the list: hues spaced by the golden angle, never one already given out.
         from colorsys import hls_to_rgb
-        hues = np.linspace(0, 1, len(new) - len(free), endpoint=False)
-        free += [to_hex(hls_to_rgb(hue, .45, .75)) for hue in hues]
+        step = len(_session)
+        while len(free) < len(new):
+            colour = to_hex(hls_to_rgb(step * .618034 % 1, .45, .75))
+            step += 1
+            if colour not in used and colour not in free:
+                free.append(colour)
     _session.update(zip(new, free))
     known.update(zip(new, free))
     return {group: known[group] for group in groups}
@@ -135,7 +140,8 @@ def _library_palettes():
     them at saturation .75)."""
     from colorsys import hls_to_rgb, rgb_to_hls
     import matplotlib as mpl
-    palettes = [mpl.colormaps[name].colors for name in ("tab10", "tab20")]
+    from .colors import OKABE_ITO
+    palettes = [mpl.colormaps[name].colors for name in ("tab10", "tab20")] + [OKABE_ITO, PALETTE]
     palettes.append(mpl.rcParamsDefault["axes.prop_cycle"].by_key()["color"])
     try:
         from seaborn.palettes import SEABORN_PALETTES
@@ -155,8 +161,8 @@ def _library_palettes():
 
 
 def library_default(colours):
-    """True when these colours, in drawing order, are the first colours of a library's default palette: nobody
-    chose them, so cellstyle may give the groups their project colours."""
+    """True when these colours, in drawing order, are the first colours of a library's (or cellstyle's) default
+    palette: nobody chose them, so cellstyle may give the groups their project colours."""
     colours = [to_hex(colour) for colour in colours]
     return bool(colours) and any(palette[:len(colours)] == colours for palette in _library_palettes())
 

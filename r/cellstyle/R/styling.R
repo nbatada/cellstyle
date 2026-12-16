@@ -9,7 +9,7 @@
 #'   shrink crowded labels to no less than 5 pt (paper), move or wrap a legend that does not fit.
 #' @return The styled ggplot, with planned physical size in cellstyle_size_mm.
 #' @export
-style_plot <- function(plot, size_mm = NULL, output = NULL, group_titles = FALSE, target = c("paper", "slide"), fit = TRUE) {
+style_plot <- function(plot, size_mm = NULL, output = NULL, group_titles = FALSE, target = c("paper", "slide"), fit = TRUE, print_mm = NULL) {
   if (!inherits(plot, "ggplot")) stop("plot must be a ggplot.", call. = FALSE)
   if (inherits(plot, "patchwork")) stop("style_plot requires one native ggplot; style patchwork panels separately.", call. = FALSE)
   if (is.null(size_mm)) size_mm <- attr(plot, "cellstyle_size_mm")
@@ -39,7 +39,13 @@ style_plot <- function(plot, size_mm = NULL, output = NULL, group_titles = FALSE
     if (file.exists(output)) stop("output already exists; choose a new path.", call. = FALSE)
     if (extension == "svg") .require_optional("svglite")
   }
-  styled <- plot + theme_cellstyle(if (target == "slide") "presentation" else "manuscript") + attr(plot, "cellstyle_theme")
+  # A canvas saved large and shrunk to print_mm wide: text and axis lines are drawn size / print_mm times larger,
+  # so they print at 8 pt and 0.8 pt. Marks are left as drawn for the canvas.
+  k <- if (is.null(print_mm) || target == "slide") 1 else size_mm[[1]] / print_mm
+  base <- if (target == "slide") 18 else 8 * k
+  styled <- plot + theme_cellstyle(if (target == "slide") "presentation" else "manuscript", base_size = base) + attr(plot, "cellstyle_theme")
+  if (k != 1) styled <- styled + ggplot2::theme(axis.line = ggplot2::element_line(linewidth = .8 * k / ggplot2::.pt),
+                                               axis.ticks = ggplot2::element_line(linewidth = .8 * k / ggplot2::.pt))
   if (!group_titles) {
     layout <- ggplot2::ggplot_build(plot)$layout
     named <- c(layout$panel_scales_x[[1]]$is_discrete(), layout$panel_scales_y[[1]]$is_discrete())
@@ -47,10 +53,8 @@ style_plot <- function(plot, size_mm = NULL, output = NULL, group_titles = FALSE
     if (named[[1]]) styled <- styled + ggplot2::theme(axis.title.x = ggplot2::element_blank())
     if (named[[2]]) styled <- styled + ggplot2::theme(axis.title.y = ggplot2::element_blank())
   }
-  if (fit) {
-    base <- if (target == "slide") 18 else 8
-    styled <- fit_to_size(.fit_data_text(styled, .role_size(base, .72), .role_size(base, .8)), size_mm, if (target == "slide") 12 else 5)
-  }
+  if (fit) styled <- fit_to_size(.fit_data_text(styled, .role_size(base, .72), ggplot2::calc_element("legend.text", .full_theme(styled))$size),
+                                  size_mm, if (target == "slide") 12 else 5 * k)
   attr(styled, "cellstyle_size_mm") <- size_mm
   if (!is.null(output)) {
     if (extension == "pdf" && !capabilities("cairo"))
