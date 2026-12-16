@@ -244,3 +244,9 @@ if (requireNamespace("ggrepel", quietly = TRUE)) {
                       scale_colour_discrete(breaks = c("A", "B"), labels = c("T cells", "B cells")))
   stopifnot(length(subset$layers) == 1L)
 }
+# A cell with a missing coordinate does not lose its group's name.
+if (requireNamespace("ggrepel", quietly = TRUE)) {
+  gap <- cells; gap$UMAP_1[1] <- NA
+  holed <- suppressWarnings(restyle(ggplot(gap, aes(UMAP_1, UMAP_2, colour = type)) + geom_point()))
+  stopifnot(all(is.finite(holed$layers[[2]]$data$x)))
+}

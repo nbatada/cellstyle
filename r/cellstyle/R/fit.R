@@ -292,7 +292,7 @@
   # The names the legend shows (a scale may relabel cluster "0" as "T cells").
   shown <- as.character(scale$get_labels(groups))
   at <- do.call(rbind, lapply(seq_along(groups), function(k) {
-    own <- data[data$colour == colours[k], c("x", "y")]
+    own <- data[data$colour %in% colours[k] & is.finite(data$x) & is.finite(data$y), c("x", "y")]
     # Built coordinates are on the transformed scale (scale_x_reverse); the new layer takes data values.
     if (nrow(own)) data.frame(x = .data_scale(built$layout$panel_scales_x[[1]], stats::median(own$x)),
                               y = .data_scale(built$layout$panel_scales_y[[1]], stats::median(own$y)), label = shown[k])
@@ -367,7 +367,12 @@
   own <- plot$scales$get_scales(a)
   if (inherits(own$breaks, "waiver") && is.null(own$n.breaks)) {
     own <- own$clone()
-    own$n.breaks <- 3
+    # At most three numbers: n.breaks is only a hint, and some ranges still give four or five.
+    own$breaks <- function(limits) {
+      b <- pretty(limits, 2)
+      b <- b[b >= min(limits) & b <= max(limits)]
+      if (length(b) > 3L) b[c(1L, ceiling(length(b) / 2), length(b))] else b
+    }
     plot$scales <- plot$scales$clone()
     plot$scales$scales[[which(vapply(plot$scales$scales, function(s) a %in% s$aesthetics, logical(1)))]] <- own
   }
