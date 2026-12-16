@@ -82,3 +82,7 @@ stopifnot(identical(ends$x[ends$label == "a"], 2L) || ends$x[ends$label == "a"] 
 zero <- direct_labels(ggplot(data.frame(arm = c("A", "A", "B", "B"), level = c("x", "y", "x", "y"), n = c(3, 2, 5, 0)), aes(arm, n, fill = level)) + geom_col())
 z <- zero$layers[[2]]$data
 stopifnot(z$x[z$label == "y"] < z$xend[z$label == "y"])
+
+# A zoomed plot keeps its legend: names beside the data would need the panel unclipped.
+zoomed <- direct_labels(ggplot(lines, aes(x, y, colour = arm)) + geom_line() + coord_cartesian(xlim = c(1, 2)))
+stopifnot(length(zoomed$layers) == 1L, !identical(zoomed$coordinates$clip, "off"))

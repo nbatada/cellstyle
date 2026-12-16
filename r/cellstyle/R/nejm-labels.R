@@ -99,6 +99,10 @@ direct_labels <- function(plot, max_series = 6) {
     size <- text$size / ggplot2::.pt
     range <- diff(built$layout$panel_params[[1]]$x.range)
     beside <- anchors[anchors$where == "beside", , drop = FALSE]
+    # Names beside the data draw outside the panel, which needs clipping off: a zoomed plot (coord limits) keeps
+    # its legend so data outside the window stays clipped.
+    zoomed <- !is.null(plot$coordinates$limits$x) || !is.null(plot$coordinates$limits$y)
+    if (nrow(beside) && zoomed) next
     on <- anchors[anchors$where == "on", , drop = FALSE]
     style <- list(inherit.aes = FALSE, size = size, fontface = "bold", segment.colour = .leader, segment.size = .5 / ggplot2::.pt,
                   box.padding = .1, point.padding = 0, seed = 1, show.legend = FALSE, max.overlaps = Inf)
