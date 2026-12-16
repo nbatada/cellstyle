@@ -48,7 +48,7 @@ scale_fill_positive <- function(...) ggplot2::scale_fill_gradientn(colours = .bl
 scale_colour_marker <- function(...) ggplot2::scale_colour_gradientn(colours = .marker, ...)
 scale_fill_marker <- function(...) ggplot2::scale_fill_gradientn(colours = .marker, ...)
 
-# One hierarchy, as in Python: title 1.1, axis labels 1, tick labels .85, legend .8, annotations .72 of the base,
+# One hierarchy, as in Python: title 1.1, axis labels 1, tick labels .85, legend .7, annotations .72 of the base,
 # rounded to half points.
 .role_size <- function(base, ratio) round(base * ratio * 2) / 2
 
@@ -69,8 +69,8 @@ theme_cellstyle <- function(mode = "review", base_size = NULL, base_family = "sa
       text = ggplot2::element_text(colour = "#000000"),
       axis.title = if (sized) ggplot2::element_text(size = base_size) else ggplot2::element_text(),
       axis.text = if (sized) ggplot2::element_text(size = .role_size(base_size, .85)) else ggplot2::element_text(),
-      legend.text = if (sized) ggplot2::element_text(size = .role_size(base_size, .8)) else ggplot2::element_text(),
-      legend.title = if (sized) ggplot2::element_text(size = .role_size(base_size, .8)) else ggplot2::element_text(),
+      legend.text = if (sized) ggplot2::element_text(size = .role_size(base_size, .7)) else ggplot2::element_text(),
+      legend.title = if (sized) ggplot2::element_text(size = .role_size(base_size, .7)) else ggplot2::element_text(),
       plot.title = if (sized) ggplot2::element_text(size = .role_size(base_size, 1.1)) else ggplot2::element_text(),
       legend.key = ggplot2::element_rect(fill = "white", colour = NA),
       legend.key.size = if (sized) grid::unit(base_size * 1.1, "pt") else NULL,

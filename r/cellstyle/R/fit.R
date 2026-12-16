@@ -5,9 +5,12 @@
 .text_mm <- function(labels, element, what = c("width", "height")) {
   what <- match.arg(what)
   gp <- grid::gpar(fontsize = element$size, fontfamily = element$family %||% "", fontface = element$face %||% "plain")
-  grobs <- lapply(as.character(labels), function(label) grid::textGrob(label, gp = gp))
-  vapply(grobs, function(g) if (what == "width") grid::convertWidth(grid::grobWidth(g), "mm", TRUE)
-         else grid::convertHeight(grid::unit(element$size * (element$lineheight %||% .9), "points"), "mm", TRUE), numeric(1))
+  labels <- as.character(labels)
+  if (what == "height") {
+    lines <- lengths(strsplit(labels, "\n", fixed = TRUE)) + grepl("\n$", labels)
+    return(grid::convertHeight(grid::unit(pmax(lines, 1L) * element$size * (element$lineheight %||% .9), "points"), "mm", TRUE))
+  }
+  vapply(labels, function(label) grid::convertWidth(grid::grobWidth(grid::textGrob(label, gp = gp)), "mm", TRUE), numeric(1), USE.NAMES = FALSE)
 }
 
 .panel_mm <- function(plot, size_mm) {
@@ -123,39 +126,27 @@
     if (is.null(grob) || inherits(grob, "zeroGrob")) return(c(0, 0))
     c(grid::convertWidth(grid::grobWidth(grob), "mm", TRUE), grid::convertHeight(grid::grobHeight(grob), "mm", TRUE))
   }
-  side <- plot
+  side <- .compact_colourbars(plot, "vertical")
   height <- box(side, "right")[2]
   if (!height) return(plot)
-  # Try the legend at the side (wrapped into columns to fit the height) and below; keep the side unless below
-  # leaves a panel more than 15% larger. Below, as in Python: each legend on its own row, its title wrapped to
-  # the width of its names, discrete keys in rows that fit the width.
+  # Legends are never the focus: small text, short thin colour bars, and below the panel all legends share
+  # one row with their titles beside them. The side is kept unless below leaves a panel more than 15% larger.
   if (height > size_mm[[2]]) for (a in aesthetics) side <- .legend_guide(side, a, ncol = ceiling(height / (size_mm[[2]] * .95)), nrow = NULL)
-  built <- ggplot2::ggplot_build(plot)
-  below <- plot + ggplot2::theme(legend.position = "bottom", legend.box = "vertical", legend.box.just = "left", legend.location = "plot",
-                                 legend.spacing.y = grid::unit(1, "mm"))
-  for (a in names(built$plot$labels)) {
-    scale <- built$plot$scales$get_scales(a)
-    title <- built$plot$labels[[a]]
-    if (is.null(scale) || !is.character(title) || length(title) != 1L || !nzchar(title)) next
-    keys <- tryCatch(as.character(scale$get_labels()), error = function(e) character())
-    wrapped <- paste(strwrap(title, max(10, nchar(keys), na.rm = TRUE)), collapse = "\n")
-    if (!identical(wrapped, title)) below <- below + do.call(ggplot2::labs, stats::setNames(list(wrapped), a))
-  }
+  below <- .compact_colourbars(plot + ggplot2::theme(legend.position = "bottom", legend.box = "horizontal",
+                                                     legend.location = "plot", legend.spacing.x = grid::unit(3, "mm")), "horizontal")
   for (a in aesthetics) below <- .legend_guide(below, a, nrow = 1L, ncol = NULL)
-  # A colour bar laid flat gets room for its numbers.
-  for (a in c("colour", "fill")) {
-    scale <- built$plot$scales$get_scales(a)
-    if (is.null(scale) || scale$is_discrete() || !is.null(.current_guide(plot, a)) && !identical(.current_guide(plot, a), "colourbar")) next
-    text <- ggplot2::calc_element("legend.text", .full_theme(plot))
-    labels <- stats::na.omit(as.character(scale$get_labels()))
-    long <- min(size_mm[[1]] * .5, sum(.text_mm(labels, list(size = text$size, family = text$family, face = text$face))) * 1.3 + 2)
-    below <- below + do.call(ggplot2::guides, stats::setNames(list(ggplot2::guide_colourbar(
-      theme = ggplot2::theme(legend.key.width = grid::unit(long, "mm")))), a))
-  }
   width <- box(below, "bottom")[1]
-  if (width > size_mm[[1]] * .95) for (a in aesthetics) {
-    n <- length(stats::na.omit(built$plot$scales$get_scales(a)$get_breaks()))
-    below <- .legend_guide(below, a, nrow = ceiling(n / max(1, floor(n * size_mm[[1]] * .9 / width))), ncol = NULL)
+  # Too wide with titles beside the keys: titles go above them first, keeping one row.
+  if (width > size_mm[[1]] * .95) {
+    below <- below + ggplot2::theme(legend.title.position = "top")
+    width <- box(below, "bottom")[1]
+  }
+  if (width > size_mm[[1]] * .95) {
+    built <- ggplot2::ggplot_build(plot)
+    for (a in aesthetics) {
+      n <- length(stats::na.omit(built$plot$scales$get_scales(a)$get_breaks()))
+      below <- .legend_guide(below, a, nrow = ceiling(n / max(1, floor(n * size_mm[[1]] * .9 / width))), ncol = NULL)
+    }
   }
   area <- function(plot) prod(pmax(.panel_mm(plot, size_mm)$panel, 0))
   if (area(below) > 1.15 * area(side)) below else side
@@ -164,37 +155,121 @@
 # Text drawn in the data (cluster names on a UMAP) at ggplot2's 11 pt default is set to the annotation size,
 # and moved apart where names collide (ggrepel, when installed). A size the plot sets is kept.
 .fit_data_text <- function(plot, size_pt) {
+  embedding <- .is_embedding(plot)
   for (i in seq_along(plot$layers)) {
     layer <- plot$layers[[i]]
+    if (embedding && inherits(layer$geom, "GeomTextRepel")) {
+      plot$layers[[i]] <- .haloed(layer, names(c(as.list(plot$mapping), as.list(layer$mapping))))
+      next
+    }
     if (!inherits(layer$geom, "GeomText") || inherits(layer$geom, "GeomTextRepel")) next
     # Sizes here are in mm; a layer sized in other units is left as it is.
     if (!(layer$geom_params$size.unit %||% "mm") %in% c("mm", 1L)) next
     mapped <- names(if (isTRUE(layer$inherit.aes)) c(as.list(plot$mapping), as.list(layer$mapping)) else layer$mapping)
-    size <- layer$aes_params$size %||% if (!"size" %in% mapped) size_pt / ggplot2::.pt
+    size <- layer$aes_params$size %||% if (!"size" %in% mapped) size_pt * (if (embedding) .87 else 1) / ggplot2::.pt
     movable <- !is.null(layer$mapping$label) && all(names(layer$aes_params) %in% c("size", "colour", "family", "fontface")) &&
       inherits(layer$stat, "StatIdentity") && !isTRUE(layer$geom_params$check_overlap) &&
       (inherits(layer$position, "PositionIdentity") ||
        (inherits(layer$position, "PositionNudge") && !any(c(layer$position$x, layer$position$y) != 0)))
     if (movable && requireNamespace("ggrepel", quietly = TRUE)) {
       fixed <- c(layer$aes_params, list(size = size))
+      # Names on an embedding: bold with a thin white halo, so they read over the points without being large.
+      if (embedding) fixed <- c(utils::modifyList(fixed, list(fontface = fixed$fontface %||% "bold")), list(bg.colour = "white", bg.r = .12))
       plot$layers[[i]] <- do.call(ggrepel::geom_text_repel, c(list(mapping = layer$mapping, data = layer$data,
         inherit.aes = layer$inherit.aes, show.legend = layer$show.legend, min.segment.length = Inf, box.padding = .1, max.overlaps = Inf,
         seed = 1, parse = isTRUE(layer$geom_params$parse)), Filter(Negate(is.null), fixed)))
     } else if (!is.null(size)) {
-      plot$layers[[i]] <- ggplot2::ggproto(NULL, layer)
-      plot$layers[[i]]$aes_params$size <- size
+      plot$layers[[i]] <- .resized(layer, size)
     }
   }
   plot
 }
 
-# UMAP, tSNE and similar embeddings have no meaningful coordinates: axis numbers and ticks are dropped,
-# the axis names stay.
-.embedding_axes <- function(plot) {
+# A copy of a layer with a new fixed size; ggproto finds the parent by name in the calling frame, so the copy is
+# made here, where that name never changes.
+.resized <- function(layer, size) {
+  copy <- ggplot2::ggproto(NULL, layer)
+  copy$aes_params$size <- size
+  copy
+}
+
+# Names already repelled (Seurat's LabelClusters) on an embedding get the same bold face and white halo.
+.haloed <- function(layer, mapped) {
+  copy <- ggplot2::ggproto(NULL, layer)
+  extra <- list(fontface = "bold", bg.colour = "white", bg.r = .12)
+  extra <- extra[setdiff(names(extra), c(names(layer$aes_params), mapped))]
+  copy$aes_params <- c(layer$aes_params, extra)
+  copy
+}
+
+.is_embedding <- function(plot) {
   labels <- ggplot2::ggplot_build(plot)$plot$labels
   titles <- c(labels$x %||% "", labels$y %||% "")
-  if (all(grepl("^(umap|tsne|t-sne|phate|fdl|draw_graph|diffmap|dc)[ _.-]?[12]$", tolower(gsub("\\s", "", titles)))))
-    plot <- plot + ggplot2::theme(axis.text = ggplot2::element_blank(), axis.ticks = ggplot2::element_blank())
+  all(grepl("^(umap|tsne|t-sne|phate|fdl|draw_graph|diffmap|dc)[ _.-]?[12]$", tolower(gsub("\\s", "", titles))))
+}
+
+# UMAP, tSNE and similar embeddings have no meaningful coordinates: the axes add no information and are dropped,
+# as is a colour legend when names drawn on the data already name every colour.
+# Points too fine to fill a cluster are enlarged so neighbouring cells touch.
+.embedding_axes <- function(plot, size_mm) {
+  if (!.is_embedding(plot)) return(plot)
+  built <- ggplot2::ggplot_build(plot)
+  named <- unlist(lapply(seq_along(plot$layers), function(i) if (inherits(plot$layers[[i]]$geom, c("GeomText", "GeomTextRepel", "GeomLabel", "GeomLabelRepel"))) as.character(built$data[[i]]$label)))
+  for (a in c("colour", "fill")) {
+    scale <- built$plot$scales$get_scales(a)
+    if (!is.null(scale) && scale$is_discrete() && !identical(.current_guide(plot, a), "none") && length(named) &&
+        all(stats::na.omit(scale$get_limits()) %in% named)) plot <- plot + do.call(ggplot2::guides, stats::setNames(list("none"), a))
+  }
+  plot <- plot + ggplot2::theme(axis.text = ggplot2::element_blank(), axis.ticks = ggplot2::element_blank(),
+                                axis.line = ggplot2::element_blank(), axis.title = ggplot2::element_blank())
+  built <- ggplot2::ggplot_build(plot)
+  area <- prod(pmax(.panel_mm(plot, size_mm)$panel, 1))
+  for (i in seq_along(plot$layers)) {
+    layer <- plot$layers[[i]]
+    if (!inherits(layer$geom, "GeomPoint") || "size" %in% names(built$plot$layers[[i]]$computed_mapping)) next
+    n <- nrow(built$data[[i]])
+    size <- layer$aes_params$size %||% 1.5
+    fill <- min(.8, max(.2, .45 * sqrt(area / max(n, 1))))
+    if (size < fill) {
+      plot$layers[[i]] <- .resized(layer, fill)
+    }
+  }
+  plot
+}
+
+# Colour bars as small as a legend key row: about 12 x 1.5 mm at 8 pt, with three numbers. A guide or breaks
+# the plot sets itself are kept.
+.compact_colourbars <- function(plot, direction) {
+  scale_by <- ggplot2::calc_element("legend.text", .full_theme(plot))$size / 5.5
+  built <- ggplot2::ggplot_build(plot)
+  for (a in c("colour", "fill", "size")) {
+    scale <- built$plot$scales$get_scales(a)
+    guide <- .current_guide(plot, a)
+    if (a == "size") {
+      if (!is.null(scale) && !scale$is_discrete()) plot <- .three_breaks(plot, a, ggplot2::scale_size_continuous)
+      next
+    }
+    if (is.null(scale) || scale$is_discrete() || !(is.null(guide) || identical(guide, "colourbar"))) next
+    long <- grid::unit(12 * scale_by, "mm")
+    thin <- grid::unit(1.5 * scale_by, "mm")
+    sizes <- if (direction == "horizontal") list(legend.key.width = long, legend.key.height = thin)
+             else list(legend.key.width = thin, legend.key.height = long)
+    plot <- plot + do.call(ggplot2::guides, stats::setNames(list(ggplot2::guide_colourbar(
+      direction = direction, theme = do.call(ggplot2::theme, sizes))), a))
+    plot <- .three_breaks(plot, a, if (a == "colour") ggplot2::scale_colour_continuous else ggplot2::scale_fill_continuous)
+  }
+  plot
+}
+
+.three_breaks <- function(plot, a, default) {
+  if (is.null(plot$scales$get_scales(a))) plot <- plot + default()
+  own <- plot$scales$get_scales(a)
+  if (inherits(own$breaks, "waiver") && is.null(own$n.breaks)) {
+    own <- own$clone()
+    own$n.breaks <- 3
+    plot$scales <- plot$scales$clone()
+    plot$scales$scales[[which(vapply(plot$scales$scales, function(s) a %in% s$aesthetics, logical(1)))]] <- own
+  }
   plot
 }
 
@@ -222,7 +297,7 @@ fit_to_size <- function(plot, size_mm, min_pt = 5) {
   current <- grDevices::dev.cur()
   grDevices::pdf(NULL, width = size_mm[[1]] / 25.4, height = size_mm[[2]] / 25.4)
   on.exit({ grDevices::dev.off(); if (current > 1) grDevices::dev.set(current) })
-  plot <- .embedding_axes(plot)
+  plot <- .embedding_axes(plot, size_mm)
   plot <- .fit_legend(plot, size_mm)
   plot <- .fit_axis(plot, size_mm, "x", min_pt)
   plot <- .fit_axis(plot, size_mm, "y", min_pt)
