@@ -1,0 +1,172 @@
+# Fit a plot to its final size: tick labels rotate only where neighbours collide and shrink (to 5 pt) only
+# where rotation is not enough; a legend too wide for the side goes below, one too tall wraps into columns,
+# and small points get readable legend keys. Measured on the gtable ggplot2 would draw at size_mm.
+
+.text_mm <- function(labels, element, what = c("width", "height")) {
+  what <- match.arg(what)
+  gp <- grid::gpar(fontsize = element$size, fontfamily = element$family %||% "", fontface = element$face %||% "plain")
+  grobs <- lapply(as.character(labels), function(label) grid::textGrob(label, gp = gp))
+  vapply(grobs, function(g) if (what == "width") grid::convertWidth(grid::grobWidth(g), "mm", TRUE)
+         else grid::convertHeight(grid::unit(element$size * (element$lineheight %||% .9), "points"), "mm", TRUE), numeric(1))
+}
+
+.panel_mm <- function(plot, size_mm) {
+  gt <- ggplot2::ggplotGrob(plot)
+  panels <- gt$layout[grepl("^panel", gt$layout$name), , drop = FALSE]
+  free <- c(size_mm[[1]] - sum(grid::convertWidth(gt$widths, "mm", TRUE)),
+            size_mm[[2]] - sum(grid::convertHeight(gt$heights, "mm", TRUE)))
+  panel <- free / c(length(unique(panels$l)), length(unique(panels$t)))
+  ratio <- plot$coordinates$ratio %||% ggplot2::calc_element("aspect.ratio", .full_theme(plot))
+  if (is.numeric(ratio) && length(ratio) == 1L && !is.na(ratio)) panel <- c(min(panel[1], panel[2] / ratio), min(panel[2], panel[1] * ratio))
+  list(panel = panel, gtable = gt)
+}
+
+.full_theme <- function(plot) ggplot2::theme_get() + plot$theme
+
+# Smallest gap between neighbouring tick labels, in mm, for labels of the given extents (widths or heights).
+.tick_gap <- function(params, extents, length_mm) {
+  positions <- params$break_positions()
+  keep <- !is.na(positions) & !is.na(params$get_labels())
+  if (sum(keep) < 2L) return(Inf)
+  positions <- positions[keep] * length_mm
+  extents <- extents[keep]
+  o <- order(positions)
+  min(diff(positions[o]) - (extents[o][-1] + extents[o][-length(o)]) / 2)
+}
+
+.fit_axis <- function(plot, size_mm, axis, min_pt) {
+  measured <- .panel_mm(plot, size_mm)
+  built <- ggplot2::ggplot_build(plot)
+  name <- if (axis == "x") "axis.text.x.bottom" else "axis.text.y.left"
+  element <- ggplot2::calc_element(name, .full_theme(plot))
+  if (is.null(element) || !is.numeric(tryCatch(element$size, error = function(e) NULL))) return(plot)
+  element <- list(size = element$size, family = element$family, face = element$face, lineheight = element$lineheight)
+  length_mm <- measured$panel[if (axis == "x") 1 else 2]
+  gap <- function(element, rotated = FALSE) min(vapply(built$layout$panel_params, function(params) {
+    params <- params[[axis]]
+    if (is.null(params) || is.null(params$get_labels)) return(Inf)
+    labels <- params$get_labels()
+    extent <- if (axis == "x" && !rotated) .text_mm(labels, element) else .text_mm(labels, element, "height")
+    if (rotated) extent <- extent / sin(rotated * pi / 180)
+    .tick_gap(params, extent, length_mm)
+  }, numeric(1)))
+  space <- .5
+  if (gap(element) >= space) return(plot)
+  set <- function(plot, ...) plot + do.call(ggplot2::theme, stats::setNames(list(ggplot2::element_text(...)), name))
+  if (axis == "x") {
+    for (angle in c(45, 90)) if (gap(element, angle) >= space)
+      return(set(plot, angle = angle, hjust = 1, vjust = if (angle == 90) .5 else 1))
+  }
+  angle <- if (axis == "x") 90 else 0
+  size <- element$size
+  while (size > min_pt && gap(utils::modifyList(element, list(size = size)), angle) < space) size <- size - .5
+  if (gap(utils::modifyList(element, list(size = size)), angle) < space)
+    warning(axis, " tick labels overlap at ", size_mm[[1]], " x ", size_mm[[2]], " mm even at ", size,
+            " pt: give the figure more room or show fewer ", axis, " labels.", call. = FALSE)
+  if (axis == "x") set(plot, size = size, angle = 90, hjust = 1, vjust = .5) else set(plot, size = size)
+}
+
+.legend_guide <- function(plot, aesthetic, ...) {
+  old <- plot$guides$guides[[aesthetic]]
+  if (identical(old, "none") || (inherits(old, "Guide") && !inherits(old, "GuideLegend"))) return(plot)
+  params <- if (inherits(old, "GuideLegend")) old$params else list()
+  args <- utils::modifyList(params[intersect(names(params), c("title", "override.aes", "reverse", "nrow", "ncol", "order"))], list(...))
+  plot + do.call(ggplot2::guides, stats::setNames(list(do.call(ggplot2::guide_legend, args)), aesthetic))
+}
+
+.legend_aesthetics <- function(plot) {
+  built <- ggplot2::ggplot_build(plot)
+  Filter(function(a) {
+    scale <- built$plot$scales$get_scales(a)
+    !is.null(scale) && scale$is_discrete() && !identical(plot$guides$guides[[a]], "none")
+  }, c("colour", "fill", "shape"))
+}
+
+# A colour or fill that repeats what the x or y axis already names is not given a legend.
+.redundant_legends <- function(plot) {
+  label <- function(mapping, a) if (is.null(mapping[[a]])) NULL else rlang::as_label(mapping[[a]])
+  for (a in c("colour", "fill")) {
+    mappings <- c(list(plot$mapping), lapply(plot$layers, function(l) if (isTRUE(l$inherit.aes)) utils::modifyList(as.list(plot$mapping), as.list(l$mapping)) else l$mapping))
+    mapped <- Filter(function(m) !is.null(m[[a]]), mappings)
+    if (length(mapped) && all(vapply(mapped, function(m) {
+      colour <- label(m, a)
+      identical(colour, label(m, "x")) || identical(colour, label(m, "y"))
+    }, logical(1)))) plot <- plot + do.call(ggplot2::guides, stats::setNames(list("none"), a))
+  }
+  plot
+}
+
+.fit_legend <- function(plot, size_mm) {
+  position <- ggplot2::calc_element("legend.position", .full_theme(plot))
+  if (is.null(plot$guides$guides$colour) && is.null(plot$guides$guides$fill)) plot <- .redundant_legends(plot)
+  aesthetics <- .legend_aesthetics(plot)
+  if (!length(aesthetics) || !identical(position, "right")) return(plot)
+  # Points drawn small (UMAPs, swarms) get legend keys large enough to read the colour.
+  small <- any(vapply(plot$layers, function(l) inherits(l$geom, "GeomPoint") && isTRUE((l$aes_params$size %||% 1.5) < 1.5), logical(1)))
+  if (small && "colour" %in% aesthetics) {
+    keys <- plot$guides$guides$colour
+    override <- if (inherits(keys, "GuideLegend")) keys$params$override.aes else list()
+    plot <- .legend_guide(plot, "colour", override.aes = utils::modifyList(list(size = 2, alpha = 1), as.list(override)))
+  }
+  box <- function(plot, where) {
+    gt <- .panel_mm(plot, size_mm)$gtable
+    grob <- gt$grobs[[match(paste0("guide-box-", where), gt$layout$name)]]
+    if (is.null(grob) || inherits(grob, "zeroGrob")) return(c(0, 0))
+    c(grid::convertWidth(grid::grobWidth(grob), "mm", TRUE), grid::convertHeight(grid::grobHeight(grob), "mm", TRUE))
+  }
+  # Try the legend at the side (wrapped into columns to fit the height) and below (wrapped into rows to fit
+  # the width); keep whichever leaves the larger panel, preferring the side.
+  breaks <- function(plot, a) length(stats::na.omit(ggplot2::ggplot_build(plot)$plot$scales$get_scales(a)$get_breaks()))
+  side <- plot
+  height <- box(side, "right")[2]
+  if (height > size_mm[[2]]) for (a in aesthetics) side <- .legend_guide(side, a, ncol = ceiling(height / (size_mm[[2]] * .95)), nrow = NULL)
+  below <- plot + ggplot2::theme(legend.position = "bottom")
+  for (a in aesthetics) below <- .legend_guide(below, a, nrow = 1L, ncol = NULL)
+  width <- box(below, "bottom")[1]
+  if (width > size_mm[[1]] * .95) for (a in aesthetics) {
+    n <- breaks(below, a)
+    below <- .legend_guide(below, a, nrow = ceiling(n / max(1, floor(n * size_mm[[1]] * .9 / width))), ncol = NULL)
+  }
+  area <- function(plot) prod(pmax(.panel_mm(plot, size_mm)$panel, 0))
+  if (area(below) > 1.15 * area(side)) below else side
+}
+
+# Text drawn in the data (cluster names on a UMAP) at ggplot2's 11 pt default is set to the annotation size,
+# and moved apart where names collide (ggrepel, when installed). A size the plot sets is kept.
+.fit_data_text <- function(plot, size_pt) {
+  for (i in seq_along(plot$layers)) {
+    layer <- plot$layers[[i]]
+    if (!inherits(layer$geom, "GeomText") || inherits(layer$geom, "GeomTextRepel")) next
+    size <- layer$aes_params$size %||% (size_pt / ggplot2::.pt)
+    movable <- !is.null(layer$mapping$label) && all(names(layer$aes_params) %in% c("size", "colour", "family", "fontface")) &&
+      (inherits(layer$position, "PositionIdentity") ||
+       (inherits(layer$position, "PositionNudge") && !any(c(layer$position$x, layer$position$y) != 0)))
+    if (movable && requireNamespace("ggrepel", quietly = TRUE)) {
+      replaced <- ggrepel::geom_text_repel(mapping = layer$mapping, data = layer$data, inherit.aes = layer$inherit.aes,
+                                           show.legend = layer$show.legend, size = size, colour = layer$aes_params$colour %||% "#000000", min.segment.length = Inf,
+                                           box.padding = .1, seed = 1)
+      plot$layers[[i]] <- replaced
+    } else plot$layers[[i]]$aes_params$size <- size
+  }
+  plot
+}
+
+# UMAP, tSNE and similar embeddings have no meaningful coordinates: axis numbers and ticks are dropped,
+# the axis names stay.
+.embedding_axes <- function(plot) {
+  labels <- ggplot2::ggplot_build(plot)$plot$labels
+  titles <- c(labels$x %||% "", labels$y %||% "")
+  if (all(grepl("^(umap|tsne|t-sne|phate|fdl|draw_graph|diffmap|dc)[ _.-]?[12]$", tolower(gsub("\\s", "", titles)))))
+    plot <- plot + ggplot2::theme(axis.text = ggplot2::element_blank(), axis.ticks = ggplot2::element_blank())
+  plot
+}
+
+fit_to_size <- function(plot, size_mm, min_pt = 5) {
+  current <- grDevices::dev.cur()
+  grDevices::pdf(NULL, width = size_mm[[1]] / 25.4, height = size_mm[[2]] / 25.4)
+  on.exit({ grDevices::dev.off(); if (current > 1) grDevices::dev.set(current) })
+  plot <- .embedding_axes(plot)
+  plot <- .fit_legend(plot, size_mm)
+  plot <- .fit_axis(plot, size_mm, "x", min_pt)
+  .fit_axis(plot, size_mm, "y", min_pt)
+}

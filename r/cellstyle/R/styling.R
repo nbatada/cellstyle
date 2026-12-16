@@ -4,12 +4,17 @@
 #' @param output Optional new PDF, SVG or PNG path.
 #' @param group_titles Keep the title of an axis whose ticks are names (cell types, arms, gene sets).
 #'   FALSE hides it: the names say what the axis shows. Numeric axes always keep their title.
+#' @param target "paper" (8 pt, 90 x 60 mm) or "slide" (18 pt, 300 x 150 mm, heavier lines).
+#' @param fit Fit tick labels and legends to the final size: rotate tick labels only where they collide,
+#'   shrink crowded labels to no less than 5 pt (paper), move or wrap a legend that does not fit.
 #' @return The styled ggplot, with planned physical size in cellstyle_size_mm.
 #' @export
-style_plot <- function(plot, size_mm = NULL, output = NULL, group_titles = FALSE) {
+style_plot <- function(plot, size_mm = NULL, output = NULL, group_titles = FALSE, target = c("paper", "slide"), fit = TRUE) {
   if (!inherits(plot, "ggplot")) stop("plot must be a ggplot.", call. = FALSE)
   if (inherits(plot, "patchwork")) stop("style_plot requires one native ggplot; style patchwork panels separately.", call. = FALSE)
   if (is.null(size_mm)) size_mm <- attr(plot, "cellstyle_size_mm")
+  target <- match.arg(target)
+  if (is.null(size_mm) && target == "slide") size_mm <- c(width = 300, height = 150)
   if (is.null(size_mm)) {
     size_mm <- c(width = 90, height = 60)
     if (!inherits(plot$facet, "FacetNull")) {
@@ -34,13 +39,17 @@ style_plot <- function(plot, size_mm = NULL, output = NULL, group_titles = FALSE
     if (file.exists(output)) stop("output already exists; choose a new path.", call. = FALSE)
     if (extension == "svg") .require_optional("svglite")
   }
-  styled <- plot + theme_cellstyle("manuscript") + attr(plot, "cellstyle_theme")
+  styled <- plot + theme_cellstyle(if (target == "slide") "presentation" else "manuscript") + attr(plot, "cellstyle_theme")
   if (!group_titles) {
     layout <- ggplot2::ggplot_build(plot)$layout
     named <- c(layout$panel_scales_x[[1]]$is_discrete(), layout$panel_scales_y[[1]]$is_discrete())
     if (inherits(plot$coordinates, "CoordFlip")) named <- rev(named)
     if (named[[1]]) styled <- styled + ggplot2::theme(axis.title.x = ggplot2::element_blank())
     if (named[[2]]) styled <- styled + ggplot2::theme(axis.title.y = ggplot2::element_blank())
+  }
+  if (fit) {
+    base <- if (target == "slide") 18 else 8
+    styled <- fit_to_size(.fit_data_text(styled, .role_size(base, .72)), size_mm, if (target == "slide") 12 else 5)
   }
   attr(styled, "cellstyle_size_mm") <- size_mm
   if (!is.null(output)) {

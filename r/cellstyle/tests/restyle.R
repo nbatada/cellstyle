@@ -1,0 +1,54 @@
+library(cellstyle)
+library(ggplot2)
+fills <- function(p) toupper(ggplot_build(p)$data[[1]]$fill)
+
+# An explicit palette is kept.
+d <- data.frame(g = c("a", "b", "c"), n = 1:3)
+own <- restyle(ggplot(d, aes(g, n, fill = g)) + geom_col() + scale_fill_manual(values = c(a = "red", b = "blue", c = "green")))
+stopifnot(identical(fills(own), toupper(c("red", "blue", "green"))))
+
+# A group keeps its colour in a later figure that shows only some of the groups.
+first <- restyle(ggplot(d, aes(g, n, fill = g)) + geom_col())
+later <- restyle(ggplot(d[2:3, ], aes(g, n, colour = g)) + geom_point())
+stopifnot(length(unique(fills(first))) == 3L,
+          identical(toupper(ggplot_build(later)$data[[1]]$colour), fills(first)[2:3]))
+
+# cellstyle.json sets the order of an axis whose names it lists.
+if (requireNamespace("jsonlite", quietly = TRUE)) {
+  folder <- tempfile(); dir.create(folder)
+  writeLines('{"order": {"response": ["CR", "PR", "SD", "PD"]}}', file.path(folder, "cellstyle.json"))
+  ordered <- restyle(ggplot(data.frame(r = c("PD", "SD", "PR"), n = 1:3), aes(r, n)) + geom_col(), path = file.path(folder, "cellstyle.json"))
+  stopifnot(identical(ggplot_build(ordered)$layout$panel_params[[1]]$x$get_labels(), c("PR", "SD", "PD")))
+}
+
+# Tick labels rotate only when they collide at the final size.
+short <- restyle(ggplot(d, aes(g, n)) + geom_col())
+stopifnot(is.null(short$theme$axis.text.x.bottom))
+long <- data.frame(g = c("CD14+ Monocytes", "FCGR3A+ Monocytes", "Dendritic cells", "Megakaryocytes", "CD4 T cells", "NK cells"), n = 1:6)
+rotated <- restyle(ggplot(long, aes(g, n)) + geom_col())
+stopifnot(rotated$theme$axis.text.x.bottom$angle == 45)
+stopifnot(is.null(restyle(ggplot(long, aes(g, n)) + geom_col(), size_mm = c(250, 60))$theme$axis.text.x.bottom))
+
+# A fill that repeats the x axis gets no legend; a long legend is wrapped to fit.
+stopifnot(identical(restyle(ggplot(long, aes(g, n, fill = g)) + geom_col())$guides$guides$fill, "none"))
+u <- data.frame(x = rnorm(400), y = rnorm(400), cluster = sample(sprintf("cluster %02d", 1:18), 400, TRUE))
+umap <- restyle(ggplot(u, aes(x, y, colour = cluster)) + geom_point(size = .3))
+stopifnot(identical(umap$guides$guides$colour$params$override.aes$size, 2))
+grDevices::pdf(NULL, 90 / 25.4, 60 / 25.4)
+g <- ggplotGrob(umap)
+box <- g$grobs[[which(g$layout$name == paste0("guide-box-", umap$theme$legend.position %||% "right"))]]
+stopifnot(grid::convertHeight(grid::grobHeight(box), "mm", TRUE) <= 60, grid::convertWidth(grid::grobWidth(box), "mm", TRUE) <= 90)
+invisible(grDevices::dev.off())
+
+# Slides: 18 pt base at 300 x 150 mm.
+slide <- restyle(ggplot(d, aes(g, n)) + geom_col(), target = "slide")
+stopifnot(identical(attr(slide, "cellstyle_size_mm"), c(width = 300, height = 150)),
+          calc_element("axis.title.x", theme_get() + slide$theme)$size == 18)
+
+# Embedding axes lose their numbers; names drawn in the data come down to annotation size and move apart.
+centres <- aggregate(cbind(x, y) ~ cluster, u, mean)
+named <- restyle(ggplot(u, aes(x, y)) + geom_point(aes(colour = cluster)) + geom_text(data = centres, aes(label = cluster)) +
+                 labs(x = "UMAP1", y = "UMAP2"))
+stopifnot(inherits(calc_element("axis.text.x.bottom", theme_get() + named$theme), "element_blank"),
+          abs(named$layers[[2]]$aes_params$size * .pt - 6) < .01)
+if (requireNamespace("ggrepel", quietly = TRUE)) stopifnot(inherits(named$layers[[2]]$geom, "GeomTextRepel"))
