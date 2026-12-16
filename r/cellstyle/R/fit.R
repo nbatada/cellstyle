@@ -145,6 +145,8 @@
   for (i in seq_along(plot$layers)) {
     layer <- plot$layers[[i]]
     if (!inherits(layer$geom, "GeomText") || inherits(layer$geom, "GeomTextRepel")) next
+    # Sizes here are in mm; a layer sized in other units is left as it is.
+    if (!(layer$geom_params$size.unit %||% "mm") %in% c("mm", 1L)) next
     mapped <- names(if (isTRUE(layer$inherit.aes)) c(as.list(plot$mapping), as.list(layer$mapping)) else layer$mapping)
     size <- layer$aes_params$size %||% if (!"size" %in% mapped) size_pt / ggplot2::.pt
     movable <- !is.null(layer$mapping$label) && all(names(layer$aes_params) %in% c("size", "colour", "family", "fontface")) &&

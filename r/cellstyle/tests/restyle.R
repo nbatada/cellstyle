@@ -103,3 +103,11 @@ if (requireNamespace("jsonlite", quietly = TRUE)) {
   tiles <- restyle(ggplot(data.frame(r = c("PD", "PR"), g = c("u", "v")), aes(r, g)) + geom_tile(), path = file.path(folder, "cellstyle.json"))
   stopifnot(identical(ggplot_build(tiles)$layout$panel_params[[1]]$x$get_labels(), c("PR", "PD")))
 }
+
+# Missing groups stay on an ordered axis; text sized in points is left alone.
+if (requireNamespace("jsonlite", quietly = TRUE)) {
+  gaps <- restyle(ggplot(data.frame(r = c("PR", NA), n = 1:2), aes(r, n)) + geom_col(), path = file.path(folder, "cellstyle.json"))
+  stopifnot(nrow(ggplot_build(gaps)$data[[1]]) == 2L)
+}
+pts <- restyle(ggplot(data.frame(x = 1, y = 1, l = "a"), aes(x, y, label = l)) + geom_text(size = 8, size.unit = "pt"))
+stopifnot(inherits(pts$layers[[1]]$geom, "GeomText"), !inherits(pts$layers[[1]]$geom, "GeomTextRepel"))
