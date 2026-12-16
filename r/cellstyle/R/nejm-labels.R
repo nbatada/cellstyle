@@ -151,6 +151,7 @@ GuideAxisUnder <- ggplot2::ggproto("GuideAxisUnder", ggplot2::GuideAxis,
     key <- params$key
     at <- key[[params$aesthetic]]
     names(at) <- as.character(key$.value)
+    at <- sort(at)  # names travel with positions, whatever order the scale gives its breaks in
     step <- if (length(at) > 1) min(diff(sort(at))) / 2 else .5
     line <- 1.2 * element$size
     rule <- grid::gpar(lwd = (ggplot2::calc_element(if (vertical) "axis.line.y.left" else "axis.line.x.bottom", theme)$linewidth %||% .5) * ggplot2::.pt,
@@ -163,10 +164,9 @@ GuideAxisUnder <- ggplot2::ggproto("GuideAxisUnder", ggplot2::GuideAxis,
       ends <- cumsum(runs$lengths)
       starts <- ends - runs$lengths + 1
       keep <- runs$values != "\r"
-      o <- order(at)
-      lo <- at[o][starts[keep]] - .8 * step
-      hi <- at[o][ends[keep]] + .8 * step
-      mid <- (at[o][starts[keep]] + at[o][ends[keep]]) / 2
+      lo <- at[starts[keep]] - .8 * step
+      hi <- at[ends[keep]] + .8 * step
+      mid <- (at[starts[keep]] + at[ends[keep]]) / 2
       gap <- grid::unit(2, "pt")
       grob <- if (vertical) grid::grobTree(
         grid::segmentsGrob(grid::unit(1, "npc") - gap, lo, grid::unit(1, "npc") - gap, hi, gp = rule),
@@ -252,7 +252,11 @@ counts_under <- function(plot, counts, title = NULL, colours = NULL) {
   if (single) title <- NULL
   ticks <- .axis_names(plot, "x")
   if (!ticks$discrete) {
-    found <- match(round(suppressWarnings(as.numeric(colnames(counts))), 9), round(as.numeric(ticks$names), 9))
+    # Names as written on the axis (dates too) match as text; numbers also match by value ("6" and "6.0").
+    found <- match(colnames(counts), ticks$names)
+    value <- suppressWarnings(as.numeric(colnames(counts)))
+    numeric <- is.na(found) & !is.na(value)
+    found[numeric] <- match(round(value[numeric], 9), round(suppressWarnings(as.numeric(ticks$names)), 9), incomparables = NA)
     colnames(counts)[!is.na(found)] <- ticks$keyed[found[!is.na(found)]]
     ticks$names <- ticks$keyed
   }

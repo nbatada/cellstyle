@@ -122,3 +122,18 @@ scaled <- ggplot(data.frame(t = c(0, 6, 12), s = c(1, .8, .6)), aes(t, s)) + geo
 scaled <- counts_under(scaled, c("0" = 10, "6" = 8, "12" = 5))
 shown <- texts(ggplotGrob(scaled))
 stopifnot(sum(shown == "Months") == 1L, !"t" %in% shown)
+
+# Dates as tick names keep their own columns.
+dated <- ggplot(data.frame(d = as.Date(c("2020-01-01", "2020-02-01")), y = 1:2), aes(d, y)) + geom_point() +
+  scale_x_date(breaks = as.Date(c("2020-01-01", "2020-02-01")))
+dated <- counts_under(dated, c("2020-01-01" = 10, "2020-02-01" = 20))
+stopifnot(identical(ncol(dated$guides$guides$x$params$counts), 2L), all(c("10", "20") %in% texts(ggplotGrob(dated))))
+
+# Groups sit under their own ticks when the scale lists breaks out of order.
+flipped_breaks <- ggplot(data.frame(g = c("A", "B"), y = 1:2), aes(g, y)) + geom_col() + scale_x_discrete(breaks = c("B", "A"))
+flipped_breaks <- group_axis(flipped_breaks, c(A = "first", B = "second"))
+find <- function(g) if (inherits(g, "text") && all(c("first", "second") %in% g$label)) list(g) else
+  do.call(c, lapply(c(g$grobs, g$children), find))
+named <- find(ggplotGrob(flipped_breaks))[[1]]
+x <- grid::convertX(named$x, "npc", TRUE)
+stopifnot(x[named$label == "first"] < x[named$label == "second"])
