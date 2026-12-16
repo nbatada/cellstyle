@@ -73,7 +73,7 @@ direct_labels <- function(plot, max_series = 6) {
       d <- d[!is.na(d$label) & is.finite(d$x %||% d$xmax) & is.finite(d$y %||% d$ymax), , drop = FALSE]
       if (!is.null(d$ymin)) d <- d[d$ymax > d$ymin, , drop = FALSE]
       if (!nrow(d)) return(NULL)
-      one <- function(rows, x, y, where, xend = x) data.frame(PANEL = rows$PANEL[1], label = rows$label[1], colour = rows[[aesthetic]][1],
+      one <- function(rows, x, y, where, xend = x) data.frame(PANEL = rows$PANEL[1], label = rows$label[1], group = rows$label[1], colour = rows[[aesthetic]][1],
                                                               x = x, y = y, xend = xend, where = where)
       by <- split(d, list(d$label, d$PANEL), drop = TRUE)
       if (inherits(geom, "GeomPath")) do.call(rbind, lapply(by, function(r) { r <- r[r$x == max(r$x), ]; one(r, r$x[nrow(r)], r$y[nrow(r)], "beside") }))
@@ -113,6 +113,7 @@ direct_labels <- function(plot, max_series = 6) {
                               mapping = ggplot2::aes(x = .data$x, y = .data$y, xend = .data$xend, label = .data$label, colour = I(.data$colour)),
                               show.legend = FALSE, params = list(size = size))
       layer$cellstyle_direct <- TRUE
+      layer$cellstyle_aesthetic <- aesthetic
       plot <- plot + layer
       width <- max(.text_mm(beside$label, list(size = text$size, family = text$family, face = "bold")))
       margin <- ggplot2::calc_element("plot.margin", theme)
@@ -126,6 +127,7 @@ direct_labels <- function(plot, max_series = 6) {
       layer <- do.call(ggrepel::geom_text_repel, c(list(mapping, data = on, bg.colour = "white", bg.r = .15,
                                                         min.segment.length = grid::unit(2, "mm")), style))
       layer$cellstyle_direct <- TRUE
+      layer$cellstyle_aesthetic <- aesthetic
       plot <- plot + layer
     }
     plot <- plot + do.call(ggplot2::guides, stats::setNames(list("none"), aesthetic)) + if (nrow(beside)) ggplot2::theme(plot.margin = margin)
@@ -206,6 +208,24 @@ GuideAxisUnder <- ggplot2::ggproto("GuideAxisUnder", ggplot2::GuideAxis,
     else gtable::gtable_col("axis", rows, width = grid::unit(1, "npc"), heights = sizes)
   }
 )
+
+# Names set by direct_labels() take their series' colour again, so they follow a palette restyle() gives the series.
+.direct_colours <- function(plot) {
+  direct <- which(vapply(plot$layers, function(layer) isTRUE(layer$cellstyle_direct), logical(1)))
+  if (!length(direct)) return(plot)
+  built <- ggplot2::ggplot_build(plot)
+  for (i in direct) {
+    layer <- plot$layers[[i]]
+    scale <- built$plot$scales$get_scales(layer$cellstyle_aesthetic)
+    if (is.null(scale) || !scale$is_discrete() || is.null(layer$data$group)) next
+    data <- layer$data
+    data$colour <- scale$map(data$group)
+    plot$layers[[i]] <- .with_data(layer, data)
+  }
+  plot
+}
+
+.with_data <- function(layer, data) ggplot2::ggproto(NULL, layer, data = data)
 
 # Colours of the series that count rows are named after, read again by restyle so the names follow a new palette.
 .under_colours <- function(plot) {

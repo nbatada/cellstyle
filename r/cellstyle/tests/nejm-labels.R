@@ -137,3 +137,12 @@ find <- function(g) if (inherits(g, "text") && all(c("first", "second") %in% g$l
 named <- find(ggplotGrob(flipped_breaks))[[1]]
 x <- grid::convertX(named$x, "npc", TRUE)
 stopifnot(x[named$label == "first"] < x[named$label == "second"])
+
+# After restyle, names written by direct_labels() take the series' new colours, and are not counted as groups.
+named <- direct_labels(ggplot(lines, aes(x, y, colour = arm)) + geom_line())
+stopifnot(identical(cellstyle:::.mapped_groups(named, "colour")$levels, c("High", "Low", "Mid")))
+styled <- restyle(named)
+direct <- Filter(function(layer) isTRUE(layer$cellstyle_direct), styled$layers)[[1]]
+palette <- ggplot_build(styled)$plot$scales$get_scales("colour")
+stopifnot(identical(unname(direct$data$colour), unname(palette$map(direct$data$group))),
+          !identical(unname(direct$data$colour), unname(Filter(function(layer) isTRUE(layer$cellstyle_direct), named$layers)[[1]]$data$colour)))
