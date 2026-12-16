@@ -45,13 +45,22 @@ slide <- restyle(ggplot(d, aes(g, n)) + geom_col(), target = "slide")
 stopifnot(identical(attr(slide, "cellstyle_size_mm"), c(width = 300, height = 150)),
           calc_element("axis.title.x", theme_get() + slide$theme)$size == 18)
 
-# Embedding axes lose their numbers; names drawn in the data come down to annotation size and move apart.
+# Embedding axes are dropped; names drawn in the data become small, bold and haloed, move apart, and replace the legend.
 centres <- aggregate(cbind(x, y) ~ cluster, u, mean)
 named <- restyle(ggplot(u, aes(x, y)) + geom_point(aes(colour = cluster)) + geom_text(data = centres, aes(label = cluster)) +
                  labs(x = "UMAP1", y = "UMAP2"))
 stopifnot(inherits(calc_element("axis.text.x.bottom", theme_get() + named$theme), "element_blank"),
-          abs(named$layers[[2]]$aes_params$size * .pt - 6) < .01)
-if (requireNamespace("ggrepel", quietly = TRUE)) stopifnot(inherits(named$layers[[2]]$geom, "GeomTextRepel"))
+          inherits(calc_element("axis.line.x.bottom", theme_get() + named$theme), "element_blank"),
+          inherits(calc_element("axis.title.x.bottom", theme_get() + named$theme), "element_blank"),
+          abs(named$layers[[2]]$aes_params$size * .pt - 5.22) < .01)
+if (requireNamespace("ggrepel", quietly = TRUE)) stopifnot(inherits(named$layers[[2]]$geom, "GeomTextRepel"),
+  identical(named$layers[[2]]$aes_params$fontface, "bold"), identical(named$guides$guides$colour, "none"))
+
+# Points too fine to fill an embedding are enlarged, and each layer keeps its own geom.
+fine <- restyle(ggplot(u, aes(x, y)) + geom_point(aes(colour = cluster), size = .01) + geom_text(data = centres, aes(label = cluster), check_overlap = TRUE) +
+                geom_text(data = centres, aes(label = cluster), check_overlap = TRUE) + labs(x = "UMAP1", y = "UMAP2"))
+stopifnot(inherits(fine$layers[[1]]$geom, "GeomPoint"), fine$layers[[1]]$aes_params$size > .01,
+          inherits(fine$layers[[2]]$geom, "GeomText"), !is.na(ggplot_build(fine)$data[[1]]$size[1]))
 
 # A one-panel patchwork (as Seurat returns) is restyled like the plot inside it.
 wrapped <- ggplot(d, aes(g, n)) + geom_col()
@@ -108,6 +117,9 @@ if (requireNamespace("jsonlite", quietly = TRUE)) {
 if (requireNamespace("jsonlite", quietly = TRUE)) {
   gaps <- restyle(ggplot(data.frame(r = c("PR", NA), n = 1:2), aes(r, n)) + geom_col(), path = file.path(folder, "cellstyle.json"))
   stopifnot(nrow(ggplot_build(gaps)$data[[1]]) == 2L)
+  greyed <- restyle(ggplot(data.frame(x = 1:3, y = 1:3, r = c("PR", "PD", NA)), aes(x, y, colour = r)) + geom_point(),
+                    path = file.path(folder, "cellstyle.json"))
+  stopifnot(anyNA(ggplot_build(greyed)$plot$scales$get_scales("colour")$get_breaks()))
 }
 pts <- restyle(ggplot(data.frame(x = 1, y = 1, l = "a"), aes(x, y, label = l)) + geom_text(size = 8, size.unit = "pt"))
 stopifnot(inherits(pts$layers[[1]]$geom, "GeomText"), !inherits(pts$layers[[1]]$geom, "GeomTextRepel"))
@@ -120,4 +132,27 @@ dots <- data.frame(g = rep(c("B cells", "CD14+ Monocytes", "CD4 T cells", "NK ce
                    avg = runif(12), pct = runif(12, 0, 100))
 dotted <- restyle(ggplot(dots, aes(g, gene)) + geom_point(aes(size = pct, colour = avg)) +
                   labs(colour = "scaled average expression", size = "% cells expressing gene"), size_mm = c(70, 60))
-stopifnot(identical(dotted$theme$legend.position, "bottom"), identical(dotted$theme$legend.box, "vertical"))
+stopifnot(identical(dotted$theme$legend.position, "bottom"), identical(dotted$theme$legend.box, "horizontal"),
+          length(stats::na.omit(ggplot_build(dotted)$plot$scales$get_scales("size")$get_breaks())) <= 3)
+
+# A computed mapping next to an ordinary one leaves the scale to ggplot2.
+staged <- restyle(ggplot(d, aes(g, n, fill = g)) + geom_col() + geom_bar(aes(g, fill = stage(after_stat = factor(count))), inherit.aes = FALSE))
+stopifnot(!any(unlist(lapply(ggplot_build(staged)$data, `[[`, "fill")) == "#BDBDBD"))
+
+# Labels on several lines are measured by all their lines.
+stopifnot(abs(cellstyle:::.text_mm("a\nb\nc", list(size = 8, lineheight = .9), "height") - 3 * cellstyle:::.text_mm("a", list(size = 8, lineheight = .9), "height")) < 1e-9)
+
+# Panels are measured as drawn: fixed coordinates, free-space facets and axes on the top or right.
+wide <- suppressWarnings(restyle(ggplot(data.frame(x = c(0, 100), y = c(0, 1)), aes(x, y)) + geom_point() + coord_fixed() +
+                scale_y_continuous(breaks = seq(0, 1, .1)), size_mm = c(80, 60)))
+stopifnot(calc_element("axis.text.y.left", theme_get() + wide$theme)$size < 6)
+long <- data.frame(g = sprintf("a long group name %02d", 1:12), n = 1:12)
+top <- restyle(ggplot(long, aes(g, n)) + geom_col() + scale_x_discrete(position = "top"), size_mm = c(60, 50))
+stopifnot(isTRUE(calc_element("axis.text.x.top", theme_get() + top$theme)$angle > 0))
+spaced <- data.frame(f = rep(c("wide", "narrow"), c(10, 2)), g = sprintf("group %02d", 1:12), n = 1)
+free <- restyle(ggplot(spaced, aes(g, n)) + geom_col() + facet_grid(. ~ f, scales = "free_x", space = "free_x"), size_mm = c(70, 50))
+measured <- cellstyle:::.panel_mm(free, c(70, 50))
+stopifnot(max(measured$widths) / min(measured$widths) > 4)
+
+# Installed font families not registered with pdfFonts() are measured without error where Cairo is available.
+if (isTRUE(capabilities("cairo"))) restyle(ggplot(d, aes(g, n)) + geom_col() + theme(text = element_text(family = "DejaVu Sans")))
