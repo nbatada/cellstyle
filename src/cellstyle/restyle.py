@@ -330,8 +330,14 @@ def _guide_row(figure, ax, scale):
     """A side guide (Scanpy's dot-size key and colour bar) reads as one quiet row: its title on one line to the left
     of the keys, three size keys (smallest, middle, largest) and three colour ticks."""
     title, size = " ".join(ax.get_title().split()), ax.title.get_fontsize()
-    dots = [c for c in ax.collections if isinstance(c, PathCollection) and 2 < len(c.get_offsets()) <= 10]
-    if dots and len(ax.get_xticks()) == len(dots[0].get_offsets()):
+    figure.canvas.draw()
+    if not title or any(t.get_visible() and t.get_text() for t in ax.get_yticklabels()):  # Scanpy's guides: a title, no y labels
+        return
+    # A size key: one row of dots growing left to right, one number under each.
+    dots = [c for c in ax.collections if isinstance(c, PathCollection) and 2 < len(c.get_offsets()) <= 10
+            and len(np.unique(np.asarray(c.get_offsets())[:, 1])) == 1 and np.all(np.diff(np.resize(c.get_sizes(), len(c.get_offsets()))) > 0)]
+    if len(dots) == 1 and len(ax.collections) == 1 and len(ax.get_xticks()) == len(dots[0].get_offsets()) and \
+            all(_numeric_label(t.get_text()) for t in ax.get_xticklabels()):
         keep = [0, len(dots[0].get_offsets()) // 2, -1]
         xy, sizes, ticks = dots[0].get_offsets(), dots[0].get_sizes(), ax.get_xticklabels()
         dots[0].set_offsets(np.asarray(xy)[keep])
@@ -342,8 +348,6 @@ def _guide_row(figure, ax, scale):
         lo, hi = sorted(ax.get_xlim())
         ticks = [t for t in ax.get_xticks() if lo <= t <= hi]
         ax.set_xticks([ticks[0], ticks[len(ticks) // 2], ticks[-1]] if len(ticks) > 3 else ticks)
-    if not title:
-        return
     ax.set_title("")
     # The title takes room to the left of the keys; the canvas is refitted afterwards, so the row may overhang.
     text = figure.text(0, 0, title, fontsize=size)

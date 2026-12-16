@@ -286,3 +286,15 @@ def test_scanpy_dot_plot_guides_read_as_one_row_with_three_keys():
     assert len(size.get_xticks()) == 3 and size.get_title() == "" and "\n" not in size.get_ylabel()
     assert all("\n" not in ax.get_ylabel() + ax.get_title() for ax in fig.axes)
     assert not {"TEXT_OVERLAP", "TEXT_OUTSIDE_CANVAS"} & {d["code"] for d in cs.check(fig)["diagnostics"]}
+
+
+def test_small_data_panel_keeps_every_point():
+    fig = plt.figure()
+    big, small = fig.add_axes([.1, .1, .6, .8]), fig.add_axes([.75, .1, .15, .2])
+    big.scatter(range(50), range(50))
+    small.scatter(range(5), [1] * 5, s=[10, 20, 30, 40, 50])
+    small.set_xticks(range(5), ["a", "b", "c", "d", "e"])
+    small.set_title("Five samples")
+    small.set_yticks([])
+    cs.restyle(fig)
+    assert len(small.collections[0].get_offsets()) == 5
