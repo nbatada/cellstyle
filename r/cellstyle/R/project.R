@@ -138,6 +138,9 @@ restyle <- function(plot, target = c("paper", "slide"), size_mm = NULL, output =
     if (!is.null(order)) plot <- plot + (if (aesthetic == "x") ggplot2::scale_x_discrete else ggplot2::scale_y_discrete)(
       limits = local({ fixed <- order; function(levels) c(intersect(fixed, levels), levels[is.na(levels)]) }))
   }
+  # Bars stacked to 1 (position = "fill") keep ggplot2's "count" title, which their 0-1 axis contradicts.
+  if (any(vapply(plot$layers, function(l) inherits(l$position, "PositionFill"), logical(1))) &&
+      identical(as.character(ggplot2::ggplot_build(plot)$plot$labels$y), "count")) plot <- plot + ggplot2::labs(y = "Proportion")
   style_plot(plot, size_mm = size_mm, output = output, group_titles = group_titles, target = target, print_mm = print_mm)
 }
 

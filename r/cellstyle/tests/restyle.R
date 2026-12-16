@@ -182,3 +182,6 @@ if (requireNamespace("ggrepel", quietly = TRUE)) {
   named <- restyle(ggplot(cells, aes(UMAP_1, UMAP_2, colour = type)) + geom_point())
   stopifnot(inherits(named$layers[[2]]$geom, "GeomTextRepel"), identical(sort(named$layers[[2]]$data$label), c("B", "T")))
 }
+# Bars stacked to 1 are not titled "count".
+filled <- restyle(ggplot(data.frame(s = c("a", "a", "b"), g = c("x", "y", "x")), aes(s, fill = g)) + geom_bar(position = "fill"))
+stopifnot(identical(as.character(ggplot_build(filled)$plot$labels$y), "Proportion"))
