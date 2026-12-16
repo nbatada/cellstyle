@@ -90,3 +90,10 @@ stopifnot(length(zoomed$layers) == 1L, !identical(zoomed$coordinates$clip, "off"
 # A second call keeps the axis title the first one moved into the guide.
 twice <- counts_under(k, c("0" = 1, "6" = 2, "12" = 3), title = "Events")
 stopifnot("Months" %in% texts(ggplotGrob(twice)), all(c("No. at risk", "Events") %in% texts(ggplotGrob(twice))))
+
+# Counts on a log axis are named in data units; later rows line up by tick name, not position.
+lg <- ggplot(data.frame(x = c(1, 10, 100), y = 1:3), aes(x, y)) + geom_point() + scale_x_log10(breaks = c(1, 10, 100))
+lg <- counts_under(lg, c("1" = 5, "10" = 6, "100" = 7))
+lg <- counts_under(lg, c("100" = 70, "1" = 50, "10" = 60), title = "M")
+stopifnot(identical(unname(lg$guides$guides$x$params$counts[2, ]), c(50, 60, 70)))
+stopifnot(all(c("5", "50", "70") %in% texts(ggplotGrob(lg))))

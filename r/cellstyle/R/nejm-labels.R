@@ -208,13 +208,16 @@ GuideAxisUnder <- ggplot2::ggproto("GuideAxisUnder", ggplot2::GuideAxis,
 
 .under_guide <- function(plot, aesthetic) {
   old <- plot$guides$guides[[aesthetic]]
-  if (inherits(old, "GuideAxisUnder")) return(old)
+  if (inherits(old, "GuideAxisUnder")) return(ggplot2::ggproto(NULL, old))  # a copy: the earlier plot keeps its guide
   ggplot2::new_guide(available_aes = c("x", "y"), name = "axis", super = GuideAxisUnder)
 }
 
 .axis_names <- function(plot, aesthetic) {
   scale <- ggplot2::ggplot_build(plot)$layout[[paste0("panel_scales_", aesthetic)]][[1]]
-  list(discrete = scale$is_discrete(), names = as.character(if (scale$is_discrete()) scale$get_limits() else scale$get_breaks()))
+  if (scale$is_discrete()) return(list(discrete = TRUE, names = as.character(scale$get_limits())))
+  # Breaks in data units for matching, and as the guide keys them (transformed, e.g. on a log axis).
+  keyed <- stats::na.omit(scale$get_breaks())
+  list(discrete = FALSE, names = as.character(scale$get_transformation()$inverse(keyed)), keyed = as.character(keyed))
 }
 
 group_axis <- function(plot, groups, axis = c("x", "y")) {
@@ -237,6 +240,11 @@ counts_under <- function(plot, counts, title = NULL, colours = NULL) {
   counts <- if (single) matrix(counts, 1L, dimnames = list(title %||% "N", names(counts))) else as.matrix(counts)
   if (single) title <- NULL
   ticks <- .axis_names(plot, "x")
+  if (!ticks$discrete) {
+    found <- match(round(suppressWarnings(as.numeric(colnames(counts))), 9), round(as.numeric(ticks$names), 9))
+    colnames(counts)[!is.na(found)] <- ticks$keyed[found[!is.na(found)]]
+    ticks$names <- ticks$keyed
+  }
   missing <- setdiff(colnames(counts), ticks$names)
   if (length(missing))
     stop("not at an x tick: ", paste(missing, collapse = ", "), "; ticks are ", paste(ticks$names, collapse = ", "),
@@ -249,7 +257,15 @@ counts_under <- function(plot, counts, title = NULL, colours = NULL) {
   drawn <- if (!is.null(scale) && scale$is_discrete()) stats::setNames(scale$map(scale$get_limits()), scale$get_limits()) else character()
   colours <- c(colours, drawn[setdiff(names(drawn), names(colours))])
   guide <- .under_guide(plot, "x")
-  guide$params$counts <- rbind(guide$params$counts, counts)
+  # Rows of earlier calls and this one line up by tick name.
+  old <- guide$params$counts
+  columns <- union(colnames(old), colnames(counts))
+  pad <- function(m) if (is.null(m)) NULL else {
+    out <- matrix(NA, nrow(m), length(columns), dimnames = list(rownames(m), columns))
+    out[, colnames(m)] <- m
+    out
+  }
+  guide$params$counts <- rbind(pad(old), pad(counts))
   guide$params$colours <- as.list(colours)
   # The axis title moves below the group names, above the counts.
   guide$params$under_title <- built$plot$labels$x %||% guide$params$under_title
