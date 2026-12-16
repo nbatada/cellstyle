@@ -86,3 +86,14 @@ original <- ggplot(d, aes(n, n, label = g)) + geom_text(check_overlap = TRUE)
 invisible(restyle(original))
 stopifnot(is.null(original$layers[[1]]$aes_params$size))
 stopifnot(identical(group_colours(factor(c("b", "c"))), group_colours(c("b", "c"))))
+
+# Groups made by a layer's data function are left to ggplot2; repelled labels are never dropped.
+made <- restyle(ggplot(d, aes(n, n, colour = g)) + geom_point(data = function(x) transform(x, g = paste0(g, "_new"))))
+stopifnot(!any(ggplot_build(made)$data[[1]]$colour == "#BDBDBD"))
+crowd <- restyle(ggplot(data.frame(x = 1, y = 1, l = letters), aes(x, y, label = l)) + geom_text())
+stopifnot(is.infinite(crowd$layers[[1]]$geom_params$max.overlaps))
+if (requireNamespace("jsonlite", quietly = TRUE)) {
+  free <- restyle(ggplot(data.frame(r = c("PD", "SD", "PR"), n = 1:3, f = c("a", "a", "b")), aes(r, n)) + geom_col() +
+                  facet_wrap(~f, scales = "free_x"), path = file.path(folder, "cellstyle.json"))
+  stopifnot(identical(ggplot_build(free)$layout$panel_params[[2]]$x$get_labels(), "PR"))
+}

@@ -57,6 +57,7 @@ group_colours <- function(groups, path = NULL) {
   for (i in 0:length(plot$layers)) {
     quo <- if (i) plot$layers[[i]]$mapping[[aesthetic]] else plot$mapping[[aesthetic]]
     if (i && is.null(quo) && isTRUE(plot$layers[[i]]$inherit.aes)) quo <- plot$mapping[[aesthetic]]
+    if (i && is.function(plot$layers[[i]]$data)) return(NULL)
     data <- if (i && is.data.frame(plot$layers[[i]]$data)) plot$layers[[i]]$data else plot$data
     if (is.null(quo) || !is.data.frame(data)) next
     value <- tryCatch(rlang::eval_tidy(quo, data), error = function(e) NULL)
@@ -107,7 +108,9 @@ restyle <- function(plot, target = c("paper", "slide"), size_mm = NULL, output =
     groups <- .mapped_groups(plot, aesthetic)
     if (is.null(groups) || !is.null(plot$scales$get_scales(aesthetic))) next
     order <- .project_order(groups, theme)
-    if (!is.null(order)) plot <- plot + (if (aesthetic == "x") ggplot2::scale_x_discrete else ggplot2::scale_y_discrete)(limits = order)
+    # A limits function keeps free facet scales free: each panel shows its own groups, in project order.
+    if (!is.null(order)) plot <- plot + (if (aesthetic == "x") ggplot2::scale_x_discrete else ggplot2::scale_y_discrete)(
+      limits = function(levels) intersect(order, levels))
   }
   style_plot(plot, size_mm = size_mm, output = output, group_titles = group_titles, target = target)
 }

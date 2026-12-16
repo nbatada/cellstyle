@@ -154,7 +154,7 @@
     if (movable && requireNamespace("ggrepel", quietly = TRUE)) {
       fixed <- c(layer$aes_params, list(size = size))
       plot$layers[[i]] <- do.call(ggrepel::geom_text_repel, c(list(mapping = layer$mapping, data = layer$data,
-        inherit.aes = layer$inherit.aes, show.legend = layer$show.legend, min.segment.length = Inf, box.padding = .1,
+        inherit.aes = layer$inherit.aes, show.legend = layer$show.legend, min.segment.length = Inf, box.padding = .1, max.overlaps = Inf,
         seed = 1, parse = isTRUE(layer$geom_params$parse)), Filter(Negate(is.null), fixed)))
     } else if (!is.null(size)) {
       plot$layers[[i]] <- ggplot2::ggproto(NULL, layer)
