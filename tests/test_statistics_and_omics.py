@@ -530,8 +530,9 @@ def test_theme_handles_error_bars_and_keeps_highlight_grey(response_theme):
     fig, ax = plt.subplots()
     ax.errorbar([0, 1], [1, 2], yerr=.2, label="PR")
     assert [d["code"] for d in cs.check(fig)["diagnostics"]].count("THEME_COLOUR_CONFLICT") == 1
+    ax.legend()  # an error-bar legend symbol is strokes (a LineCollection), never "hollow"
     cs.restyle(fig)
-    assert matplotlib.colors.to_hex(ax.lines[0].get_color()) == "#009e73"
+    assert matplotlib.colors.to_hex(ax.lines[0].get_color()) == "#009e73" and cs.check(fig)["status"] == "PASS"
     plt.close(fig)
     rng = np.random.default_rng(0)
     data = pd.DataFrame({"x": rng.normal(size=30), "y": rng.normal(size=30), "response": np.tile(["PR", "SD", "PD"], 10)})

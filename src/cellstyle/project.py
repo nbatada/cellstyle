@@ -269,7 +269,10 @@ def conflicts(figure):
             for handle, text in zip(legend.legend_handles, legend.get_texts()):
                 if text.get_text() in colors:
                     edges = to_rgba_array(handle.get_edgecolor()) if hasattr(handle, "get_edgecolor") else []
-                    drawn = _colours(handle) or ({"none"} if text.get_text() in filled else {to_hex(c[:3]) for c in edges if c[-1]})
+                    strokes = {to_hex(c[:3]) for c in edges if c[-1]}
+                    # Lines and error bars are strokes; only a fillable symbol (patch, marker) can be hollow.
+                    hollow = isinstance(handle, (Patch, PathCollection)) and text.get_text() in filled
+                    drawn = _colours(handle) or ({"none"} if hollow else strokes)
                     judge(index, text.get_text(), drawn, grey)
         return [text.get_text() for text in legend.get_texts()] if legend is not None else []
 
