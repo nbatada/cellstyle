@@ -117,6 +117,9 @@ if (requireNamespace("jsonlite", quietly = TRUE)) {
 if (requireNamespace("jsonlite", quietly = TRUE)) {
   gaps <- restyle(ggplot(data.frame(r = c("PR", NA), n = 1:2), aes(r, n)) + geom_col(), path = file.path(folder, "cellstyle.json"))
   stopifnot(nrow(ggplot_build(gaps)$data[[1]]) == 2L)
+  greyed <- restyle(ggplot(data.frame(x = 1:3, y = 1:3, r = c("PR", "PD", NA)), aes(x, y, colour = r)) + geom_point(),
+                    path = file.path(folder, "cellstyle.json"))
+  stopifnot(anyNA(ggplot_build(greyed)$plot$scales$get_scales("colour")$get_breaks()))
 }
 pts <- restyle(ggplot(data.frame(x = 1, y = 1, l = "a"), aes(x, y, label = l)) + geom_text(size = 8, size.unit = "pt"))
 stopifnot(inherits(pts$layers[[1]]$geom, "GeomText"), !inherits(pts$layers[[1]]$geom, "GeomTextRepel"))

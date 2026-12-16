@@ -102,7 +102,8 @@ restyle <- function(plot, target = c("paper", "slide"), size_mm = NULL, output =
               "Add them to cellstyle.json to keep them in every session.", call. = FALSE)
     scale <- if (aesthetic == "colour") ggplot2::scale_colour_manual else ggplot2::scale_fill_manual
     order <- .project_order(groups, theme)
-    plot <- plot + scale(values = group_colours(groups$levels, path), breaks = if (is.null(order)) ggplot2::waiver() else order,
+    plot <- plot + scale(values = group_colours(groups$levels, path), breaks = if (is.null(order)) ggplot2::waiver() else
+                           local({ fixed <- order; function(levels) c(intersect(fixed, levels), levels[is.na(levels)]) }),
                          na.value = "#BDBDBD")
   }
   for (aesthetic in c("x", "y")) {
