@@ -99,3 +99,23 @@ def test_no_false_alarms_on_a_side_legend_a_dot_matrix_or_points_coloured_by_don
     for i, colour in enumerate(["#1f77b4", "#ff7f0e", "#2ca02c"]):
         ax.plot(["Blood", "Lung"], [i, i + 1], marker="o", color=colour)
     assert cs.check(fig)["status"] == "PASS"
+
+
+def test_points_on_an_expression_embedding_grow_with_scanpy_dot_markers():
+    rng = np.random.default_rng(3)
+    fig, ax = plt.subplots()
+    ax.scatter(*rng.normal(size=(2, 500)), c=rng.random(500), marker=".", s=4)
+    ax.set_xlabel("UMAP1")
+    ax.set_ylabel("UMAP2")
+    cs.restyle(fig, size_mm=(60, 60))
+    assert ax.collections[0].get_sizes()[0] > 16  # a "." is drawn half as wide as "o": it needs four times the size
+
+
+def test_a_tall_legend_in_a_multi_panel_figure_wraps_into_columns():
+    fig, axes = plt.subplots(1, 2, figsize=(7, 2))
+    for i in range(18):
+        axes[1].bar([0], [1], bottom=i, label=f"C{i}")
+    axes[0].plot([0, 1], [0, 1])
+    axes[1].legend(loc="upper left", bbox_to_anchor=(1, 1))
+    cs.restyle(fig, size_mm=(180, 50))
+    assert axes[1].get_legend()._ncols > 1

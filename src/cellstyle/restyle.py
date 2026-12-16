@@ -334,6 +334,16 @@ def _place_legend(figure):
     title = legend.get_title().get_text()
     if title:
         legend.get_title().set_text(textwrap.fill(title, max(10, *(len(t.get_text()) for t in legend.get_texts())), break_long_words=False))
+    _columns(figure, ax)
+
+
+def _columns(figure, ax):
+    """A legend taller than the canvas wraps into columns instead of squeezing every panel to make room for it."""
+    legend = ax.get_legend()
+    if legend is None or not legend.get_texts():
+        return
+    figure.canvas.draw()
+    box = legend.get_window_extent(figure.canvas.get_renderer())
     if box.height > .95 * figure.bbox.height:
         ax.legend(_handles(legend), [t.get_text() for t in legend.get_texts()], handler_map=legend.get_legend_handler_map(), title=legend.get_title().get_text() or None,
                   loc=legend._loc, bbox_to_anchor=legend._bbox_to_anchor, fontsize=legend.get_texts()[0].get_fontsize(),
@@ -533,18 +543,10 @@ def restyle(figure, target="paper", *, size_mm=None, print_mm=None, **options):
     for ax in names:
         # Embedding coordinates mean nothing: no axes at all. A lone embedding whose groups are named (on the data or
         # in a legend) loses its title, which only repeats them; a colour scale keeps the title that names it.
-        # Points large enough that clusters read as filled shapes.
         ax.set_axis_off()
         named = names[ax] or ax.get_legend() is not None or figure.legends
         if len(names) == 1 and named and not any(c.get_array() is not None for c in ax.collections):
             ax.set_title("")
-        box = ax.get_position()
-        area = box.width * figure.get_figwidth() * box.height * figure.get_figheight() * 72 ** 2
-        points = [c for c in ax.collections if isinstance(c, PathCollection) and len(c.get_offsets())]
-        if points and len(np.unique(np.concatenate([c.get_sizes() for c in points]))) == 1:  # sizes that encode a value are kept
-            n = sum(len(c.get_offsets()) for c in points)
-            for c in points:
-                c.set_sizes([float(np.clip(3 * area / n, 4, 40))])
     # Text the plot wrote itself (group brackets, notes) at tick size; small side axes (Scanpy's dot-size and colour
     # guides) are legends, so their text takes the legend size.
     area = {ax: ax.get_position().width * ax.get_position().height for ax in figure.axes}
@@ -566,6 +568,8 @@ def restyle(figure, target="paper", *, size_mm=None, print_mm=None, **options):
     _quiet_guides(figure)
     for ax in guides if not _laid_out(figure) else []:
         _guide_row(figure, ax, roles["scale"])
+    for ax in panels if len(panels) > 1 else []:
+        _columns(figure, ax)
     if _fit_canvas(figure):
         # Figures laid out by hand get their tick labels fitted at the panel sizes they end up with.
         with warnings.catch_warnings():
@@ -574,6 +578,18 @@ def restyle(figure, target="paper", *, size_mm=None, print_mm=None, **options):
                 _correct_axes_layout(figure, ax)
         _fit_canvas(figure)
     _quiet_guides(figure)  # fitting the canvas may have scaled the colour bars up again
+    for ax in names:
+        # Points large enough that clusters read as filled shapes, at the panel size the figure ends up with.
+        figure.canvas.draw()
+        area = ax.bbox.width * ax.bbox.height * (72 / figure.dpi) ** 2
+        points = [c for c in ax.collections if isinstance(c, PathCollection) and len(c.get_offsets())]
+        if points and len(np.unique(np.concatenate([c.get_sizes() for c in points]))) == 1:  # sizes that encode a value are kept
+            n = sum(len(c.get_offsets()) for c in points)
+            for c in points:
+                # Sizes are for a marker one unit wide: Scanpy's "." is drawn half as wide, so it needs four times
+                # the size. Points are only ever enlarged.
+                width = np.ptp(c.get_paths()[0].vertices[:, 0]) if c.get_paths() else 1
+                c.set_sizes([max(float(c.get_sizes()[0]), float(np.clip(2 * area / n, 4, 30)) / max(width, .1) ** 2)])
     figure.canvas.draw()
     for ax in panels:
         if ax.axison:
