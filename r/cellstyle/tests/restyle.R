@@ -185,3 +185,10 @@ if (requireNamespace("ggrepel", quietly = TRUE)) {
 # Bars stacked to 1 are not titled "count".
 filled <- restyle(ggplot(data.frame(s = c("a", "a", "b"), g = c("x", "y", "x")), aes(s, fill = g)) + geom_bar(position = "fill"))
 stopifnot(identical(as.character(ggplot_build(filled)$plot$labels$y), "Proportion"))
+# Names Seurat writes on an embedding (geom_text at 4 mm, DimPlot(label = TRUE)) are set at the annotation size.
+if (requireNamespace("ggrepel", quietly = TRUE)) {
+  at <- data.frame(UMAP_1 = c(0, 6), UMAP_2 = c(0, 0), type = c("T", "B"))
+  seurat <- restyle(ggplot(cells, aes(UMAP_1, UMAP_2, colour = type)) + geom_point() +
+                      geom_text(aes(label = type), data = at, size = 4, colour = "black"))
+  stopifnot(seurat$layers[[2]]$aes_params$size < 3)
+}

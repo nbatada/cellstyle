@@ -221,7 +221,7 @@
       # Labels already repelled (ggrepel, Seurat's LabelClusters) at a library's default size are set at the
       # annotation size; on an embedding they also get the bold face and white halo.
       size <- layer$aes_params$size
-      if (!"size" %in% names(layer$mapping) && (is.null(size) || size %in% c(layer$geom$default_aes$size, 4)))
+      if (!"size" %in% names(layer$mapping) && (is.null(size) || round(size, 2) %in% c(3.87, 3.88, 4)))
         layer <- .resized(layer, size_pt * (if (embedding) .87 else 1) / ggplot2::.pt)
       plot$layers[[i]] <- if (embedding) .haloed(layer, names(c(as.list(plot$mapping), as.list(layer$mapping)))) else layer
       next
@@ -230,13 +230,16 @@
     # Sizes here are in mm; a layer sized in other units is left as it is.
     if (!(layer$geom_params$size.unit %||% "mm") %in% c("mm", 1L)) next
     mapped <- names(if (isTRUE(layer$inherit.aes)) c(as.list(plot$mapping), as.list(layer$mapping)) else layer$mapping)
-    size <- layer$aes_params$size %||% if (!"size" %in% mapped) size_pt * (if (embedding) .87 else 1) / ggplot2::.pt
+    # ggplot2's and ggrepel's default sizes (3.87, 3.88 mm) and Seurat's (DimPlot(label = TRUE): 4 mm) count as unset.
+    own <- layer$aes_params$size
+    if (!is.null(own) && round(own, 2) %in% c(3.87, 3.88, 4)) own <- NULL
+    size <- own %||% if (!"size" %in% mapped) size_pt * (if (embedding) .87 else 1) / ggplot2::.pt
     movable <- !is.null(layer$mapping$label) && all(names(layer$aes_params) %in% c("size", "colour", "family", "fontface")) &&
       inherits(layer$stat, "StatIdentity") && !isTRUE(layer$geom_params$check_overlap) &&
       (inherits(layer$position, "PositionIdentity") ||
        (inherits(layer$position, "PositionNudge") && !any(c(layer$position$x, layer$position$y) != 0)))
     if (movable && requireNamespace("ggrepel", quietly = TRUE)) {
-      fixed <- c(layer$aes_params, list(size = size))
+      fixed <- utils::modifyList(layer$aes_params, list(size = size))
       # Names on an embedding: bold with a thin white halo, so they read over the points without being large.
       if (embedding) fixed <- c(utils::modifyList(fixed, list(fontface = fixed$fontface %||% "bold")), list(bg.colour = "white", bg.r = .12))
       plot$layers[[i]] <- do.call(ggrepel::geom_text_repel, c(list(mapping = layer$mapping, data = layer$data,
