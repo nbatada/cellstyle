@@ -52,3 +52,9 @@ named <- restyle(ggplot(u, aes(x, y)) + geom_point(aes(colour = cluster)) + geom
 stopifnot(inherits(calc_element("axis.text.x.bottom", theme_get() + named$theme), "element_blank"),
           abs(named$layers[[2]]$aes_params$size * .pt - 6) < .01)
 if (requireNamespace("ggrepel", quietly = TRUE)) stopifnot(inherits(named$layers[[2]]$geom, "GeomTextRepel"))
+
+# A one-panel patchwork (as Seurat returns) is restyled like the plot inside it.
+wrapped <- ggplot(d, aes(g, n)) + geom_col()
+wrapped$patches <- list(plots = list())
+class(wrapped) <- c("patchwork", class(wrapped))
+stopifnot(!inherits(restyle(wrapped), "patchwork"))

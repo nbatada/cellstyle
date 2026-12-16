@@ -86,6 +86,11 @@ group_colours <- function(groups, path = NULL) {
 restyle <- function(plot, target = c("paper", "slide"), size_mm = NULL, output = NULL, group_titles = FALSE, path = NULL) {
   if (!inherits(plot, "ggplot")) stop("plot must be a ggplot.", call. = FALSE)
   target <- match.arg(target)
+  # Seurat returns a single plot wrapped as a one-panel patchwork.
+  if (inherits(plot, "patchwork") && !length(plot$patches$plots)) {
+    plot$patches <- NULL
+    class(plot) <- setdiff(class(plot), "patchwork")
+  }
   theme <- project_theme(path)
   for (aesthetic in c("colour", "fill")) {
     groups <- .mapped_groups(plot, aesthetic)
