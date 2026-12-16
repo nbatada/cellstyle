@@ -83,8 +83,11 @@ def _name_groups(ax):
     drawn = np.isfinite(xy).all(axis=1)  # a cell with a missing coordinate gives no position
     if len(faces) != len(xy) or not all(((faces == colour) & drawn).any() for _, colour in pairs):
         return
-    for name, colour in pairs:
-        ax.text(*np.median(xy[(faces == colour) & drawn], axis=0), name, ha="center", va="center")
+    at = [np.median(xy[(faces == colour) & drawn], axis=0) for _, colour in pairs]
+    if len({tuple(p) for p in at}) != len(at):
+        return  # two groups centred on one spot: names there could not be told apart, so the legend stays
+    for (name, _), (x, y) in zip(pairs, at):
+        ax.text(x, y, name, ha="center", va="center")
     legend.remove()
 
 

@@ -197,3 +197,20 @@ def test_a_cell_with_a_missing_coordinate_does_not_lose_its_group_name():
         warnings.simplefilter("ignore")
         cs.restyle(fig)
     assert all(np.isfinite(t.get_position()).all() for t in ax.texts)
+
+
+def test_groups_sharing_a_centre_keep_their_legend():
+    fig, ax = plt.subplots()
+    tab = plt.get_cmap("tab10").colors
+    angle = np.linspace(0, 2 * np.pi, 40, endpoint=False)
+    ring = np.round(np.c_[np.cos(angle), np.sin(angle)], 9)
+    ax.scatter(*np.r_[ring, 2 * ring].T, c=[tab[0]] * 40 + [tab[1]] * 40, s=4)
+    for g in range(2):
+        ax.scatter([], [], color=tab[g], label=f"G{g}")
+    ax.legend()
+    ax.set_xlabel("UMAP1")
+    ax.set_ylabel("UMAP2")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        cs.restyle(fig)
+    assert ax.get_legend() is not None or len({t.get_position() for t in ax.texts}) == len(ax.texts)
