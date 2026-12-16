@@ -77,19 +77,22 @@ def check_plot(plot):
         renderer.draw_text = original
     report['coverage']['checked'].append('Bounds of text emitted by the canvas renderer')
     legends = [legend for legend in [*(ax.get_legend() for ax in figure.axes), *figure.legends] if legend is not None]
+    outside = False
     for text in drawn:
         box = text.get_window_extent(renderer)
         if (box.x0 < figure.bbox.x0 - 1 or box.y0 < figure.bbox.y0 - 1 or
                 box.x1 > figure.bbox.x1 + 1 or box.y1 > figure.bbox.y1 + 1):
             if any(text in legend.get_texts() or text is legend.get_title() for legend in legends):
-                # A legend placed beside the panel (Scanpy's default) is kept by bbox_inches="tight", as Scanpy saves.
+                # A legend placed beside the panel (Scanpy's default) is kept by bbox_inches="tight", as Scanpy saves,
+                # but cropped on a fixed canvas: not an error, never a PASS.
+                outside = True
                 note = 'A legend lies outside the canvas: it is kept only when saved with bbox_inches="tight".'
                 if note not in report['coverage']['limitations']:
                     report['coverage']['limitations'].append(note)
                 continue
             report['diagnostics'].append({'code': 'TEXT_OUTSIDE_CANVAS', 'text': text.get_text(),
                 'message': 'Text extends beyond the canvas; move it or increase size_mm.'})
-    unsupported = False
+    unsupported = outside
 
     def warn(code, axes, message):
         report['diagnostics'].append({'code': code, 'message': message} | ({} if axes is None else {'axes': axes}))

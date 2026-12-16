@@ -94,7 +94,8 @@ def test_hand_drawn_p_over_a_violin_is_flagged_and_elsewhere_unverified():
 
 def test_no_false_alarms_on_a_side_legend_a_dot_matrix_or_points_coloured_by_donor(tmp_path):
     fig, ax, *_ = _embedding()
-    assert "TEXT_OUTSIDE_CANVAS" not in {d["code"] for d in cs.check(fig)["diagnostics"]}
+    report = cs.check(fig)  # a side legend is not an error, but a fixed-canvas save crops it: never PASS
+    assert "TEXT_OUTSIDE_CANVAS" not in {d["code"] for d in report["diagnostics"]} and report["status"] == "PARTIAL"
     (tmp_path / "cellstyle.json").write_text(json.dumps({"colors": {"Blood": "#D55E00", "Lung": "#0072B2"}}))
     fig, ax = plt.subplots()
     ax.scatter(np.tile([0, 1], 3), np.repeat([0, 1, 2], 2), c=plt.get_cmap("Reds")(np.linspace(0, 1, 6)))
