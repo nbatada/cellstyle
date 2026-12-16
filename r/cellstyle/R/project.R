@@ -36,13 +36,15 @@ scale_fill_project <- function(..., path = NULL) .project_scale(ggplot2::scale_f
               "#33A02C", "#FF7F00", "#661100", "#6699CC", "#DDCC77", "#FB9A99", "#A6CEE3", "#CAB2D6")
 
 group_colours <- function(groups, path = NULL) {
+  groups <- as.character(groups)
   named <- project_theme(path)$colors
   known <- c(named, .session$colours[setdiff(names(.session$colours), names(named))])
   new <- setdiff(groups, names(known))
   if (length(new)) {
     free <- .palette[!.palette %in% toupper(known)]
+    # Past the fixed palette, golden-angle hues: each new group gets a hue no earlier group has.
     if (length(free) < length(new))
-      free <- c(free, grDevices::hcl(seq(15, 375, length.out = length(new) - length(free) + 1L)[-1L], 90, 55))
+      free <- c(free, grDevices::hcl(((length(known) + seq_len(length(new) - length(free))) * 137.508) %% 360, 90, 55))
     added <- stats::setNames(free[seq_along(new)], new)
     .session$colours <- c(.session$colours, added)
     known <- c(known, added)
@@ -55,6 +57,7 @@ group_colours <- function(groups, path = NULL) {
   for (i in 0:length(plot$layers)) {
     quo <- if (i) plot$layers[[i]]$mapping[[aesthetic]] else plot$mapping[[aesthetic]]
     if (i && is.null(quo) && isTRUE(plot$layers[[i]]$inherit.aes)) quo <- plot$mapping[[aesthetic]]
+    if (i && is.function(plot$layers[[i]]$data)) return(NULL)
     data <- if (i && is.data.frame(plot$layers[[i]]$data)) plot$layers[[i]]$data else plot$data
     if (is.null(quo) || !is.data.frame(data)) next
     value <- tryCatch(rlang::eval_tidy(quo, data), error = function(e) NULL)
@@ -67,10 +70,7 @@ group_colours <- function(groups, path = NULL) {
   list(levels = levels[!is.na(levels)], alphabetical = ordered)
 }
 
-.user_scale <- function(plot, aesthetic) {
-  scale <- plot$scales$get_scales(aesthetic)
-  !is.null(scale) && !grepl("hue|discrete", paste(deparse(scale$call[[1]]), collapse = ""))
-}
+.user_scale <- function(plot, aesthetic) !is.null(plot$scales$get_scales(aesthetic))
 
 # The project order for these groups: the first order list in cellstyle.json naming them all, unless a factor
 # already puts them in a deliberate (non-alphabetical) order.
@@ -83,7 +83,8 @@ group_colours <- function(groups, path = NULL) {
 # Restyle an existing ggplot in one call: the cellstyle look for a paper or a slide at its final size, the same
 # colour and order for each group in every figure (cellstyle.json first, then colours kept for the session),
 # and tick labels and legends fitted to that size. A colour scale the plot already sets is kept.
-restyle <- function(plot, target = c("paper", "slide"), size_mm = NULL, output = NULL, group_titles = FALSE, path = NULL) {
+restyle <- function(plot, target = c("paper", "slide"), size_mm = NULL, output = NULL, group_titles = FALSE, path = NULL,
+                    print_mm = NULL) {
   if (!inherits(plot, "ggplot")) stop("plot must be a ggplot.", call. = FALSE)
   target <- match.arg(target)
   # Seurat returns a single plot wrapped as a one-panel patchwork.
@@ -108,7 +109,9 @@ restyle <- function(plot, target = c("paper", "slide"), size_mm = NULL, output =
     groups <- .mapped_groups(plot, aesthetic)
     if (is.null(groups) || !is.null(plot$scales$get_scales(aesthetic))) next
     order <- .project_order(groups, theme)
-    if (!is.null(order)) plot <- plot + (if (aesthetic == "x") ggplot2::scale_x_discrete else ggplot2::scale_y_discrete)(limits = order)
+    # A limits function keeps free facet scales free: each panel shows its own groups, in project order.
+    if (!is.null(order)) plot <- plot + (if (aesthetic == "x") ggplot2::scale_x_discrete else ggplot2::scale_y_discrete)(
+      limits = local({ fixed <- order; function(levels) c(intersect(fixed, levels), levels[is.na(levels)]) }))
   }
-  style_plot(plot, size_mm = size_mm, output = output, group_titles = group_titles, target = target)
+  style_plot(plot, size_mm = size_mm, output = output, group_titles = group_titles, target = target, print_mm = print_mm)
 }

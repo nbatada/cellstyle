@@ -58,3 +58,66 @@ wrapped <- ggplot(d, aes(g, n)) + geom_col()
 wrapped$patches <- list(plots = list())
 class(wrapped) <- c("patchwork", class(wrapped))
 stopifnot(!inherits(restyle(wrapped), "patchwork"))
+
+# Explicit discrete palettes, computed labels and mapped text colour and size are all kept.
+hue <- restyle(ggplot(d, aes(g, n, fill = g)) + geom_col() + scale_fill_discrete(type = c("red", "blue", "green")))
+stopifnot(identical(fills(hue), toupper(c("red", "blue", "green"))))
+counted <- restyle(ggplot(d, aes(g)) + geom_bar() + geom_text(stat = "count", aes(label = after_stat(count))))
+stopifnot(identical(ggplot_build(counted)$data[[2]]$label, c(1, 1, 1)))
+coloured <- restyle(ggplot(d, aes(n, n, label = g, colour = g, size = n)) + geom_text())
+built <- ggplot_build(coloured)$data[[1]]
+stopifnot(length(unique(built$colour)) == 3L, length(unique(built$size)) == 3L)
+
+# A legend hidden on the scale stays hidden; parsed labels stay parsed.
+hidden <- restyle(ggplot(u, aes(x, y, colour = cluster)) + geom_point(size = .3) + scale_colour_discrete(guide = "none"))
+stopifnot(!any(grepl("guide-box", ggplotGrob(hidden)$layout$name[!vapply(ggplotGrob(hidden)$grobs, inherits, logical(1), "zeroGrob")])))
+parsed <- restyle(ggplot(data.frame(x = 1:2, y = 1:2, l = c("italic(TP53)", "alpha")), aes(x, y, label = l)) + geom_text(parse = TRUE))
+stopifnot(isTRUE(parsed$layers[[1]]$geom_params$parse))
+
+# A legend set up on the scale keeps its settings; groups past the fixed palette never share a colour.
+keyed <- restyle(ggplot(u, aes(x, y, colour = cluster)) + geom_point(size = .3) +
+                 scale_colour_discrete(guide = guide_legend(reverse = TRUE, override.aes = list(shape = 17))))
+stopifnot(isTRUE(keyed$guides$guides$colour$params$reverse), identical(keyed$guides$guides$colour$params$override.aes$shape, 17))
+many <- unlist(lapply(1:30, function(i) group_colours(paste0("extra group ", i))))
+stopifnot(!anyDuplicated(toupper(many)))
+
+# Styling does not change the plot it was given; factor group names are looked up by name.
+original <- ggplot(d, aes(n, n, label = g)) + geom_text(check_overlap = TRUE)
+invisible(restyle(original))
+stopifnot(is.null(original$layers[[1]]$aes_params$size))
+stopifnot(identical(group_colours(factor(c("b", "c"))), group_colours(c("b", "c"))))
+
+# Groups made by a layer's data function are left to ggplot2; repelled labels are never dropped.
+made <- restyle(ggplot(d, aes(n, n, colour = g)) + geom_point(data = function(x) transform(x, g = paste0(g, "_new"))))
+stopifnot(!any(ggplot_build(made)$data[[1]]$colour == "#BDBDBD"))
+crowd <- restyle(ggplot(data.frame(x = 1, y = 1, l = letters), aes(x, y, label = l)) + geom_text())
+stopifnot(is.infinite(crowd$layers[[1]]$geom_params$max.overlaps))
+if (requireNamespace("jsonlite", quietly = TRUE)) {
+  free <- restyle(ggplot(data.frame(r = c("PD", "SD", "PR"), n = 1:3, f = c("a", "a", "b")), aes(r, n)) + geom_col() +
+                  facet_wrap(~f, scales = "free_x"), path = file.path(folder, "cellstyle.json"))
+  stopifnot(identical(ggplot_build(free)$layout$panel_params[[2]]$x$get_labels(), "PR"))
+}
+
+# Each axis keeps its own project order when only one axis is covered.
+if (requireNamespace("jsonlite", quietly = TRUE)) {
+  tiles <- restyle(ggplot(data.frame(r = c("PD", "PR"), g = c("u", "v")), aes(r, g)) + geom_tile(), path = file.path(folder, "cellstyle.json"))
+  stopifnot(identical(ggplot_build(tiles)$layout$panel_params[[1]]$x$get_labels(), c("PR", "PD")))
+}
+
+# Missing groups stay on an ordered axis; text sized in points is left alone.
+if (requireNamespace("jsonlite", quietly = TRUE)) {
+  gaps <- restyle(ggplot(data.frame(r = c("PR", NA), n = 1:2), aes(r, n)) + geom_col(), path = file.path(folder, "cellstyle.json"))
+  stopifnot(nrow(ggplot_build(gaps)$data[[1]]) == 2L)
+}
+pts <- restyle(ggplot(data.frame(x = 1, y = 1, l = "a"), aes(x, y, label = l)) + geom_text(size = 8, size.unit = "pt"))
+stopifnot(inherits(pts$layers[[1]]$geom, "GeomText"), !inherits(pts$layers[[1]]$geom, "GeomTextRepel"))
+
+# print_mm: a canvas saved at 180 mm and printed at 90 mm gets text drawn twice as large.
+big <- restyle(ggplot(d, aes(g, n)) + geom_col(), size_mm = c(180, 120), print_mm = 90)
+stopifnot(calc_element("axis.title.x", theme_get() + big$theme)$size == 16)
+# A dot plot's colour bar and size legend go below, each on its own row, when that leaves a bigger panel.
+dots <- data.frame(g = rep(c("B cells", "CD14+ Monocytes", "CD4 T cells", "NK cells"), 3), gene = rep(c("LYZ", "CD3E", "NKG7"), each = 4),
+                   avg = runif(12), pct = runif(12, 0, 100))
+dotted <- restyle(ggplot(dots, aes(g, gene)) + geom_point(aes(size = pct, colour = avg)) +
+                  labs(colour = "scaled average expression", size = "% cells expressing gene"), size_mm = c(70, 60))
+stopifnot(identical(dotted$theme$legend.position, "bottom"), identical(dotted$theme$legend.box, "vertical"))

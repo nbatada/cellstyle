@@ -13,14 +13,15 @@ project_theme(path = NULL)
 scale_colour_project(..., path = NULL)
 scale_color_project(..., path = NULL)
 scale_fill_project(..., path = NULL)
-restyle(plot, target = c("paper", "slide"), size_mm = NULL, output = NULL, group_titles = FALSE, path = NULL)
+restyle(plot, target = c("paper", "slide"), size_mm = NULL, output = NULL, group_titles = FALSE, path = NULL,
+        print_mm = NULL)
 group_colours(groups, path = NULL)
 }
 \arguments{
 \item{path}{Path to the theme file; found automatically when \code{NULL}.}
 \item{plot}{A ggplot.}
 \item{...}{Passed to the manual scale.}
-\item{target, size_mm, output, group_titles}{As in \code{style_plot}: the final size the plot is fitted to.}
+\item{target, size_mm, output, group_titles, print_mm}{As in \code{style_plot}: the final size the plot is fitted to.}
 \item{groups}{Group names.}
 }
 \value{\code{project_theme} returns the theme as a list; the scales return ggplot2 scales; \code{restyle} returns the styled plot;
