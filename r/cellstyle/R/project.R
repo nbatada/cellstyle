@@ -36,6 +36,7 @@ scale_fill_project <- function(..., path = NULL) .project_scale(ggplot2::scale_f
               "#33A02C", "#FF7F00", "#661100", "#6699CC", "#DDCC77", "#FB9A99", "#A6CEE3", "#CAB2D6")
 
 group_colours <- function(groups, path = NULL) {
+  groups <- as.character(groups)
   named <- project_theme(path)$colors
   known <- c(named, .session$colours[setdiff(names(.session$colours), names(named))])
   new <- setdiff(groups, names(known))

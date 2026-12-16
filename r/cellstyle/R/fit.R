@@ -156,7 +156,10 @@
       plot$layers[[i]] <- do.call(ggrepel::geom_text_repel, c(list(mapping = layer$mapping, data = layer$data,
         inherit.aes = layer$inherit.aes, show.legend = layer$show.legend, min.segment.length = Inf, box.padding = .1,
         seed = 1, parse = isTRUE(layer$geom_params$parse)), Filter(Negate(is.null), fixed)))
-    } else if (!is.null(size)) plot$layers[[i]]$aes_params$size <- size
+    } else if (!is.null(size)) {
+      plot$layers[[i]] <- ggplot2::ggproto(NULL, layer)
+      plot$layers[[i]]$aes_params$size <- size
+    }
   }
   plot
 }

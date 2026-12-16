@@ -80,3 +80,9 @@ keyed <- restyle(ggplot(u, aes(x, y, colour = cluster)) + geom_point(size = .3) 
 stopifnot(isTRUE(keyed$guides$guides$colour$params$reverse), identical(keyed$guides$guides$colour$params$override.aes$shape, 17))
 many <- unlist(lapply(1:30, function(i) group_colours(paste0("extra group ", i))))
 stopifnot(!anyDuplicated(toupper(many)))
+
+# Styling does not change the plot it was given; factor group names are looked up by name.
+original <- ggplot(d, aes(n, n, label = g)) + geom_text(check_overlap = TRUE)
+invisible(restyle(original))
+stopifnot(is.null(original$layers[[1]]$aes_params$size))
+stopifnot(identical(group_colours(factor(c("b", "c"))), group_colours(c("b", "c"))))
