@@ -32,7 +32,6 @@ Retain native Seurat `DimPlot` and `FeaturePlot` when appropriate. Themes/scales
 
 ```r
 p <- quantitative_scatter(d, "time", "response", output = "scatter.pdf")
-p <- replicate_distribution(d, "condition", "response")
 p <- style_plot(Seurat::DimPlot(object, combine = FALSE)[[1]])
 ```
 
@@ -40,17 +39,7 @@ The default helpers return native ggplots. `output` is optional and saving refus
 
 ## Show biological replicates
 
-```r
-install.packages("ggbeeswarm")  # once, if not already installed
-p_replicates <- replicate_distribution(
-  d, x = "condition", y = "response",
-  order = c("control", "treated"), palette = identity_colors,
-  alpha = 0.60, point_size = 1.5
-) + theme_cellstyle("manuscript")
-print(p_replicates)
-```
-
-This draws a true beeswarm, open median, and IQR. Each row must represent the intended observation; CellStyle does not infer replication. Missing `ggbeeswarm` produces an error, not a substitute jitter plot.
+Draw replicates with ggplot2 (for example `ggbeeswarm::geom_beeswarm()`), then `restyle(p)` and `compare_groups(p, d, x, y, unit = "donor")`. CellStyle does not infer replication.
 
 For a quantitative scatter:
 

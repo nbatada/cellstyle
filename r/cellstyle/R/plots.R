@@ -12,42 +12,6 @@
     stop("y must be numeric, with finite values or NA.", call. = FALSE)
 }
 
-replicate_distribution <- function(data, x, y, order = NULL, palette = NULL, alpha = 1, point_size = 1.5, output = NULL) {
-  .require_optional("ggbeeswarm")
-  .columns(data, x, y)
-  .scalar_number(alpha, "alpha", 0, 1)
-  .scalar_number(point_size, "point_size", .Machine$double.eps)
-  groups <- data[[x]]
-  if (!is.atomic(groups) || anyNA(groups)) stop("x must contain nonmissing categorical identities.", call. = FALSE)
-  if (is.null(order)) {
-    order <- if (is.factor(groups)) levels(groups) else if (is.numeric(groups)) sort(unique(groups)) else unique(groups)
-  }
-  order <- as.character(order)
-  if (!length(order) || anyNA(order) || anyDuplicated(order) || !all(as.character(groups) %in% order))
-    stop("order must contain every observed identity exactly once; additional empty levels are allowed.", call. = FALSE)
-  if (is.null(palette)) palette <- stats::setNames(editorial_vivid(length(order)), order)
-  palette <- .identity_values(palette)
-  if (!all(order %in% names(palette))) stop("palette must name every displayed identity.", call. = FALSE)
-  d <- data.frame(.cellstyle_group = factor(as.character(groups), levels = order), .cellstyle_value = data[[y]])
-  summary <- do.call(rbind, lapply(order, function(group) {
-    v <- d$.cellstyle_value[d$.cellstyle_group == group]
-    v <- v[!is.na(v)]
-    if (!length(v)) return(NULL)
-    q <- stats::quantile(v, c(.25, .5, .75), type = 7, names = FALSE)
-    data.frame(.cellstyle_group = group, q1 = q[1], median = q[2], q3 = q[3])
-  }))
-  if (is.null(summary)) summary <- data.frame(.cellstyle_group = character(), q1 = numeric(), median = numeric(), q3 = numeric())
-  summary$.cellstyle_group <- factor(summary$.cellstyle_group, levels = order)
-  p <- ggplot2::ggplot(d, ggplot2::aes(x = .data$.cellstyle_group, y = .data$.cellstyle_value)) +
-    ggbeeswarm::geom_beeswarm(ggplot2::aes(colour = .data$.cellstyle_group), method = "swarm", alpha = alpha, size = point_size, show.legend = FALSE) +
-    ggplot2::geom_linerange(data = summary, ggplot2::aes(x = .data$.cellstyle_group, ymin = .data$q1, ymax = .data$q3), inherit.aes = FALSE, colour = "#000000", linewidth = .55) +
-    ggplot2::geom_point(data = summary, ggplot2::aes(x = .data$.cellstyle_group, y = .data$median), inherit.aes = FALSE, shape = 21, fill = "white", colour = "#000000", size = 2, stroke = .4) +
-    scale_colour_cellstyle(palette) + ggplot2::scale_x_discrete(limits = order, drop = FALSE) +
-    ggplot2::labs(x = x, y = y)
-  attr(p, "cellstyle_size_mm") <- c(width = 90 + 15 * max(0, length(order) - 3), height = 60)
-  style_plot(p, output = output)
-}
-
 quantitative_scatter <- function(data, x, y, color = "#1764AB", alpha = 1, point_size = 1.5, fit = FALSE, output = NULL) {
   .columns(data, x, y)
   if (!is.numeric(data[[x]]) || any(!is.finite(data[[x]]) & !is.na(data[[x]]))) stop("x must be numeric, with finite values or NA.", call. = FALSE)

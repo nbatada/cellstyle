@@ -28,24 +28,6 @@ case("1 named identities, native theme and facets compose", {
     scale_colour_cellstyle(colors))$data[[1]]) == 2L)
 })
 
-case("2 true beeswarm preserves observations and median/IQR", {
-  if (requireNamespace("ggbeeswarm", quietly = TRUE)) {
-    d <- data.frame(group = factor(rep(c("B", "A"), each = 4), levels = c("B", "A", "empty")), value = c(1, 1, 2, 4, 3, 4, 7, 8))
-    before <- d
-    p <- replicate_distribution(d, "group", "value")
-    b <- ggplot_build(p)
-    stopifnot(identical(d, before), identical(p$data$.cellstyle_value, d$value),
-      inherits(p$layers[[1]]$position, "PositionBeeswarm"),
-      identical(sort(b$data[[1]]$y), sort(d$value)),
-      identical(as.character(p$layers[[2]]$data$.cellstyle_group), c("B", "A")),
-      isTRUE(all.equal(p$layers[[2]]$data$median, c(1.5, 5.5))),
-      isTRUE(all.equal(p$layers[[2]]$data$q1, c(1, 3.75))),
-      isTRUE(all.equal(p$layers[[2]]$data$q3, c(2.5, 7.25))),
-      identical(p$scales$get_scales("x")$limits, c("B", "A", "empty")),
-      p$layers[[3]]$aes_params$shape == 21)
-  } else cat("SKIP installed beeswarm geometry; optional dependency absent\n")
-})
-
 case("3 quantitative scatter keeps native data and opt-in fit", {
   d <- data.frame(x = 1:6, y = c(2, 3, 2, 6, 4, 7))
   p <- quantitative_scatter(d, "x", "y")
@@ -82,11 +64,8 @@ case("5 optional dependencies fail locally with installation guidance", {
   sandbox$requireNamespace <- function(...) FALSE
   environment(guard) <- sandbox
   sandbox$.require_optional <- guard
-  replicate_missing <- replicate_distribution
   labels_missing <- repel_labels
-  environment(replicate_missing) <- sandbox
   environment(labels_missing) <- sandbox
-  expect_error(replicate_missing(data.frame(g = "A", v = 1), "g", "v"), "install.packages.*ggbeeswarm")
   expect_error(labels_missing(data.frame(x = 1), aes(x = x)), "install.packages.*ggrepel")
   if (requireNamespace("ggrepel", quietly = TRUE)) {
     d <- data.frame(x = 1:2, y = 1:2, label = c("A", "B"))

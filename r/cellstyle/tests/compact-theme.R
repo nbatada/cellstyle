@@ -23,17 +23,8 @@ s2 <- quantitative_scatter(d, "x", "y", color = "red", alpha = .3, point_size = 
 stopifnot(s2$layers[[1]]$aes_params$alpha == .3,
           s2$layers[[1]]$aes_params$size == 2)
 
-if (requireNamespace("ggbeeswarm", quietly = TRUE)) {
-  d <- data.frame(group = c("A", "A", "B"), value = c(1, 2, 3))
-  b <- replicate_distribution(d, "group", "value")
-  stopifnot(b$layers[[1]]$aes_params$alpha == 1,
-            identical(as.numeric(b$data$.cellstyle_value), d$value))
-  b2 <- replicate_distribution(d, "group", "value", alpha = .4)
-  stopifnot(b2$layers[[1]]$aes_params$alpha == .4)
-}
-
 # An explicit base size scales the approved role ratios instead of being ignored.
 large <- theme_cellstyle("manuscript", base_size = 16)
 stopifnot(large$axis.title$size == 16, large$axis.text$size == 13.5,
           large$legend.text$size == 11, large$plot.title$size == 17.5)
-cat("PASS: compact theme, native marker overrides, replicate opacity and explicit base size\n")
+cat("PASS: compact theme, native marker overrides and explicit base size\n")

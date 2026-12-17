@@ -1,11 +1,14 @@
 options(device = function(...) grDevices::pdf(NULL))
 library(cellstyle)
 library(ggplot2)
+# Ordinary ggplot2 plots: compare_groups works on the user's own plot.
+dots <- function(d, x, y) ggplot(d, aes(.data[[x]], .data[[y]])) + geom_point()
+boxes <- function(d, x, y) ggplot(d, aes(.data[[x]], .data[[y]])) + geom_boxplot()
 
 set.seed(1)
 d <- data.frame(arm = factor(rep(c("Vehicle", "Low", "High"), each = 6), c("Vehicle", "Low", "High")),
                 value = c(rnorm(6, 10, 2), rnorm(6, 13, 2), rnorm(6, 20, 2)))
-p <- compare_groups(replicate_distribution(d, "arm", "value"), d, "arm", "value", unit = "row")
+p <- compare_groups(dots(d, "arm", "value"), d, "arm", "value", unit = "row")
 s <- attr(p, "cellstyle_stats")
 welch <- t.test(d$value[d$arm == "Vehicle"], d$value[d$arm == "Low"])$p.value
 stopifnot(nrow(s) == 3L, isTRUE(all.equal(s$p[1], welch)), isTRUE(all.equal(s$p_adjusted, p.adjust(s$p, "holm"))),
@@ -15,19 +18,19 @@ stopifnot(identical(as.vector(built$layout$panel_scales_x[[1]]$get_labels()), c(
 
 cells <- data.frame(condition = rep(c("Control", "Treated"), each = 600), donor = rep(rep(letters[1:4], each = 150), 2), score = rnorm(1200))
 cells$donor <- paste0(substr(cells$condition, 1, 1), cells$donor)
-base <- box_distribution(cells, "condition", "score")
+base <- boxes(cells, "condition", "score")
 refused <- tryCatch(compare_groups(base, cells, "condition", "score"), warning = function(w) conditionMessage(w))
 stopifnot(is.character(refused), grepl("replicate of condition is not stated", refused))
 # 3 donors x 10 cells per arm: few enough rows to look like replicates, still no test without unit.
 few <- do.call(rbind, lapply(split(cells, cells$donor), head, 10))
 few <- few[substr(few$donor, 2, 2) != "d", ]
-refused <- tryCatch(compare_groups(box_distribution(few, "condition", "score"), few, "condition", "score"),
+refused <- tryCatch(compare_groups(boxes(few, "condition", "score"), few, "condition", "score"),
                     warning = function(w) conditionMessage(w))
 stopifnot(is.character(refused), grepl("not stated", refused))
 stated <- tryCatch(compare_groups(base, cells, "condition", "score", unit = "row"), warning = function(w) conditionMessage(w))
 stopifnot(is.character(stated), grepl("although unit", stated))
 per_donor <- aggregate(score ~ condition + donor, cells, mean)
-tested <- compare_groups(replicate_distribution(per_donor, "condition", "score"), cells, "condition", "score", unit = "donor")
+tested <- compare_groups(dots(per_donor, "condition", "score"), cells, "condition", "score", unit = "donor")
 stopifnot(attr(tested, "cellstyle_stats")$n_a == 4L, grepl("donor", figure_caption(tested)))
 
 x <- runif(25, 0, 10)
@@ -85,11 +88,11 @@ nested <- compare_groups(ggplot2::ggplot(wells, ggplot2::aes(time, v)) + ggplot2
 stopifnot(all(attr(nested, "cellstyle_stats")[c("n_a", "n_b")] == 3))
 
 incomplete <- data.frame(arm = rep(c("A", "B"), each = 5), subject = c(1:5, 3:7), value = c(1, 2, 3, 4, 5, 4, 6, 9, 8, 9))
-part <- compare_groups(replicate_distribution(incomplete, "arm", "value"), incomplete, "arm", "value", pair = "subject")
+part <- compare_groups(dots(incomplete, "arm", "value"), incomplete, "arm", "value", pair = "subject")
 stopifnot(attr(part, "cellstyle_stats")$n_a == 3, grepl("complete pairs tested: 3 for A vs B", figure_caption(part), fixed = TRUE))
 
 three <- data.frame(arm = rep(c("A", "B", "C"), each = 4), value = c(1, 2, 3, 4, 5, 6, 7, 8, 2, 3, 4, 5))
-limited <- replicate_distribution(three, "arm", "value") + ggplot2::scale_x_discrete(limits = c("A", "B"))
+limited <- dots(three, "arm", "value") + ggplot2::scale_x_discrete(limits = c("A", "B"))
 shown <- suppressWarnings(compare_groups(limited, three, "arm", "value", unit = "row"))
 stopifnot(nrow(attr(shown, "cellstyle_stats")) == 1, identical(ggplot2::layer_scales(shown)$x$get_limits(), c("A", "B")))
 
@@ -103,10 +106,10 @@ local({
 
 # unit = "row" always means every row; a column named "row" makes it ambiguous and is refused.
 rows <- data.frame(arm = rep(c("A", "B"), each = 6), y = c(1, 2, 4, 6, 8, 9, 2, 5, 4, 10, 9, 13))
-by_row <- compare_groups(replicate_distribution(rows, "arm", "y"), rows, "arm", "y", unit = "row")
+by_row <- compare_groups(dots(rows, "arm", "y"), rows, "arm", "y", unit = "row")
 stopifnot(all(attr(by_row, "cellstyle_stats")$n_a == 6L))
 rows$row <- rep(c(1, 1, 2, 2, 3, 3), 2)
-clash <- tryCatch(compare_groups(replicate_distribution(rows, "arm", "y"), rows, "arm", "y", unit = "row"),
+clash <- tryCatch(compare_groups(dots(rows, "arm", "y"), rows, "arm", "y", unit = "row"),
                   error = function(e) conditionMessage(e))
 stopifnot(is.character(clash), grepl("column named", clash))
 # Donors shared by other groups do not pair the groups compared.
