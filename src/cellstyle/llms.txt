@@ -43,11 +43,10 @@ cs.plot(df, x, y, hue=, pair=, compare=, unit=, fit=, corr=, highlight=)
     fit="linear" -> line, 95% band, R2, P, n.  fit="dose-response" -> 4PL curve, EC50 with 95% CI.
 cs.pl.pca(samples_by_features, meta=, color=, shape=)   variance share on the axes, equal scaling
 cs.pl.heatmap(matrix, zscore="rows", col_annot=, row_annot=, split=, row_split=, cluster=True, label_rows=[...])
-cs.pl.dotplot(adata, {"T cell": ["CD3E", ...]}, groupby="cell_type")
 cs.pl.enrichment(table, term, x, p=, size=, group=)     long GO terms are wrapped or abbreviated; cs.label_map(fig)
-cs.pl.volcano(table, lfc, p)   cs.pl.feature(adata, gene)   cs.pl.proportions(obs, sample, group)
+cs.pl.volcano(table, lfc, p)   cs.pl.proportions(obs, sample, group)
 cs.pl.honeycomb(obs, group, color, replicate=, arrange="bias"|{group: lineage}, facet=, outline=, label_by=, mark="shared"|{label: groups})   hexagon of cells per group; overview, not a test
-cs.pl.forest   cs.pl.paired   cs.pl.facet   cs.cluster_outline   cs.label_groups
+cs.pl.forest   cs.pl.paired   cs.cluster_outline   cs.label_groups
 
 ## Outputs you can read back
 ax.cellstyle_stats   table of tests or fits        cs.caption(fig)    legend sentence

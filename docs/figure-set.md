@@ -45,6 +45,5 @@ measurements, denominator, source authority or statistical claim is inferred.
 Checking draws the existing figures to resolve native encodings. Their existing
 layout engines may run as on any normal draw. The checker does not change colors,
 scales, data or labels and never repairs a mismatch automatically. This is separate
-from check_plot, which checks individual-panel geometry, and the existing sourced
-semantic-contract API. R support and persistence of live artist bindings are not
+from check_plot, which checks individual-panel geometry. R support and persistence of live artist bindings are not
 implemented in this increment.

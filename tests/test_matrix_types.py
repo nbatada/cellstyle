@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from cellstyle.matrices import dotplot, heatmap
+from cellstyle.matrices import heatmap
 
 
 @pytest.fixture
@@ -13,40 +13,6 @@ def summaries():
     means = pd.DataFrame([[0., 2.], [np.nan, 1.]], index=["B", "A"], columns=["G2", "G1"])
     fractions = pd.DataFrame([[0., .5], [.25, np.nan]], index=["B", "A"], columns=["G2", "G1"])
     return means, fractions
-
-
-def test_dotplot_preserves_order_zero_and_missing(summaries):
-    means, fractions = summaries
-    means_before, fractions_before = means.copy(deep=True), fractions.copy(deep=True)
-    ax = dotplot(means, fractions, colour_label="Mean log1p expression",
-                 size_label="Cells with expression > 0 (%)", row_order=["A", "B"],
-                 column_order=["G1", "G2"])
-    try:
-        assert [tick.get_text() for tick in ax.get_yticklabels()] == ["A", "B"]
-        assert [tick.get_text() for tick in ax.get_xticklabels()] == ["G1", "G2"]
-        dots = ax.collections[0]
-        assert len(dots.get_offsets()) == 2  # two finite paired summaries; zero is retained
-        assert 0 in dots.get_sizes()
-        assert len(ax.collections[1].get_offsets()) == 2  # unavailable, visually distinct from zero
-        assert np.allclose(ax.figure.get_size_inches() * 25.4, [95, 60])
-        pd.testing.assert_frame_equal(means, means_before)
-        pd.testing.assert_frame_equal(fractions, fractions_before)
-    finally:
-        plt.close(ax.figure)
-
-
-def test_dotplot_rejects_misaligned_or_invalid_fraction(summaries):
-    means, fractions = summaries
-    with pytest.raises(ValueError, match="identical labels"):
-        dotplot(means, fractions.rename(index={"A": "other"}), colour_label="x", size_label="y")
-    with pytest.raises(ValueError, match="between 0 and 1"):
-        dotplot(means.fillna(1), fractions.fillna(2), colour_label="x", size_label="y")
-    with pytest.raises(ValueError, match="nonnegative"):
-        dotplot(means.fillna(-1), fractions.fillna(.5), colour_label="x", size_label="y")
-    with pytest.raises(ValueError, match="non-empty"):
-        dotplot(means.fillna(1), fractions.fillna(.5), colour_label="", size_label="y")
-    with pytest.raises(ValueError, match="infinite"):
-        dotplot(means.fillna(1), fractions.replace(.5, np.inf), colour_label="x", size_label="y")
 
 
 def test_heatmap_keeps_zero_missing_and_uses_explicit_scale(summaries):
@@ -123,40 +89,3 @@ def test_heatmap_rejects_all_missing_matrix():
     with pytest.raises(ValueError, match="at least one finite"):
         heatmap(pd.DataFrame([[np.nan]], index=["A"], columns=["G1"]), scale_label="x")
 
-
-def test_numeric_labels_and_fraction_guides_are_supported():
-    means = pd.DataFrame([[1., 2.]], index=[0], columns=[1, 2])
-    fractions = pd.DataFrame([[.25, .5]], index=[0], columns=[1, 2])
-    ax = dotplot(means, fractions, colour_label="Mean", size_label="Fraction positive", size_guide_unit="fraction")
-    try:
-        assert [tick.get_text() for tick in ax.get_yticklabels()] == ["0"]
-        text = {item.get_text() for item in ax.get_legend().get_texts()}
-        assert text >= {"0.25", "0.5", "1"}
-    finally:
-        plt.close(ax.figure)
-    ambiguous = pd.DataFrame([[1., 2.]], index=["A"], columns=[1, "1"])
-    with pytest.raises(ValueError, match="visibly unique"):
-        heatmap(ambiguous, scale_label="x")
-
-
-def test_external_axes_keep_caller_canvas_size():
-    means = pd.DataFrame([[1., 2.]], index=["A"], columns=["G1", "G2"])
-    fractions = pd.DataFrame([[.25, .5]], index=["A"], columns=["G1", "G2"])
-    fig, ax = plt.subplots(figsize=(4, 3), layout="constrained")
-    dotplot(means, fractions, colour_label="Mean", size_label="Fraction", ax=ax)
-    assert tuple(fig.get_size_inches()) == (4, 3)
-    plt.close(fig)
-    fig, ax = plt.subplots(figsize=(4, 3), layout="constrained")
-    heatmap(means, scale_label="Mean", ax=ax)
-    assert tuple(fig.get_size_inches()) == (4, 3)
-    plt.close(fig)
-
-
-def test_external_dot_guide_matches_observed_area():
-    means = pd.DataFrame([[1.]])
-    fig, ax = plt.subplots()
-    dotplot(means, means, colour_label="Mean", size_label="Fraction", ax=ax)
-    largest = ax.get_legend().get_lines()[-1]
-    assert largest.get_markersize() ** 2 == pytest.approx(ax.collections[0].get_sizes()[0])
-    assert largest.get_markeredgewidth() == 0
-    plt.close(fig)

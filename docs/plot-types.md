@@ -1,17 +1,11 @@
 # Choose a CellStyle plot
 
-Start with the comparison the reader needs to make. In R, draw the rest with ggplot2 or Seurat as usual and call `restyle(p)`; R keeps only plot helpers that have no common equivalent. All these helpers return editable native plots. Python accepts an optional output path and FigureRecipe. R accepts an optional output path. Use a fresh filename to save a figure.
+Start with the comparison the reader needs to make. Box, violin, swarm, dot plot, faceted and embedding views are drawn with Seaborn, Scanpy, ggplot2 or Seurat as usual; call `cs.restyle(fig)` or `restyle(p)`. `cs.plot` picks points, box or violin by group size when it draws a comparison itself. CellStyle keeps only plot helpers that have no common equivalent. All these helpers return editable native plots. Python accepts an optional output path and FigureRecipe. R accepts an optional output path. Use a fresh filename to save a figure.
 
 | Reader's question | Python | R | What to supply |
 |---|---|---|---|
-| How are measurements distributed within each group? | `cs.pl.boxplot` | — | One row per observation. A box and 1.5-IQR whiskers summarize the data. The point layer includes the extremes. Optional hue shows subgroups. |
-| What shape does the distribution suggest? | `cs.pl.violin` | — | Individual values. Each density ends at its observed range. Width shows the estimated shape within that group. Inspect raw points before interpreting a second peak. |
-| How do subgroups compare within a site or condition? | `cs.pl.grouped_swarm` | — | Site, subgroup and one measurement per row. Horizontal displacement separates overlapping observations. An open point and line show the median and IQR. |
 | Which individuals changed between visits? | `cs.pl.paired` | `paired_distribution` | A subject ID, visit and value. Supply visit order explicitly or use ordered categories. Each line connects a subject's observed adjacent visits. A missing visit is a missing row. Duplicate subject–visit rows require resolution before plotting. |
-| Is expression widespread, intense, or both? | `cs.pl.dotplot` | — | Two aligned tables, identities by markers. Dot area represents the fraction passing the declared cutoff. Color shows mean expression. Supply fractions in [0,1]. Name the cutoff, denominator, and expression scale in the guides. |
 | Where are the high and low values in a matrix? | `cs.pl.heatmap` | — | A labeled numeric table and a scale description. Positive expression uses sequential blue. Set `scale="marker"` for signed scores with a meaningful zero. Row/column order is preserved. |
-| Does a pattern repeat across groups or conditions? | `cs.pl.facet` | — | Row and/or column groups plus x and y. Use shared axes with `kind="swarm"` or `kind="scatter"`. Empty combinations are visible. Panel n counts supplied observations. |
-| Where in the embedding is a gene expressed? | `cs.pl.feature` | — | AnnData with an embedding and a gene in `var_names` (or an `obs` column). Highest values are drawn last so expressing cells are not hidden. Name the measurement with `label`; `vmax` caps the scale and the colorbar gets a pointed end. |
 | Which genes changed, by how much and how surely? | `cs.pl.volcano` | — | One row per gene (index = gene name), a log fold change and an adjusted P column. Thresholds are drawn; Up/Down counts are in the legend; the most significant genes are named. P = 0 is a triangle at the smallest non-zero P. |
 | Does cell-type composition differ between samples? | `cs.pl.proportions` | — | One row per cell (e.g. `adata.obs`) with sample and group columns. Stacked percentages per sample, cell count above each bar, legend in stack order. |
 | How large are the effects, and how uncertain are they? | `cs.pl.forest` | `forest_plot` | A row label, a supplied estimate, two bounds and the interval definition. Choose a reference and log axis explicitly when the estimand calls for them. |
@@ -23,12 +17,7 @@ import cellstyle as cs
 
 ax = cs.pl.paired(visits, pair="donor", x="visit", y="CD8 frequency (%)",
                   order=["Baseline", "Week 4"], output="paired.pdf")
-ax = cs.pl.boxplot(samples, "site", "Signal (a.u.)", hue="condition")
-ax = cs.pl.dotplot(means, fractions, colour_label="Mean log1p expression",
-                   size_label="Cells with expression > 0")
 ax = cs.pl.heatmap(centered_scores, scale="marker", scale_label="Centered marker score")
-fig = cs.pl.facet(samples, "condition", "Signal (a.u.)", col="site")
-ax = cs.pl.feature(adata, "NKG7", label="log1p expression")
 ax = cs.pl.volcano(de_table, "log2_fold_change", "padj")
 ax = cs.pl.proportions(adata.obs, "sample", "cell_type")
 ax = cs.pl.forest(estimates, "Contrast", "Risk ratio", "Lower", "Upper",
@@ -41,19 +30,7 @@ p <- paired_distribution(visits, "donor", "visit", "CD8 frequency (%)",
                          order = c("Baseline", "Week 4"))
 ```
 
-Means and fractions use the same identity and marker axes. In Python supply pandas DataFrames. In R supply named numeric matrices or numeric data frames with explicit row names. Scanpy users can obtain both summaries from one native DotPlot over the chosen assay, gene list, grouping and cutoff. Verify that the selected raw slot actually stores the measurement named in the color guide.
-
-```python
-import scanpy as sc
-
-native = sc.pl.DotPlot(adata, markers, groupby="cell_type",
-                       use_raw=True, expression_cutoff=0)
-ax = cs.pl.dotplot(native.dot_color_df, native.dot_size_df,
-                   colour_label="Mean log1p expression",
-                   size_label="Cells with expression > 0")
-```
-
-The two backends share scientific conventions and have native typography, density, guide and layout behavior. R swarm layers use the optional ggbeeswarm package. The data determine the unit of observation. For a donor comparison, supply one relevant observation per donor and condition. A figure of thousands of cells alone cannot establish variation across donors.
+The two backends share scientific conventions and have native typography, density, guide and layout behavior. The data determine the unit of observation. For a donor comparison, supply one relevant observation per donor and condition. A figure of thousands of cells alone cannot establish variation across donors.
 
 ### See the plots and refine them
 

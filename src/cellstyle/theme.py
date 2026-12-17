@@ -4,7 +4,7 @@ from pathlib import Path
 import matplotlib as mpl
 from matplotlib import font_manager
 _active_mode = ContextVar("cellstyle_active_mode", default=None)
-# 'explore' and 'review' are kept for cellstyle.audit's semantic contracts; everyday use is manuscript or slide sizes.
+# 'explore' and 'review' are screen sizes kept for theme_context; everyday use is manuscript or slide sizes.
 # One hierarchy for every size preset, as multiples of the axis label size, rounded to half points.
 RATIOS = {"letter": 1.25, "axes.titlesize": 1.1, "axes.labelsize": 1, "xtick.labelsize": .85, "ytick.labelsize": .85,
           "legend.fontsize": .8, "legend.title_fontsize": .8, "annotation": .72}

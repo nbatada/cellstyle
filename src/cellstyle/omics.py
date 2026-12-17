@@ -1,11 +1,10 @@
-"""Common single-cell and differential-expression figures: feature embeddings, volcano plots, composition bars."""
+"""Common single-cell and differential-expression figures: volcano plots, composition bars, PCA and enrichment."""
 import numpy as np
 import pandas as pd
 from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.lines import Line2D
 
 from .colors import context_color, dot_cmap, editorial_vivid
-from .embedding import _clean_embedding_axis, _embedding_coordinates
 from .figure import _palette, colorbar, figure
 from .labels import margin_labels, repel_labels
 from .plots import _category_order
@@ -33,30 +32,6 @@ def _cell_values(adata, gene, layer=None):
     if not np.isfinite(values).all():
         raise ValueError(f"{gene} has missing or infinite values")
     return values, measured
-
-
-def feature(adata, gene, *, basis="umap", layer=None, label="Expression", vmax=None, ax=None, output=None):
-    """Colour an embedding by one gene (or obs column), highest values drawn on top.
-
-    The gene symbol is the italic title; label names the measurement on the colorbar.
-    vmax caps the colour scale (e.g. a percentile you report); values above it share the top colour, marked by the colorbar's pointed end.
-    """
-    destination = _destination(output)
-    coordinates = _embedding_coordinates(adata, basis)[:, :2]
-    values, measured = _cell_values(adata, gene, layer)
-    owned = ax is None
-    if owned:
-        _, ax = figure((60, 55))
-    order = np.argsort(values, kind="stable")
-    low = min(values.min(), 0)
-    top = vmax if vmax is not None else values.max() if values.max() > low else low + 1
-    points = ax.scatter(*coordinates[order].T, c=values[order], cmap=FEATURE_CMAP, vmin=low,
-                        vmax=top, s=min(4, 6000 / len(values)), linewidths=0, rasterized=True)
-    ax.set_aspect("equal", "box")
-    _clean_embedding_axis(ax)
-    ax.set_title(gene if measured else _readable(gene), fontstyle="italic" if measured else "normal")
-    colorbar(points, ax, label, extend="max" if vmax is not None and values.max() > vmax else "neither")
-    return _finish(ax, owned, destination)
 
 
 def volcano(table, lfc, p, *, lfc_threshold=1, alpha=.05, label=10, margin=False, ax=None, output=None):

@@ -39,7 +39,7 @@ assert all(hasattr(cs, name) for name in cs.__all__)
 
 data = pd.DataFrame({"group": ["A", "A", "B", "B"], "value": [1, 2, 2, 3]})
 with cs.theme_context("review"):
-    ax = cs.replicate_distribution(data, "group", "value", order=["A", "B"])
+    ax = cs.plot(data, "group", "value")
     cs.add_comparisons(ax, [cs.ComparisonResult("A", "B", p_adjusted=0.03)])
     labels = [ax.text(0.5, 2.0, "A"), ax.text(0.5, 2.05, "B")]
     adjusted, _ = cs.repel_labels(labels, ax)

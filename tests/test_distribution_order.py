@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-import cellstyle as cs
+from cellstyle.plots import replicate_distribution
 
 
 def test_categorical_order_aligns_swarm_and_summaries_with_unused_category():
@@ -18,7 +18,7 @@ def test_categorical_order_aligns_swarm_and_summaries_with_unused_category():
         "value": [10, 20, 30, 1, 3, 5],
     })
 
-    ax = cs.replicate_distribution(
+    ax = replicate_distribution(
         data, "group", "value",
         palette={"control": "#1764AB", "unused": "#00A2A5", "treated": "#D43F3A"},
     )
@@ -57,7 +57,7 @@ def test_numeric_object_categories_keep_numeric_order_and_explicit_override():
     })
     for order, expected in ((None, [(0.0, 3.0), (1.0, 12.0)]),
                             (np.array([20, 3]), [(0.0, 12.0), (1.0, 3.0)])):
-        ax = cs.replicate_distribution(data, "group", "value", order=order)
+        ax = replicate_distribution(data, "group", "value", order=order)
         medians = sorted(
             tuple(map(float, collection.get_offsets()[0]))
             for collection in ax.collections
@@ -74,19 +74,19 @@ def test_numeric_object_categories_keep_numeric_order_and_explicit_override():
 def test_swarm_rejects_hidden_or_missing_observations_and_unregistered_large_palettes():
     data = pd.DataFrame({"group": ["A", "A", "B", "B"], "value": [1., 2., 100., 200.]})
     with pytest.raises(ValueError, match="would hide"):
-        cs.pl.swarm(data, "group", "value", order=["A"])
+        replicate_distribution(data, "group", "value", order=["A"])
     with pytest.raises(ValueError, match="complete"):
-        cs.pl.swarm(data.assign(value=[1., np.nan, 100., 200.]), "group", "value")
+        replicate_distribution(data.assign(value=[1., np.nan, 100., 200.]), "group", "value")
     large = pd.DataFrame({"group": list("ABCDEFGHI"), "value": range(9)})
     with pytest.raises(ValueError, match="at most eight"):
-        cs.pl.swarm(large, "group", "value")
+        replicate_distribution(large, "group", "value")
 
 
 def test_swarm_summaries_follow_existing_categorical_axis_slots():
     data = pd.DataFrame({"group": ["A", "A", "B", "B"], "value": [1., 3., 5., 7.]})
     fig, ax = plt.subplots()
     ax.plot(["B", "A"], [0., 0.], color="grey")
-    cs.pl.swarm(data, "group", "value", order=["A", "B"], ax=ax)
+    replicate_distribution(data, "group", "value", order=["A", "B"], ax=ax)
     fig.canvas.draw()
     observations = [c.get_offsets() for c in ax.collections if len(c.get_offsets()) == 2]
     np.testing.assert_allclose(observations, [[[1., 1.], [1., 3.]], [[0., 5.], [0., 7.]]])

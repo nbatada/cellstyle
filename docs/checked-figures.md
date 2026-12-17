@@ -12,7 +12,7 @@ report = cs.check_plot(fig)
 print(report["status"], report["diagnostics"])
 ```
 
-Pass `receipt=True` to `style_plot` (or a `FigureRecipe`) to also write `figure.pdf.cellstyle.json`. This receipt records the layout check and identifies source provenance as unknown unless supplied through a separate scientific workflow. It does not infer inputs from artists or filenames. Use the existing semantic contract APIs when factual labels and their provenance need validation; a layout receipt does not replace those checks.
+Pass `receipt=True` to `style_plot` (or a `FigureRecipe`) to also write `figure.pdf.cellstyle.json`. This receipt records the layout check and identifies source provenance as unknown unless supplied through a separate scientific workflow. It does not infer inputs from artists or filenames. A layout receipt does not check that labels are factually correct.
 
 Run the complete synthetic example from the repository root:
 
@@ -22,7 +22,7 @@ python3 examples/checked_figure.py /tmp/cellstyle-checked-example
 
 The output directory must be new. The example writes four input CSVs, a reusable `registry.tsv`, and `styled.png` and `styled.pdf` with a receipt for each export. It reuses registry colors across panels and gives every axis and colorbar an explicit synthetic label. The native plot starts with a legend over observations; `style_plot` applies its bounded layout correction. A separate deliberately clipped plot calls `check_plot` and prints its diagnostic without exporting it. Inspect the files and reports: a technical check cannot establish that a visual is scientifically accepted.
 
-This first workflow is Python-only. The existing R plotting and semantic APIs remain separate, as does the frozen 0.4 preview scope. Unsupported layout surfaces are reported as limitations rather than silently treated as checked.
+This first workflow is Python-only. The R plotting API remains separate, as does the frozen 0.4 preview scope. Unsupported layout surfaces are reported as limitations rather than silently treated as checked.
 
 Check a saved report later with `cs.audit.check_saved_plot("figure.pdf")` (receipt required). This verifies
 the current file hash before returning the receipt; edited bytes make the report

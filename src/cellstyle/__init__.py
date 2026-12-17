@@ -1,6 +1,6 @@
 """Publication figures at their printed size from native Matplotlib, Seaborn and Scanpy plots.
 
-Provenance, receipts and semantic contracts live in cellstyle.audit.
+Provenance and receipts live in cellstyle.audit.
 """
 from importlib.metadata import version as _distribution_version
 
@@ -20,7 +20,7 @@ from .restyle import restyle
 from .labelfit import abbreviate, abbreviations, group_titles, label_map, label_style
 from .labels import repel_labels
 from .outlines import cluster_outline, cluster_outlines
-from .plots import quantitative_scatter, replicate_distribution
+from .plots import quantitative_scatter
 from .registry import ColorRegistry
 from .stats import caption, compare
 from .styling import style_plot
@@ -28,7 +28,7 @@ from .theme import set_theme, theme_context
 
 __version__ = _distribution_version("cellstyle")
 
-# The everyday surface. Older names (replicate_distribution, quantitative_scatter, ColorRegistry, set_theme, ...)
+# The everyday surface. Older names (quantitative_scatter, ColorRegistry, set_theme, ...)
 # stay importable; record keeping lives in cellstyle.audit.
 __all__ = [
     "__version__", "plot", "pl", "figure", "panels", "style_plot", "compare", "caption", "check", "stats",
