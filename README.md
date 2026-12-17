@@ -135,6 +135,10 @@ cs.style_plot(ax, output="response.pdf", receipt=True)
 
 The Python automatic plot selector honors an explicit subject column at any number of visits. With the same identity set, row order can change the display order while each group keeps its color. A shared legend requires consistent symbols and a common meaning across panels. If the keys conflict, the error identifies the affected panels or label and preserves the individual legends.
 
+## Run real-data examples
+
+[Five examples with Python and R scripts and paired PDFs](examples/real-data/README.md) cover a tree scatter plot, paired sleep measurements, an iris boxplot, and a PBMC3k marker dot plot and heatmap.
+
 ## Keep expression in colour and show a cluster outline
 
 ```python
