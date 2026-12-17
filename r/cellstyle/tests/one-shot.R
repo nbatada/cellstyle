@@ -11,11 +11,6 @@ s <- quantitative_scatter(d, "x", "y")
 stopifnot(identical(attr(s, "cellstyle_size_mm"), c(width = 90, height = 48)),
           identical(s$labels$x, "x"), identical(s$labels$y, "y"),
           ggplot2::calc_element("axis.text.x", s$theme)$size == 7)
-if (requireNamespace("ggbeeswarm", quietly = TRUE)) {
-  b <- replicate_distribution(d, "group", "y")
-  stopifnot(identical(attr(b, "cellstyle_size_mm"), c(width = 90, height = 60)))
-}
-
 native <- ggplot(d, aes(x, y, colour = group)) + geom_point(size = 3) +
   scale_colour_manual(values = c(A = "red", B = "blue")) +
   coord_fixed() + labs(title = "Observed")

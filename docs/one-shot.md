@@ -9,7 +9,6 @@ ax = cs.replicate_distribution(DF, "Group", "Signal (a.u.)", output="distributio
 
 ```r
 p <- quantitative_scatter(DF, "Before score (a.u.)", "After score (a.u.)", output="scatter.pdf")
-p <- replicate_distribution(DF, "Group", "Signal (a.u.)", output="distribution.png")
 ```
 
 These calls apply the existing manuscript typography, compact sizing and vivid sparse-point defaults. Scatter starts at 90×48 mm; distributions at 90×60 mm, with additional width for more groups. Both return native plotting objects. Output is optional; PDF, SVG and 300-DPI PNG are supported. Existing files and missing parent directories are reported rather than overwritten or guessed. R SVG uses the existing optional svglite package; nothing is installed silently.

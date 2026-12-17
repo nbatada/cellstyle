@@ -1,16 +1,16 @@
 # Choose a CellStyle plot
 
-Start with the comparison the reader needs to make. All these helpers return editable native plots. Python accepts an optional output path and FigureRecipe. R accepts an optional output path. Use a fresh filename to save a figure.
+Start with the comparison the reader needs to make. In R, draw the rest with ggplot2 or Seurat as usual and call `restyle(p)`; R keeps only plot helpers that have no common equivalent. All these helpers return editable native plots. Python accepts an optional output path and FigureRecipe. R accepts an optional output path. Use a fresh filename to save a figure.
 
 | Reader's question | Python | R | What to supply |
 |---|---|---|---|
-| How are measurements distributed within each group? | `cs.pl.boxplot` | `box_distribution` | One row per observation. A box and 1.5-IQR whiskers summarize the data. The point layer includes the extremes. Optional hue shows subgroups. |
-| What shape does the distribution suggest? | `cs.pl.violin` | `violin_distribution` | Individual values. Each density ends at its observed range. Width shows the estimated shape within that group. Inspect raw points before interpreting a second peak. |
-| How do subgroups compare within a site or condition? | `cs.pl.grouped_swarm` | `grouped_swarm` | Site, subgroup and one measurement per row. Horizontal displacement separates overlapping observations. An open point and line show the median and IQR. |
+| How are measurements distributed within each group? | `cs.pl.boxplot` | — | One row per observation. A box and 1.5-IQR whiskers summarize the data. The point layer includes the extremes. Optional hue shows subgroups. |
+| What shape does the distribution suggest? | `cs.pl.violin` | — | Individual values. Each density ends at its observed range. Width shows the estimated shape within that group. Inspect raw points before interpreting a second peak. |
+| How do subgroups compare within a site or condition? | `cs.pl.grouped_swarm` | — | Site, subgroup and one measurement per row. Horizontal displacement separates overlapping observations. An open point and line show the median and IQR. |
 | Which individuals changed between visits? | `cs.pl.paired` | `paired_distribution` | A subject ID, visit and value. Supply visit order explicitly or use ordered categories. Each line connects a subject's observed adjacent visits. A missing visit is a missing row. Duplicate subject–visit rows require resolution before plotting. |
-| Is expression widespread, intense, or both? | `cs.pl.dotplot` | `marker_dotplot` | Two aligned tables, identities by markers. Dot area represents the fraction passing the declared cutoff. Color shows mean expression. Supply fractions in [0,1]. Name the cutoff, denominator, and expression scale in the guides. |
-| Where are the high and low values in a matrix? | `cs.pl.heatmap` | `marker_heatmap` | A labeled numeric table and a scale description. Positive expression uses sequential blue. Set `scale="marker"` for signed scores with a meaningful zero. Row/column order is preserved. |
-| Does a pattern repeat across groups or conditions? | `cs.pl.facet` | `facet_plot` | Row and/or column groups plus x and y. Use shared axes with `kind="swarm"` or `kind="scatter"`. Empty combinations are visible. Panel n counts supplied observations. |
+| Is expression widespread, intense, or both? | `cs.pl.dotplot` | — | Two aligned tables, identities by markers. Dot area represents the fraction passing the declared cutoff. Color shows mean expression. Supply fractions in [0,1]. Name the cutoff, denominator, and expression scale in the guides. |
+| Where are the high and low values in a matrix? | `cs.pl.heatmap` | — | A labeled numeric table and a scale description. Positive expression uses sequential blue. Set `scale="marker"` for signed scores with a meaningful zero. Row/column order is preserved. |
+| Does a pattern repeat across groups or conditions? | `cs.pl.facet` | — | Row and/or column groups plus x and y. Use shared axes with `kind="swarm"` or `kind="scatter"`. Empty combinations are visible. Panel n counts supplied observations. |
 | Where in the embedding is a gene expressed? | `cs.pl.feature` | — | AnnData with an embedding and a gene in `var_names` (or an `obs` column). Highest values are drawn last so expressing cells are not hidden. Name the measurement with `label`; `vmax` caps the scale and the colorbar gets a pointed end. |
 | Which genes changed, by how much and how surely? | `cs.pl.volcano` | — | One row per gene (index = gene name), a log fold change and an adjusted P column. Thresholds are drawn; Up/Down counts are in the legend; the most significant genes are named. P = 0 is a triangle at the smallest non-zero P. |
 | Does cell-type composition differ between samples? | `cs.pl.proportions` | — | One row per cell (e.g. `adata.obs`) with sample and group columns. Stacked percentages per sample, cell count above each bar, legend in stack order. |
@@ -39,9 +39,6 @@ ax = cs.pl.forest(estimates, "Contrast", "Risk ratio", "Lower", "Upper",
 library(cellstyle)
 p <- paired_distribution(visits, "donor", "visit", "CD8 frequency (%)",
                          order = c("Baseline", "Week 4"))
-p <- marker_dotplot(means, fractions, "Mean log1p expression",
-                    "Fraction of cells with expression > 0")
-p <- facet_plot(samples, "condition", "Signal (a.u.)", col = "site")
 ```
 
 Means and fractions use the same identity and marker axes. In Python supply pandas DataFrames. In R supply named numeric matrices or numeric data frames with explicit row names. Scanpy users can obtain both summaries from one native DotPlot over the chosen assay, gene list, grouping and cutoff. Verify that the selected raw slot actually stores the measurement named in the color guide.

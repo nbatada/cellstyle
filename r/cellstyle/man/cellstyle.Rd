@@ -9,7 +9,6 @@
 \alias{scale_fill_positive}
 \alias{scale_colour_marker}
 \alias{scale_fill_marker}
-\alias{replicate_distribution}
 \alias{quantitative_scatter}
 \alias{repel_labels}
 \alias{add_comparisons}
@@ -25,8 +24,6 @@ scale_colour_positive(...)
 scale_fill_positive(...)
 scale_colour_marker(...)
 scale_fill_marker(...)
-replicate_distribution(data, x, y, order = NULL, palette = NULL,
-  alpha = 1, point_size = 1.5, output = NULL)
 quantitative_scatter(data, x, y, color = "#1764AB", alpha = 1,
   point_size = 1.5, fit = FALSE, output = NULL)
 repel_labels(data, mapping, ..., seed = 0L, max.overlaps = Inf)
@@ -41,8 +38,6 @@ add_comparisons(plot, comparisons, y_start = NULL, step_fraction = .08,
 \item{...}{Arguments forwarded to the corresponding ggplot2 scale or ggrepel text layer. Do not repeat arguments explicitly supplied by the helper.}
 \item{data}{Data frame. Each row is a supplied observation; the caller establishes the biological replicate unit.}
 \item{x, y}{Single character strings naming data columns. Scatter x and all y values must be numeric.}
-\item{order}{Explicit discrete category order. Must include every observed identity; extra empty levels are allowed. Defaults preserve factor levels, sort numeric categories, and retain first appearance for other categories.}
-\item{palette}{Named identity-to-color vector covering all displayed groups. NULL assigns the five-color palette in category order; supply a persistent named mapping for stable colors across subsets.}
 \item{output}{Optional new PDF, SVG or PNG path; existing files are never overwritten.}
 \item{alpha}{Observation opacity between zero and one.}
 \item{point_size}{Positive ggplot2 point size; not numerically equivalent to Python point units.}

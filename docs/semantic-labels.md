@@ -1,6 +1,6 @@
 # Scientific declarations and native text checks
 
-CellStyle can now resolve explicitly sourced scientific metadata and check the text in an ordinary Matplotlib/Scanpy or ggplot/Seurat plot. This is an **opt-in semantic check**, not manuscript approval, exported-artifact validation or a journal certification.
+CellStyle can now resolve explicitly sourced scientific metadata and check the text in an ordinary Matplotlib/Scanpy plot (Python only). This is an **opt-in semantic check**, not manuscript approval, exported-artifact validation or a journal certification.
 
 Use one callback to create a native plot from resolved declarations:
 
@@ -12,15 +12,7 @@ plot = result["plot"]  # original native callback return object
 report = result["report"]
 ```
 
-```r
-result <- cellstyle::prepare_semantic_plot(
-    draw_native, context_contract,
-    mode="MANUSCRIPT_FINAL", visual_intent="manuscript", base_dir=project_root)
-plot <- result$plot  # native ggplot
-report <- result$report
-```
-
-`draw_native(resolved)` takes the resolved contract and returns a native plot. The Python callback uses the existing scoped CellStyle theme. An R callback adds `theme_cellstyle(visual_intent)` using ordinary ggplot composition. Existing plot objects can also be passed: they are not restyled or replaced, and `preflight_before_render` is false. Single panels do not need a layout or panel slot.
+`draw_native(resolved)` takes the resolved contract and returns a native plot. The Python callback uses the existing scoped CellStyle theme. Existing plot objects can also be passed: they are not restyled or replaced, and `preflight_before_render` is false. Single panels do not need a layout or panel slot.
 
 The contract is normally prepared from existing project metadata by the calling analysis workflow. **Do not ask a scientist to write a large JSON document.** Inspect their supplied labels, dictionary and verified object metadata; create facts with `semantic_fact()` and combine records with `semantic_contract()`. Ask only for missing scientific meaning. Object names and assay slots alone do not prove units, normalization, denominators, cell identity or independent n. CellStyle supplies builders and validators; it does not infer these facts, install a global skill or implement a universal automatic object-metadata extractor.
 
@@ -28,7 +20,7 @@ Use synthetic examples or project-controlled metadata when preparing a contract.
 
 ## Public functions
 
-Both languages expose `semantic_fact`, `semantic_contract`, `read_semantic_contract`, `validate_semantics`, and `prepare_semantic_plot`. Python additionally exposes `collect_semantic_text`. The schema version is `cellstyle-semantic-1`, in `schemas/cellstyle-semantic-1.schema.json`; byte-identical copies ship in each package. The schema covers these scoped declarations and checks. `cellstyle-layout-1` remains unchanged.
+Python (`cellstyle.audit`) exposes `semantic_fact`, `semantic_contract`, `read_semantic_contract`, `validate_semantics`, `prepare_semantic_plot` and `collect_semantic_text`; the R versions were removed in 0.5 (unused by figure making). The schema version is `cellstyle-semantic-1`, in `schemas/cellstyle-semantic-1.schema.json`. The schema covers these scoped declarations and checks. `cellstyle-layout-1` remains unchanged.
 
 A fact contains one or more candidates, each with `status`, `value`, and `source={kind,reference,revision,approved}`. Resolution order is ticket, dictionary, verified object metadata, approved proposal, unapproved proposal, unknown. Equal-priority disagreement fails; conflicting lower-priority meaning is retained as a warning. Field-level provenance must be explicit. A local reference must resolve to a file; remote-only references currently warn/fail until a local evidence file is supplied. Reference existence and a nonempty revision **do not authenticate approval or prove biological truth**. Preserve exact source records/hashes in the analysis workflow.
 

@@ -5,4 +5,4 @@
 \arguments{\item{path}{Path to a TSV written by \code{ColorRegistry.to_tsv()}.}}
 \value{A named character vector of colors, indexed by exact entity IDs.}
 \description{Reads shared identity colors for \code{scale_colour_cellstyle()},
-\code{scale_fill_cellstyle()}, and \code{replicate_distribution()}.}
+and \code{scale_fill_cellstyle()}.}

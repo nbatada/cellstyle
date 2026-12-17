@@ -18,7 +18,7 @@ p1 <- ggplot(d, aes(x, y, colour = identity)) + geom_point(size = 1.7, alpha = .
   theme(legend.position = "bottom")
 replicates <- data.frame(group = rep(c("Control", "Treated"), each = 12),
   value = c(rnorm(12, 4, .75), rnorm(12, 5.4, .9)))
-p2 <- replicate_distribution(replicates, "group", "value") +
+p2 <- ggplot(replicates, aes(group, value)) + geom_point() + theme_cellstyle(base_size = 10) +
   labs(title = "Replicates + supplied result", x = NULL, y = "Synthetic response")
 p2 <- add_comparisons(p2, data.frame(group_a = "Control", group_b = "Treated",
   p_adjusted = .032), y_start = max(replicates$value) + .35)

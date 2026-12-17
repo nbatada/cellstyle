@@ -31,10 +31,12 @@ before <- ggplot(samples, aes(group, measurement, colour = group)) +
 
 # The same observations: horizontal swarm displacement only, an open median,
 # and a vertical IQR. No statistical tests or biological claims are made.
-after <- replicate_distribution(
-  samples, "group", "measurement", order = group_order,
-  palette = palette, point_size = 2.6
-) +
+after <- ggplot(samples, aes(group, measurement, colour = group)) +
+  ggbeeswarm::geom_beeswarm(size = 2.6) +
+  stat_summary(fun.min = function(v) quantile(v, 0.25), fun.max = function(v) quantile(v, 0.75), geom = "linerange", colour = "black", linewidth = 0.6) +
+  stat_summary(fun = median, geom = "point", shape = 21, fill = "white", colour = "black", size = 2.4) +
+  scale_colour_cellstyle(palette) +
+  scale_x_discrete(limits = group_order, drop = FALSE) +
   theme_cellstyle(base_size = 11) +
   coord_cartesian(ylim = y_limits) +
   labs(title = "CellStyle replicate view", x = NULL, y = "Measurement (a.u.)")

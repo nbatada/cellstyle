@@ -35,7 +35,8 @@ main <- function(args = commandArgs(trailingOnly = TRUE)) {
     ggplot2::geom_point() + cellstyle::scale_colour_positive() +
     ggplot2::scale_size(range = c(1, 6)) + cellstyle::theme_cellstyle() +
     ggplot2::labs(title = "Synthetic precomputed marker summaries", size = "Fraction", colour = "Mean")
-  distribution <- cellstyle::replicate_distribution(donors, "identity", "value", palette = colors) +
+  distribution <- gg(donors, aes(identity, value, colour = identity)) + ggplot2::geom_point(size = 2) +
+    cellstyle::scale_colour_cellstyle(colors) + cellstyle::theme_cellstyle() +
     ggplot2::labs(title = "Synthetic donor distribution")
   paired_plot <- gg(paired, aes(condition, value, group = donor)) +
     ggplot2::geom_line(colour = "#999999") +

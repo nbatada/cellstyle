@@ -14,8 +14,9 @@ cs.check(ax.figure)["status"]   # "PASS", or diagnostics that each say how to fi
 ```
 
 ```r
+library(ggplot2)
 library(cellstyle)
-p <- compare_groups(replicate_distribution(df, "treatment", "il6_pg_ml"), df, "treatment", "il6_pg_ml", unit = "row")
+p <- compare_groups(ggplot(df, aes(treatment, il6_pg_ml)) + geom_point(), df, "treatment", "il6_pg_ml", unit = "row")
 figure_caption(p)
 ```
 
