@@ -63,7 +63,7 @@ def test_grouped_swarm_uses_true_swarm_reports_unbalanced_counts_and_summaries()
 
 
 def test_grouped_swarm_preserves_empty_combination_and_rejects_missing_values():
-    missing_combo = pd.DataFrame({"site": ["s1", "s1", "s2"], "group": ["A", "B", "A"], "value": [1., 2., 3.]})
+    missing_combo = pd.DataFrame({"site": ["s1", "s1", "s2"] * 2, "group": ["A", "B", "A"] * 2, "value": [1., 2., 3.] * 2})
     with pytest.warns(UserWarning, match="empty combinations"):
         ax = grouped_swarm(missing_combo, "site", "value", "group", order=["s1", "s2"], hue_order=["A", "B"])
     assert sum(isinstance(item, LineCollection) for item in ax.collections) == 3
@@ -74,7 +74,7 @@ def test_grouped_swarm_preserves_empty_combination_and_rejects_missing_values():
 
 
 def test_grouped_swarm_order_cannot_hide_values_and_three_hues_use_seaborn_centers():
-    data = pd.DataFrame({"site": ["s2", "s1", "s1", "s1"], "group": ["A", "A", "B", "C"], "value": [1., 2., 3., 4.]})
+    data = pd.DataFrame({"site": ["s2", "s1", "s1", "s1"] * 2, "group": ["A", "A", "B", "C"] * 2, "value": [1., 2., 3., 4.] * 2})
     with pytest.raises(ValueError, match="would hide observed"):
         grouped_swarm(data, "site", "value", "group", order=["s1"], hue_order=["A", "B", "C"])
     with pytest.warns(UserWarning):
@@ -97,8 +97,15 @@ def test_reverse_categorical_visits_and_empty_level():
 def test_grouped_swarm_reuses_category_positions():
     fig, ax = plt.subplots()
     ax.plot(["B", "A"], [0, 0])
-    d = pd.DataFrame({"g":["A","A","B","B"], "h":["u","v"]*2, "y":[1,2,10,20]})
+    d = pd.DataFrame({"g":["A","A","B","B"]*2, "h":["u","v"]*4, "y":[1,2,10,20]*2})
     grouped_swarm(d, "g", "y", "h", ax=ax)
     medians = [c.get_offsets()[0] for c in ax.collections if c.get_zorder() == 11]
     np.testing.assert_allclose(medians, [[.8,1],[1.2,2],[-.2,10],[.2,20]])
     plt.close(fig)
+
+
+def test_a_single_observation_is_drawn_as_its_point_without_a_summary_over_it():
+    d = pd.DataFrame({"g": ["A", "B", "B"], "h": ["u", "u", "u"], "y": [1., 2., 3.]})
+    ax = grouped_swarm(d, "g", "y", "h")
+    assert [c.get_offsets()[0][1] for c in ax.collections if c.get_zorder() == 11] == [2.5]  # only B has a median
+    plt.close(ax.figure)

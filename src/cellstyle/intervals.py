@@ -12,11 +12,13 @@ from .theme import theme_context
 
 
 def forest(data, label, estimate, lower, upper, *, interval_label, reference=None,
-           log_scale=False, ax=None, output=None, recipe=None):
+           log_scale=False, hue=None, note=None, ax=None, output=None, recipe=None):
     """Plot supplied intervals in table order. Name their definition explicitly.
 
     For example, use interval_label="95% CI", reference=1 and log_scale=True
     for ratios with supplied confidence limits. No estimate or interval is fitted.
+    hue: a column whose values colour each estimate and its interval, in the colours they have in every other
+    figure (cellstyle.json); note: a column of short text (an FDR, stars) written right of each interval.
     """
     _validate_recipe(recipe, verify=False)
     destination = _destination(output)
@@ -50,8 +52,22 @@ def forest(data, label, estimate, lower, upper, *, interval_label, reference=Non
                 y = np.array([ticks[name] for name in labels])
         if reference is not None:
             ax.axvline(reference, color="#777777", linestyle="--", linewidth=.7, zorder=0)
-        ax.hlines(y, lo, hi, color="#404040", linewidth=1)
-        ax.scatter(center, y, s=20, color="#1764AB", zorder=3)
+        if hue is None:
+            line_colours, point_colours = "#404040", "#1764AB"
+        else:
+            from .figure import _palette
+            from .plots import _category_order
+            colours = _palette(_category_order(data, hue, None), None)
+            line_colours = point_colours = [colours[value] for value in data[hue]]
+        ax.hlines(y, lo, hi, color=line_colours, linewidth=1)
+        ax.scatter(center, y, s=20, color=point_colours, zorder=3)
+        if note is not None:
+            from matplotlib.transforms import offset_copy
+            from .theme import roles
+            beside = offset_copy(ax.transData, fig=ax.figure, x=3, units="points")
+            for top, row, text in zip(hi, y, data[note].astype(str)):
+                ax.text(top, row, text, transform=beside, va="center", ha="left", color="#000000",
+                        fontsize=roles(ax.figure)["annotation"])
         if set_y_axis:
             ax.set_yticks(y, data[label].astype(str))
             ax.set_ylim(len(data) - .5, -.5)
@@ -60,7 +76,7 @@ def forest(data, label, estimate, lower, upper, *, interval_label, reference=Non
             decimal = FuncFormatter(lambda value, _: f"{value:.6g}")
             ax.xaxis.set_major_locator(LogLocator(base=10))
             ax.xaxis.set_major_formatter(decimal)
-            ax.xaxis.set_minor_locator(LogLocator(base=10, subs=(2, 5, 7)))
+            ax.xaxis.set_minor_locator(LogLocator(base=10, subs=(1.5, 2, 3, 5)))
             ax.xaxis.set_minor_formatter(decimal)
         if not ax.get_xlabel():
             ax.set_xlabel(f"{estimate} ({interval_label})")

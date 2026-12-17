@@ -596,11 +596,14 @@ def restyle(figure, target="paper", *, size_mm=None, print_mm=None, **options):
         points = [c for c in ax.collections if isinstance(c, PathCollection) and len(c.get_offsets())]
         if points and len(np.unique(np.concatenate([c.get_sizes() for c in points]))) == 1:  # sizes that encode a value are kept
             n = sum(len(c.get_offsets()) for c in points)
+            # A map coloured by a value (expression) gets smaller points than a map of groups: enlarged as far, they
+            # overlap until the few cells that express a marker hide the background that shows where it is not.
+            low, high = (1, 8) if any(c.get_array() is not None for c in points) else (4, 30)
             for c in points:
                 # Sizes are for a marker one unit wide: Scanpy's "." is drawn half as wide, so it needs four times
                 # the size. Points are only ever enlarged.
                 width = np.ptp(c.get_paths()[0].vertices[:, 0]) if c.get_paths() else 1
-                c.set_sizes([max(float(c.get_sizes()[0]), float(np.clip(2 * area / n, 4, 30)) / max(width, .1) ** 2)])
+                c.set_sizes([max(float(c.get_sizes()[0]), float(np.clip(2 * area / n, low, high)) / max(width, .1) ** 2)])
     figure.canvas.draw()
     for ax in panels:
         if ax.axison:

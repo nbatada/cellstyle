@@ -34,7 +34,14 @@ def _valid_values(data, columns, y):
         raise ValueError(f"{y!r} must contain only finite numeric observations")
 
 
+# A median of one observation is that observation, drawn over it and hiding it: a single value
+# is drawn as its point alone.
+MIN_SUMMARY = 2
+
+
 def _summary(ax, position, values):
+    if len(values) < MIN_SUMMARY:
+        return
     q1, median, q3 = np.quantile(values, (.25, .5, .75))
     ax.vlines(position, q1, q3, color="#000000", lw=1, zorder=10)
     ax.scatter(position, median, s=14, facecolor="white", edgecolor="#000000", lw=.8, zorder=11)

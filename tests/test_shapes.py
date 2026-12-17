@@ -1,3 +1,4 @@
+import cellstyle as cs
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -73,6 +74,20 @@ def test_forest_uses_supplied_bounds_order_and_reference():
     plt.close(ax.figure)
     with pytest.raises(ValueError, match="positive"):
         pl.forest(d.assign(lo=0), "contrast","ratio","lo","hi",interval_label="95% CI",log_scale=True)
+
+
+def test_forest_colours_by_hue_writes_notes_and_sizes_minor_labels_alike():
+    d = pd.DataFrame({"state": ["A", "B"], "or": [.5, 1.8], "lo": [.35, 1.2], "hi": [.7, 2.6], "q": ["***", "**"]})
+    fig, ax = cs.figure("nature-single", height_mm=40)
+    pl.forest(d, "state", "or", "lo", "hi", interval_label="95% CI", reference=1, log_scale=True,
+              hue="state", note="q", ax=ax)
+    cs.style_plot(fig)
+    colours = [tuple(c) for c in ax.collections[-1].get_facecolors()]
+    assert len(set(colours)) == 2
+    assert [t.get_text() for t in ax.texts if t.get_text() in ("***", "**")] == ["***", "**"]
+    sizes = {t.get_fontsize() for t in ax.get_xticklabels(which="both") if t.get_text()}
+    assert len(sizes) == 1
+    plt.close(fig)
 
 
 def test_forest_preserves_explicit_caller_y_axis():
