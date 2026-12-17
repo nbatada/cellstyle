@@ -111,15 +111,6 @@ def test_empty_series_keeps_legend_and_large_ticks_keep_precision():
     plt.close("all")
 
 
-def test_slide_dot_size_guide_matches_scaled_dots():
-    fig, ax = cs.figure("slide-half")
-    cs.pl.dotplot(pd.DataFrame([[1.]]), pd.DataFrame([[1.]]), colour_label="Mean", size_label="Fraction", ax=ax)
-    cs.style_plot(fig)
-    largest = ax.get_legend().legend_handles[3]
-    assert largest.get_markersize() ** 2 == pytest.approx(ax.collections[0].get_sizes()[0])
-    plt.close(fig)
-
-
 def test_hollow_markers_are_named_in_their_edge_colour():
     fig, ax = cs.figure("slide-half")
     ax.scatter([0, 1], [0, 1], facecolors="none", edgecolors="#D55E00", label="Hollow")

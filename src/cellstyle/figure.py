@@ -191,7 +191,9 @@ def plot(data, x, y, *, hue=None, pair=None, palette=None, highlight=None, compa
 
 def _draw(data, x, y, *, hue, pair, palette, highlight, compare, unit, test, fit, corr, ax, output, _vertical):
     from . import stats
-    from . import pl
+    from .distributions import grouped_swarm, paired
+    from .plots import quantitative_scatter, replicate_distribution
+    from .shapes import boxplot, violin
     from .styling import _destination, _save_figure, style_plot
     if pair is not None and (hue is not None or palette is not None):
         raise ValueError("pair and hue cannot be combined" if hue is not None else "A paired plot has no identity color mapping")
@@ -220,7 +222,7 @@ def _draw(data, x, y, *, hue, pair, palette, highlight, compare, unit, test, fit
             for level in sorted(levels, key=lambda level: colors[level] != "#BDBDBD"):
                 color = colors[level]
                 part = data if level is None else data.loc[data[hue] == level]
-                pl.scatter(part[x], part[y], ax=ax, color=color, size=12)
+                quantitative_scatter(part[x], part[y], ax=ax, color=color, size=12)
                 ax.collections[-1].set_label(None if level is None else str(level))
             if hue is not None:
                 ax.legend(title=hue)
@@ -254,7 +256,7 @@ def _draw(data, x, y, *, hue, pair, palette, highlight, compare, unit, test, fit
             _save_figure(ax.figure, destination)
         return ax
     if pair is not None:
-        return pl.paired(data, pair, x, y, ax=ax, output=output)
+        return paired(data, pair, x, y, ax=ax, output=output)
     order = _category_order(data, x, None)
     if not isinstance(data[x].dtype, pd.CategoricalDtype) and not pd.api.types.is_numeric_dtype(data[x]) and x not in project().get("order", {}):
         # Tukey: order nominal groups by value so the ranking is read directly.
@@ -271,7 +273,7 @@ def _draw(data, x, y, *, hue, pair, palette, highlight, compare, unit, test, fit
     largest = data.groupby([x] if hue is None else [x, hue], observed=True).size().max()
     if largest <= 30:
         if hue is None:
-            return pl.swarm(data, x, y, order=order, palette=palette, ax=ax, output=output, horizontal=horizontal)
-        return pl.grouped_swarm(data, x, y, hue, order=order, palette=palette, ax=ax, output=output)
-    shape = pl.boxplot if largest <= 200 else pl.violin
+            return replicate_distribution(data, x, y, order=order, palette=palette, ax=ax, output=output, horizontal=horizontal)
+        return grouped_swarm(data, x, y, hue, order=order, palette=palette, ax=ax, output=output)
+    shape = boxplot if largest <= 200 else violin
     return shape(data, x, y, hue=hue, order=order, palette=palette, horizontal=horizontal, ax=ax, output=output)

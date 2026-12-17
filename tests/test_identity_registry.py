@@ -6,6 +6,7 @@ import pandas as pd
 import pytest
 
 import cellstyle as cs
+from cellstyle.plots import replicate_distribution
 
 
 def test_registry_is_direct_palette_and_preserves_subset_colors():
@@ -14,7 +15,7 @@ def test_registry_is_direct_palette_and_preserves_subset_colors():
     registry.register('B', '#D43F3A')
     data = pd.DataFrame({'group': ['A', 'A', 'B', 'B'], 'value': [1, 2, 3, 4]})
     for groups in (['A', 'B'], ['B', 'A'], ['B']):
-        ax = cs.pl.swarm(data[data.group.isin(groups)], 'group', 'value',
+        ax = replicate_distribution(data[data.group.isin(groups)], 'group', 'value',
                          order=groups, palette=registry)
         for collection, group in zip(ax.collections[:len(groups)], groups):
             assert colors.to_hex(collection.get_facecolors()[0]).upper() == registry.color(group)
@@ -34,7 +35,7 @@ def test_missing_identity_fails_before_plot_mutation():
     registry.register('A', '#1764AB')
     fig, ax = plt.subplots()
     with pytest.raises(ValueError, match='B'):
-        cs.pl.swarm(pd.DataFrame({'g': ['B'], 'v': [1]}), 'g', 'v', palette=registry, ax=ax)
+        replicate_distribution(pd.DataFrame({'g': ['B'], 'v': [1]}), 'g', 'v', palette=registry, ax=ax)
     assert not ax.collections
     plt.close(fig)
 

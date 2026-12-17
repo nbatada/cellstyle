@@ -5,6 +5,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 import cellstyle as cs
+from cellstyle.plots import replicate_distribution
 
 
 def test_v012_public_api():
@@ -14,7 +15,7 @@ def test_v012_public_api():
 
 
 def test_replicate_distribution_has_point_size():
-    sig = inspect.signature(cs.replicate_distribution)
+    sig = inspect.signature(replicate_distribution)
     assert "point_size" in sig.parameters
 
 

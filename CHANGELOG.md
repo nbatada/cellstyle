@@ -2,6 +2,12 @@
 
 ## 0.5.0 — development
 
+- Removed (Python), matching the R cuts: semantic contracts (`cellstyle.audit.semantic_contract`, `semantic_fact`,
+  `read_semantic_contract`, `validate_semantics`, `prepare_semantic_plot`, `collect_semantic_text` and the
+  `cellstyle-semantic-1` schema) and plot functions that repeat Seaborn or Scanpy: `cs.pl.swarm` /
+  `cs.replicate_distribution`, `cs.pl.grouped_swarm`, `cs.pl.boxplot`, `cs.pl.violin`, `cs.pl.facet`, `cs.pl.dotplot`,
+  `cs.pl.feature` and `cs.pl.cell_overview`. Draw those with Seaborn or Scanpy and call `cs.restyle(fig)`; `cs.plot`
+  still picks points, box or violin for a comparison.
 - Python `cs.restyle(fig, target="paper" | "slide", size_mm=, print_mm=)`, the port of R's `restyle()`: groups drawn
   in a library's default colours get the same colour in every figure (`cellstyle.json`, then `cs.group_colours` for the
   session; the list is shared with R), chosen palettes are kept, tick labels rotate only on collision, a single panel's

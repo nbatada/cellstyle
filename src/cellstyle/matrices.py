@@ -1,4 +1,4 @@
-"""Native Matplotlib marker-summary and matrix plots.
+"""Native Matplotlib annotated heatmap.
 
 These functions only render supplied summaries.  They do not aggregate AnnData,
 select markers, infer identity, or choose an expression transformation.
@@ -6,7 +6,6 @@ select markers, infer identity, or choose an expression transformation.
 from __future__ import annotations
 
 from contextlib import nullcontext
-import textwrap
 from collections.abc import Sequence
 import warnings
 
@@ -17,7 +16,7 @@ from matplotlib.transforms import Affine2D, ScaledTranslation, blended_transform
 import numpy as np
 import pandas as pd
 
-from .colors import EDITORIAL_VIVID, dot_cmap, marker_heatmap_cmap, positive_cmap
+from .colors import EDITORIAL_VIVID, marker_heatmap_cmap, positive_cmap
 from .figure import colorbar
 from .provenance import _validate_recipe
 from .styling import _destination, _readable, _save_figure, style_plot
@@ -100,124 +99,6 @@ def _clean_matrix_axis(ax, table, x=None, y=None):
     ax.tick_params(length=2, pad=2)
     plt.setp(ax.get_xticklabels(), rotation=45, ha="right", rotation_mode="anchor")
     ax.spines[["top", "right"]].set_visible(False)
-
-
-def _summarise(adata, markers, groupby, layer):
-    """Mean expression and fraction of expressing cells per group, from an AnnData and its marker genes."""
-    if markers is None or groupby is None:
-        raise ValueError("dotplot(adata, markers, groupby=...) needs the marker genes and the obs column of groups")
-    groups = None
-    if isinstance(markers, dict):
-        groups = np.array([name for name, genes in markers.items() for _ in genes], dtype=object)
-        markers = [gene for genes in markers.values() for gene in genes]
-    # Like Scanpy, read adata.raw (unscaled expression) when it exists and no layer is named.
-    cells = (adata.raw if layer is None and adata.raw is not None else adata)[:, list(markers)]
-    values = cells.X if layer is None else cells.layers[layer]
-    values = pd.DataFrame(values.toarray() if hasattr(values, "toarray") else np.asarray(values), columns=list(markers))
-    by = adata.obs[groupby].to_numpy()
-    positive = (values > 0).where(values.notna())
-    return values.groupby(by, observed=True).mean(), positive.groupby(by, observed=True).mean(), groups
-
-
-def dotplot(
-    mean_expression,
-    fraction_positive=None,
-    *,
-    groupby: str | None = None,
-    layer: str | None = None,
-    colour_label: str = "Mean expression",
-    size_label: str = "Fraction of cells",
-    row_order: Sequence | None = None,
-    column_order: Sequence | None = None,
-    ax=None,
-    cmap: str | Colormap | None = None,
-    vmin: float = 0,
-    vmax: float | None = None,
-    max_area: float = 55,
-    size_guide_unit: str = "fraction",
-    allow_clipping: bool = False,
-    output=None,
-    recipe=None,
-):
-    """Marker dot plot: colour is mean expression, dot area the fraction of expressing cells.
-
-    cs.pl.dotplot(adata, markers, groupby="cell_type") summarises an AnnData here; markers given as
-    {"T cell": ["CD3E", ...], ...} are drawn as named gene groups with a gap between them. Or supply the two
-    summary tables (groups x genes) yourself.
-
-    ``colour_label`` and ``size_label`` are required because CellStyle cannot
-    infer a transform, cutoff, or biological meaning from summary tables.
-    Finite zero is retained as zero area/intensity; an unavailable cell is shown
-    as a gray x so it is not silently confused with zero.
-    """
-    _validate_recipe(recipe, verify=False)
-    gene_groups = None
-    if hasattr(mean_expression, "obs"):
-        mean_expression, fraction_positive, gene_groups = _summarise(mean_expression, fraction_positive, groupby, layer)
-    colour_label = _label(colour_label, "colour_label")
-    size_label = _label(size_label, "size_label")
-    if size_guide_unit not in {"percent", "fraction"}:
-        raise ValueError("size_guide_unit must be 'percent' or 'fraction'")
-    means = _ordered(_table(mean_expression, "mean_expression"), row_order, column_order)
-    if gene_groups is not None:
-        gene_groups = pd.Series(gene_groups, index=mean_expression.columns).loc[means.columns].to_numpy()
-    fractions = _ordered(_table(fraction_positive, "fraction_positive"), row_order, column_order)
-    if not means.index.equals(fractions.index) or not means.columns.equals(fractions.columns):
-        raise ValueError("mean_expression and fraction_positive must have identical labels")
-    fraction_values = fractions.to_numpy(dtype=float)
-    if np.isinf(fraction_values).any():
-        raise ValueError("fraction_positive values must be finite or missing (NaN), not infinite")
-    if np.any(np.isfinite(fraction_values) & ((fraction_values < 0) | (fraction_values > 1))):
-        raise ValueError("finite fraction_positive values must be between 0 and 1")
-    if not np.isfinite(max_area) or max_area <= 0:
-        raise ValueError("max_area must be a positive finite number")
-    values = means.to_numpy(dtype=float)
-    if np.any(np.isfinite(values) & (values < 0)):
-        raise ValueError("mean_expression must be nonnegative for the sequential positive scale")
-    low, high = _limits(values, vmin, vmax)
-    if low < 0:
-        raise ValueError("vmin must be nonnegative for the sequential positive scale")
-    _reject_hidden_clipping(values, low, high, allow_clipping)
-    destination = _destination(output)
-    owned = ax is None
-    with theme_context("manuscript") if owned else nullcontext():
-        if owned:
-            ax = plt.figure(layout="constrained").add_subplot()
-        row, col = np.indices(means.shape)
-        x, titles = _blocks(gene_groups)
-        if x is not None:
-            col = x[col]
-        valid = np.isfinite(values) & np.isfinite(fraction_values)
-        dots = ax.scatter(col[valid], row[valid], s=max_area * fraction_values[valid], c=values[valid],
-                          cmap=dot_cmap() if cmap is None else cmap, vmin=low, vmax=high,
-                          edgecolor="none", linewidth=0)
-        missing = ~valid
-        if missing.any():
-            ax.scatter(col[missing], row[missing], marker="x", s=18, c="#8c8c8c", linewidth=0.8,
-                       label="missing")
-        _clean_matrix_axis(ax, means, x)
-        for name, centre in titles:
-            members = x[gene_groups == name]
-            ax.plot([members[0] - .3, members[-1] + .3], [1.015, 1.015], transform=ax.get_xaxis_transform(), color="#000000",
-                    lw=.5, clip_on=False)
-            ax.annotate(str(name), (centre, 1.015), xycoords=ax.get_xaxis_transform(), xytext=(0, 2), textcoords="offset points",
-                        ha="center", va="bottom", fontsize=roles(ax.figure)["legend.fontsize"], annotation_clip=False)
-        colorbar(dots, ax, colour_label, extend=_extend(values, low, high))
-        handles = [plt.Line2D([], [], marker="o", linestyle="", color="#000000", markeredgewidth=0,
-                              markersize=np.sqrt(max_area * value),
-                              label=f"{value:.0%}" if size_guide_unit == "percent" else f"{value:g}")
-                   for value in (.25, .5, .75, 1.)]
-        if missing.any():
-            handles.append(plt.Line2D([], [], marker="x", linestyle="", color="#8c8c8c", label="Missing"))
-        ax.legend(handles=handles, title=textwrap.fill(size_label, 14, break_long_words=False), alignment="left",
-                  loc="upper left", bbox_to_anchor=(1, .55), frameon=False, fontsize=roles(ax.figure)["legend.fontsize"], title_fontsize=roles(ax.figure)["legend.fontsize"],
-                  handletextpad=.3, labelspacing=.6, borderaxespad=0)
-    if owned:
-        style_plot(ax, size_mm=(max(95, 55 + 6 * len(means.columns)), max(60, 24 + 5 * len(means.index))),
-                 output=destination, recipe=recipe)
-    elif destination is not None:
-        _save_figure(ax.figure, destination, recipe=recipe)
-    return ax
 
 
 def _blocks(groups):

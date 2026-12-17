@@ -6,10 +6,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from cellstyle import pl
+from cellstyle import pl, shapes
 
 
-@pytest.mark.parametrize("plot", [pl.boxplot, pl.violin])
+@pytest.mark.parametrize("plot", [shapes.boxplot, shapes.violin])
 def test_grouped_shapes_keep_every_observation_and_align(plot):
     data = pd.DataFrame({"site": ["A"] * 4 + ["B"] * 4,
                          "group": ["U", "U", "V", "V"] * 2, "value": range(8)})
@@ -26,13 +26,13 @@ def test_grouped_shapes_keep_every_observation_and_align(plot):
 
 def test_shape_geometry_matches_r_reference_widths_and_light_outlines():
     data = pd.DataFrame({"group": ["A"] * 4 + ["B"] * 4, "value": range(8)})
-    ax = pl.boxplot(data, "group", "value")
+    ax = shapes.boxplot(data, "group", "value")
     # Seaborn box paths are retained in data coordinates before the axes transform.
     assert np.isclose(np.ptp(ax.patches[0].get_path().vertices[:, 0]), .6)
     assert np.isclose(ax.patches[0].get_facecolor()[-1], .25)
     assert np.isclose(ax.patches[0].get_edgecolor()[-1], 1)
     plt.close(ax.figure)
-    ax = pl.violin(data, "group", "value")
+    ax = shapes.violin(data, "group", "value")
     body = next(item for item in ax.collections if hasattr(item, "get_facecolor") and len(item.get_facecolor()))
     assert np.isclose(body.get_facecolor()[0, -1], .25)
     assert np.isclose(body.get_linewidths()[0], .4)
@@ -43,14 +43,14 @@ def test_shape_geometry_matches_r_reference_widths_and_light_outlines():
 @pytest.mark.parametrize("values", [[1.3, 2.9, 8.8], [.013, .019, .027], [3., 3., 3.]])
 def test_distribution_defaults_use_readable_low_count_data_derived_ticks(values):
     data = pd.DataFrame({"group": ["A"] * len(values), "value": values})
-    ax = pl.boxplot(data, "group", "value")
+    ax = shapes.boxplot(data, "group", "value")
     ax.figure.canvas.draw()
     labels = [tick.get_text() for tick in ax.get_yticklabels() if tick.get_text()]
     assert 2 <= len(labels) <= 4
     plt.close(ax.figure)
 
 
-@pytest.mark.parametrize("plot", [pl.violin, pl.boxplot])
+@pytest.mark.parametrize("plot", [shapes.violin, shapes.boxplot])
 def test_singleton_and_missing(plot):
     data = pd.DataFrame({"type": ["A"], "score": [3.]})
     ax = plot(data, "type", "score")
@@ -58,30 +58,6 @@ def test_singleton_and_missing(plot):
     plt.close(ax.figure)
     with pytest.raises(ValueError, match="finite"):
         plot(data.assign(score=np.nan), "type", "score")
-
-
-@pytest.mark.parametrize("kind", ["scatter", "swarm"])
-def test_facets_keep_design_and_shared_scales(tmp_path, kind):
-    data = pd.DataFrame({"score": [1, 2, 5], "value": [10, 20, 30],
-                         "site": pd.Categorical(["A","A","B"], categories=["B","A"]),
-                         "stage": ["early","late","early"]})
-    fig = pl.facet(data, "score", "value", row="site", col="stage", kind=kind,
-                   output=tmp_path / "facet.pdf")
-    a, b, c, d = fig.axes
-    assert [ax.get_title() for ax in (a,b)] == ["early","late"]
-    assert [t.get_text() for t in b.texts][:2] == ["No observations","n = 0"]
-    for ax in fig.axes:
-        assert ax.get_xlim() == a.get_xlim() and ax.get_ylim() == a.get_ylim()
-    assert not (tmp_path / "facet.pdf.cellstyle.json").exists()
-    plt.close(fig)
-
-
-def test_facet_dimensions_and_strip_fill_match_r_reference():
-    data = pd.DataFrame({"x": [1, 2], "y": [3, 4], "row": ["A", "B"], "col": ["pre", "post"]})
-    fig = pl.facet(data, "x", "y", row="row", col="col", kind="scatter")
-    assert np.allclose(fig.get_size_inches() * 25.4, [125, 95])
-    assert np.allclose(fig.axes[0].title.get_bbox_patch().get_facecolor()[:3], [.9608, .9608, .9608], atol=1e-5)
-    plt.close(fig)
 
 
 def test_forest_uses_supplied_bounds_order_and_reference():
@@ -111,22 +87,6 @@ def test_forest_preserves_explicit_caller_y_axis():
     plt.close(fig)
 
 
-def test_facet_batches_layout_after_populating_grid(monkeypatch):
-    from matplotlib.backends.backend_agg import FigureCanvasAgg
-    draws = []
-    original = FigureCanvasAgg.draw
-
-    def count(canvas):
-        draws.append(len(canvas.figure.axes))
-        return original(canvas)
-
-    monkeypatch.setattr(FigureCanvasAgg, "draw", count)
-    d = pd.DataFrame({"x":[1, 2, 1, 2], "y":[2, 3, 3, 4], "site":["a", "b", "c", "d"]})
-    fig = pl.facet(d, "x", "y", col="site", kind="scatter")
-    assert len(draws) < len(fig.axes)
-    plt.close(fig)
-
-
 def test_forest_uses_displayed_rows_and_boxplot_preserves_prior_patch():
     from matplotlib.patches import Rectangle
     fig, ax = plt.subplots()
@@ -138,6 +98,6 @@ def test_forest_uses_displayed_rows_and_boxplot_preserves_prior_patch():
     fig,ax = plt.subplots()
     patch = Rectangle((0,0), 1, 1, facecolor=(1,0,0,.85))
     ax.add_patch(patch)
-    pl.boxplot(d,"id","value",ax=ax)
+    shapes.boxplot(d,"id","value",ax=ax)
     assert patch.get_facecolor()[-1] == .85
     plt.close(fig)

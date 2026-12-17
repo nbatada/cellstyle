@@ -168,22 +168,6 @@ def test_check_flags_rainbow_and_truncated_bars():
     plt.close(fig)
 
 
-def test_dotplot_summarises_anndata_with_marker_groups():
-    anndata = pytest.importorskip("anndata")
-    rng = np.random.default_rng(5)
-    adata = anndata.AnnData(rng.poisson(1, (60, 4)).astype(float), obs=pd.DataFrame({"cell_type": ["T", "B", "NK"] * 20},
-                            index=[f"c{i}" for i in range(60)]), var=pd.DataFrame(index=["CD3E", "MS4A1", "NKG7", "LYZ"]))
-    ax = cs.pl.dotplot(adata, {"Lymphoid": ["CD3E", "MS4A1", "NKG7"], "Myeloid": ["LYZ"]}, groupby="cell_type")
-    assert [tick.get_text() for tick in ax.get_xticklabels()] == ["CD3E", "MS4A1", "NKG7", "LYZ"]
-    assert ax.get_xticks()[3] - ax.get_xticks()[2] > 1  # gap between marker groups
-    assert {"Lymphoid", "Myeloid"} <= {text.get_text() for text in ax.texts}
-    plt.close(ax.figure)
-    ax = cs.pl.dotplot(adata, {"T": ["CD3E"], "B": ["MS4A1"]}, groupby="cell_type", column_order=["MS4A1", "CD3E"])
-    titles = {text.get_text(): text.xy[0] for text in ax.texts}
-    assert titles["B"] < titles["T"]  # group names follow their genes when columns are reordered
-    plt.close(ax.figure)
-
-
 def test_constant_groups_are_skipped_and_density_plots_keep_requested_statistics():
     flat = pd.DataFrame({"arm": np.repeat(["A", "B"], 3), "value": 0.0})
     with pytest.warns(UserWarning, match="do not vary"):
@@ -335,10 +319,6 @@ def test_legends_with_different_colours_stay_separate_and_clipped_dots_are_marke
     cs.style_plot(fig)
     assert not fig.legends
     plt.close(fig)
-    means = pd.DataFrame([[0., 5.], [1., 2.]], index=["a", "b"], columns=["g1", "g2"])
-    ax = cs.pl.dotplot(means, means / 5, vmax=2, allow_clipping=True)
-    assert any(getattr(child, "_colorbar", None) is not None and child._colorbar.extend == "max" for child in ax.child_axes)
-    plt.close(ax.figure)
 
 
 def test_label_styles_full_short_and_lineage():
@@ -599,15 +579,6 @@ def test_compare_finds_groups_whose_names_hold_line_breaks_or_were_wrapped():
         ax = cs.plot(frame, x="group", y="value", compare=True, unit="row")
         assert set(ax.cellstyle_stats[["group_a", "group_b"]].iloc[0]) == set(names)
         plt.close(ax.figure)
-
-
-def test_dotplot_fraction_counts_only_measured_cells():
-    anndata = pytest.importorskip("anndata")
-    from cellstyle.matrices import _summarise
-    adata = anndata.AnnData(np.array([[2.], [np.nan], [0.], [3.]]), obs=pd.DataFrame({"g": ["a", "a", "b", "b"]}, index=list("wxyz")),
-                            var=pd.DataFrame(index=["CD3E"]))
-    mean, fraction, _ = _summarise(adata, ["CD3E"], "g", None)
-    assert mean.loc["a", "CD3E"] == 2 and fraction.loc["a", "CD3E"] == 1 and fraction.loc["b", "CD3E"] == .5
 
 
 def test_panels_are_sized_by_their_groups_and_repeated_panels_match():

@@ -15,7 +15,7 @@ cs.style_plot(fig, output="results-new/figure.pdf", recipe=recipe)
 print(cs.audit.check_saved_plot("results-new/figure.pdf")["freshness"])
 ```
 
-`cs.pl.scatter(..., output=path, recipe=recipe)` and `cs.pl.swarm(..., output=path, recipe=recipe)` accept the same recipe. The save checks the tracked files again and refuses to export if one changed during rendering. The companion receipt records the asset ID, revision, source hashes, package versions, an explicitly supplied command list, and file paths relative to the output location. The command is a record for a person to review; CellStyle never runs it.
+`cs.pl.scatter(..., output=path, recipe=recipe)` and `cs.pl.heatmap(..., output=path, recipe=recipe)` accept the same recipe. The save checks the tracked files again and refuses to export if one changed during rendering. The companion receipt records the asset ID, revision, source hashes, package versions, an explicitly supplied command list, and file paths relative to the output location. The command is a record for a person to review; CellStyle never runs it.
 
 `check_saved_plot` still verifies the saved artifact hash. Its `freshness` field reports `CURRENT` when the declared files still match, `STALE` with `changed_files` or `missing_files` when they do not, and `UNKNOWN` when no recipe was supplied. Freshness checks the declared files, not whether those files produced the pixels. It does not guarantee that the entire environment, external data, or scientific interpretation is reproducible.
 

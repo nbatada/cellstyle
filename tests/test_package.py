@@ -23,7 +23,7 @@ def test_public_api_preserves_v011_exports():
     v011_exports = {
         "__version__", "set_theme", "theme_context", "EDITORIAL_VIVID",
         "editorial_vivid", "positive_cmap", "marker_heatmap_cmap", "context_color",
-        "ColorRegistry", "replicate_distribution", "quantitative_scatter",
+        "ColorRegistry", "quantitative_scatter",
         "ComparisonResult", "add_comparisons",
     }
 

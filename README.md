@@ -54,7 +54,7 @@ Only want the look? `plt.style.use("cellstyle.manuscript")` in Python, `+ theme_
 
 Fewer than three replicates are never tested. Tests run on log values when the axis is logarithmic. `ax.cellstyle_stats` holds the full table.
 
-## Heatmaps and dot plots that fit the first time
+## Heatmaps and enrichment plots that fit the first time
 
 ![Default clustered heatmap with five colour tracks beside the cellstyle version with splits and rationed colour](docs/showcase/heatmap-before-after.png)
 
@@ -63,7 +63,6 @@ cs.pl.heatmap(expression, zscore="rows", cluster=True,
               col_annot=samples, split="subtype",      # the main grouping becomes gaps with titles, not a colour track
               row_annot=genes, row_split="module",
               label_rows=["TP53", "MKI67"])            # above 50 rows, only these are named, with leader lines
-cs.pl.dotplot(adata, {"T cell": ["CD3E", "IL7R"], "NK": ["NKG7", "GNLY"]}, groupby="cell_type")
 cs.pl.enrichment(go, "Description", "GeneRatio", p="p.adjust", size="Count")   # clusterProfiler, gseapy, g:Profiler tables
 ```
 
@@ -120,7 +119,7 @@ cs.pl.heatmap(means, ax=ax["d"])
 cs.style_plot(fig, output="figure1.pdf")
 ```
 
-Text follows the size: 8 pt axis labels by default, Nature's 5–7 pt with `"nature-single"` / `"nature-double"`, and one hierarchy everywhere (letter > title > axis labels > ticks > legend > annotations). Panels are as wide as their groups need (`widths="equal"` keeps them equal). `style_plot` turns column names such as `il6_pg_ml` into "il6 (pg/mL)", moves a legend that covers data to a free corner or outside, and wraps or rotates crowded tick labels. Panels in the same row that show the same quantity get one y range and one set of tick labels, because they will be compared (`share_y=False` to opt out). `cs.figure("slide")` gives slide sizes. The default colours are the eight Okabe–Ito colours. Provenance receipts, recipes and semantic contracts are in `cellstyle.audit`.
+Text follows the size: 8 pt axis labels by default, Nature's 5–7 pt with `"nature-single"` / `"nature-double"`, and one hierarchy everywhere (letter > title > axis labels > ticks > legend > annotations). Panels are as wide as their groups need (`widths="equal"` keeps them equal). `style_plot` turns column names such as `il6_pg_ml` into "il6 (pg/mL)", moves a legend that covers data to a free corner or outside, and wraps or rotates crowded tick labels. Panels in the same row that show the same quantity get one y range and one set of tick labels, because they will be compared (`share_y=False` to opt out). `cs.figure("slide")` gives slide sizes. The default colours are the eight Okabe–Ito colours. Provenance receipts and recipes are in `cellstyle.audit`.
 
 ### Migrate figures from tagged v0.4.0
 
@@ -192,7 +191,6 @@ The output includes a manuscript PDF, a slide-sized SVG and a receipt with lette
 
 ## More workflows
 
-- [Compose a native Scanpy cell map and marker matrix](docs/cell-overview.md).
 - [Style an existing plot](docs/one-shot.md) or [use R's themes and scales](docs/R_BACKEND.md).
 - [Check saved figures](docs/checked-figures.md), [compare encodings across Python panels](docs/figure-set.md) and [detect changed source files](docs/figure-recipes.md).
 - [Export panels at specified physical dimensions](docs/panel-export.md).
