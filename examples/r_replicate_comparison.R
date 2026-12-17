@@ -33,6 +33,7 @@ before <- ggplot(samples, aes(group, measurement, colour = group)) +
 # and a vertical IQR. No statistical tests or biological claims are made.
 after <- ggplot(samples, aes(group, measurement, colour = group)) +
   ggbeeswarm::geom_beeswarm(size = 2.6) +
+  stat_summary(fun.min = function(v) quantile(v, 0.25), fun.max = function(v) quantile(v, 0.75), geom = "linerange", colour = "black", linewidth = 0.6) +
   stat_summary(fun = median, geom = "point", shape = 21, fill = "white", colour = "black", size = 2.4) +
   scale_colour_cellstyle(palette) +
   scale_x_discrete(limits = group_order, drop = FALSE) +
