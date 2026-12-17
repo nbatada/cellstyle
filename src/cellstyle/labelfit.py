@@ -131,7 +131,8 @@ def _wrap(text, width, measure):
     # Written line breaks (such as the n under a group name) are kept.
     for part in text.split("\n"):
         line = ""
-        for word in part.split():
+        # A bracketed qualifier, "(day 14)", is one word: a break inside it strands "14)" on a line of its own.
+        for word in re.findall(r"\([^()]*\)|[^\s(]+(?:\([^()]*\))?[^\s(]*", part):
             candidate = f"{line} {word}".strip()
             if line and measure(candidate) > width:
                 lines.append(line)

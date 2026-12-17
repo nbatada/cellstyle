@@ -269,11 +269,41 @@ def _draw(data, x, y, *, hue, pair, palette, highlight, compare, unit, test, fit
     names = [str(level) for level in order]
     # Brackets need the groups along x; long names are wrapped by style_plot instead.
     horizontal = not _vertical and (max(map(len, names)) > 12 or sum(map(len, names)) > 60)
-    palette = _palette(order if hue is None else _category_order(data, hue, None), highlight, palette)
+    hue_order = None
+    if hue is not None:
+        hue_order = _category_order(data, hue, None)
+        if not isinstance(data[hue].dtype, pd.CategoricalDtype) and hue not in project().get("order", {}):
+            # Row order must not decide the legend: every panel lists the same levels in the same order.
+            hue_order = sorted(hue_order, key=str)
+        data = data.assign(**{hue: pd.Categorical(data[hue], hue_order)})
+    palette = _palette(order if hue is None else hue_order, highlight, palette)
     largest = data.groupby([x] if hue is None else [x, hue], observed=True).size().max()
+    empty = [level for level in order if not (data[x] == level).any()]
     if largest <= 30:
         if hue is None:
-            return replicate_distribution(data, x, y, order=order, palette=palette, ax=ax, output=output, horizontal=horizontal)
-        return grouped_swarm(data, x, y, hue, order=order, palette=palette, ax=ax, output=output)
-    shape = boxplot if largest <= 200 else violin
-    return shape(data, x, y, hue=hue, order=order, palette=palette, horizontal=horizontal, ax=ax, output=output)
+            ax = replicate_distribution(data, x, y, order=order, palette=palette, ax=ax, output=None, horizontal=horizontal)
+        else:
+            ax = grouped_swarm(data, x, y, hue, order=order, palette=palette, ax=ax, output=None)
+    else:
+        shape = boxplot if largest <= 200 else violin
+        ax = shape(data, x, y, hue=hue, order=order, palette=palette, horizontal=horizontal, ax=ax, output=None)
+    if empty:
+        # A declared group without data (a category level with no rows) keeps its place and says so, instead of
+        # vanishing: "not measured" is a result the reader needs.
+        from matplotlib.transforms import blended_transform_factory
+        size = roles(ax.figure)["annotation"]
+        ticks = {t.get_text(): v for t, v in zip(*(((ax.get_yticklabels(), ax.get_yticks()) if horizontal
+                                                     else (ax.get_xticklabels(), ax.get_xticks()))))}
+        for level in empty:
+            if str(level) in ticks:
+                if horizontal:
+                    where = blended_transform_factory(ax.transAxes, ax.transData)
+                    ax.text(.02, ticks[str(level)], "no data", transform=where, va="center", ha="left",
+                            fontsize=size, color="#000000")
+                else:
+                    where = blended_transform_factory(ax.transData, ax.transAxes)
+                    ax.text(ticks[str(level)], .02, "no data", transform=where, va="bottom", ha="center",
+                            rotation=90, fontsize=size, color="#000000")
+    if output is not None:
+        style_plot(ax.figure, output=_destination(output))
+    return ax

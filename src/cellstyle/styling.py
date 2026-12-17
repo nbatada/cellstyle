@@ -196,8 +196,8 @@ def _pack_groups(figure, scale):
         if getattr(figure, "_cellstyle_roles", {}).get("mode") != "presentation":
             figure.set_size_inches(width - cells.sum() + new.sum(), figure.get_figheight(), forward=False)
         grid.set_width_ratios(new)
-    if fitted:
-        return
+    if fitted or getattr(figure, "_cellstyle_widths", "content") == "equal":
+        return  # "equal" keeps every panel at the width it was given
     figure.canvas.draw()
     for ax in figure.axes:
         box, wanted = ax.get_position(), pitch * counts[ax]
@@ -367,7 +367,8 @@ def style_plot(plot, *, size_mm=None, output=None, recipe=None, receipt=False, d
                 ax.set_axisbelow(True)
                 axis.set_tick_params(which="major", length=0)
                 ax.spines["left" if axis is ax.yaxis else "bottom"].set_visible(False)
-        for label in ax.get_xticklabels() + ax.get_yticklabels():
+        # Minor labels too: a log axis labels 0.5 and 2 on minor ticks, and they must match the 1 beside them.
+        for label in ax.get_xticklabels(which="both") + ax.get_yticklabels(which="both"):
             fit(label, "xtick.labelsize")
         for spine in ax.spines.values():
             spine.set_linewidth(.8 * scale)

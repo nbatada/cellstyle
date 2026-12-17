@@ -69,7 +69,7 @@ def replicate_distribution(data, x, y, order=None, palette=None, ax=None, alpha=
                       orient="y" if horizontal else "x", clip_on=False)
         for category, label in zip(cats, pd.Index(cats).astype(str)):
             values = data.loc[data[x] == category, y].to_numpy(dtype=float)
-            if len(values):
+            if len(values) >= 2:  # a single observation is drawn as its point alone (distributions.MIN_SUMMARY)
                 position = (ax.convert_yunits if horizontal else ax.convert_xunits)(label)
                 q1, median, q3 = np.quantile(values, (.25, .5, .75))
                 # A small open median over a thin IQR line: the summary must not cover the observations.

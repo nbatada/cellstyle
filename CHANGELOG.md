@@ -2,6 +2,17 @@
 
 ## 0.5.0 — development
 
+- From a figure-by-figure test on a manuscript (Python only; R is unchanged):
+  `cs.pl.proportions` takes `group_order=`, `split=` (a per-sample label such as response: samples are sorted by it,
+  divided by a line and headed "name, n = k"), `ylabel=` and `fraction=`; above 40 samples it drops per-sample ticks
+  and draws touching bars; its legend sits in one row above the bars when it fits. `cs.pl.forest` takes `hue=` (each
+  row in its group's theme colour) and `note=` (a column written right of each interval, e.g. significance stars), and
+  log-axis minor labels are the size of the major ones. `cs.restyle` grows the points of an expression map less than
+  those of a group map, so cells that express a marker do not hide the ones that do not. `cs.panels(widths="equal")`
+  keeps its widths through `style_plot` (panels of grouped points were shrunk to a tenth of the figure). A group with a
+  single observation is drawn as its point, without a median over it. `cs.plot` keeps one hue order in every panel and
+  writes "no data" at a declared group with no rows. Wrapped tick labels keep a parenthesis such as "(day 14)" whole.
+
 - Removed (Python), matching the R cuts: semantic contracts (`cellstyle.audit.semantic_contract`, `semantic_fact`,
   `read_semantic_contract`, `validate_semantics`, `prepare_semantic_plot`, `collect_semantic_text` and the
   `cellstyle-semantic-1` schema) and plot functions that repeat Seaborn or Scanpy: `cs.pl.swarm` /

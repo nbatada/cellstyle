@@ -88,36 +88,79 @@ def volcano(table, lfc, p, *, lfc_threshold=1, alpha=.05, label=10, margin=False
 
 
 @keeps_palette
-def proportions(data, sample, group, *, order=None, group_order=None, palette=None, ax=None, output=None):
+def proportions(data, sample, group, *, order=None, group_order=None, palette=None, split=None, ylabel="Cells (%)",
+                fraction=False, ax=None, output=None):
     """Stacked bars: the percentage of cells in each group, one bar per sample, n cells above each bar.
 
-    data has one row per cell (e.g. adata.obs). The legend lists groups top to bottom as stacked.
+    data has one row per cell (e.g. adata.obs). The legend lists groups in one row above the bars when it fits,
+    else top to bottom as stacked beside them. split: a column constant within each sample (response, arm) that
+    divides the samples, each part named above its bars with its number of samples. ylabel names what the cells
+    are ("Fraction of γδ T cells"); fraction=True draws 0-1 instead of percent. Above 40 samples the bars touch
+    and are not named one by one, since 40 names or counts cannot be read.
     """
     destination = _destination(output)
-    if data[[sample, group]].isna().any().any():
-        raise ValueError(f"{sample} and {group} must not have missing values")
+    columns = [sample, group] + ([split] if split is not None else [])
+    if data[columns].isna().any().any():
+        raise ValueError(f"{', '.join(columns)} must not have missing values")
     samples = _category_order(data.astype({sample: "category"}), sample, order)
     groups = _category_order(data.astype({group: "category"}), group, group_order)
     counts = pd.crosstab(data[sample], data[group]).reindex(index=samples, columns=groups, fill_value=0)
     counts = counts.loc[counts.sum(axis=1) > 0]
+    parts = None
+    if split is not None:
+        per_sample = data.groupby(sample, observed=True)[split].nunique()
+        if (per_sample > 1).any():
+            raise ValueError(f"{split} must be constant within each {sample}")
+        parts = data.drop_duplicates(sample).set_index(sample)[split].reindex(counts.index)
+        levels = _category_order(data, split, None)
+        counts = counts.loc[sorted(counts.index, key=lambda name: (levels.index(parts[name]), list(counts.index).index(name)))]
+        parts = parts.reindex(counts.index)
     colors = palette or _palette(groups, None)
     owned = ax is None
+    many = len(counts) > 40
     if owned:
-        _, ax = figure((max(45, 20 + 9 * len(counts)), 60))
-    percent = 100 * counts.div(counts.sum(axis=1), axis=0)
+        _, ax = figure((min(183, max(45, 20 + (1 if many else 9) * len(counts))), 60))
+    scale = 1 if fraction else 100
+    share = scale * counts.div(counts.sum(axis=1), axis=0)
     positions = np.arange(len(counts))
     bottom = np.zeros(len(counts))
     for name in groups:
-        ax.bar(positions, percent[name], bottom=bottom, width=.8, color=colors[name], label=str(name), linewidth=0)
-        bottom += percent[name].to_numpy()
-    for position, total in zip(positions, counts.sum(axis=1)):
-        ax.text(position, 101, f"{total:,}", ha="center", va="bottom", fontsize=roles(ax.figure)["annotation"], color="#000000")
-    ax.set_xticks(positions, counts.index.astype(str))
-    ax.set(xlim=(-.6, len(counts) - .4), ylim=(0, 100), ylabel="Cells (%)", xlabel=sample)
+        ax.bar(positions, share[name], bottom=bottom, width=1 if many else .8, color=colors[name], label=str(name),
+               linewidth=0)
+        bottom += share[name].to_numpy()
+    size = roles(ax.figure)["annotation"]
+    if not many:
+        for position, total in zip(positions, counts.sum(axis=1)):
+            ax.text(position, 1.01 * scale, f"{total:,}", ha="center", va="bottom", fontsize=size, color="#000000")
+        ax.set_xticks(positions, counts.index.astype(str))
+    else:
+        ax.set_xticks([])
+    ax.set(xlim=(-.6 if not many else -.5, len(counts) - (.4 if not many else .5)), ylim=(0, scale), ylabel=ylabel,
+           xlabel=sample)
     ax.spines["bottom"].set_visible(False)
     ax.tick_params(axis="x", length=0)
+    if parts is not None:
+        edges = np.flatnonzero(parts.to_numpy()[1:] != parts.to_numpy()[:-1]) + .5
+        for edge in edges:
+            ax.axvline(edge, color="#000000", linewidth=.8)
+        bounds = np.r_[-.5, edges, len(counts) - .5]
+        for (left, right), name in zip(zip(bounds, bounds[1:]), pd.unique(parts)):
+            ax.text((left + right) / 2, 1.01 * scale + (0 if many else .06 * scale), f"{name}, n = {right - left:.0f}",
+                    ha="center", va="bottom", fontsize=size, color="#000000")
     handles, labels = ax.get_legend_handles_labels()
-    ax.legend(handles[::-1], labels[::-1], title=group, loc="upper left", bbox_to_anchor=(1.01, 1))
+    # One row above the bars when every key fits across the panel: compact, and in the order the eye reads.
+    from matplotlib.font_manager import FontProperties
+    renderer = ax.figure.canvas.get_renderer()
+    legend_size = roles(ax.figure)["legend.fontsize"]
+    text_width = sum(renderer.get_text_width_height_descent(label, FontProperties(size=legend_size), ismath=False)[0]
+                     for label in labels)
+    keys = renderer.points_to_pixels(legend_size) * 2.2 * len(labels)
+    if text_width + keys < ax.bbox.width:
+        ax.legend(handles, labels, loc="lower left", bbox_to_anchor=(0, 1.08 if parts is not None else 1.02),
+                  ncol=len(labels), frameon=False, handlelength=.8, handletextpad=.3, columnspacing=.8,
+                  borderaxespad=0)
+    else:
+        ax.legend(handles[::-1], labels[::-1], title=group, loc="upper left", bbox_to_anchor=(1.01, 1))
     return _finish(ax, owned, destination)
 
 
