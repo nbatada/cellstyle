@@ -81,3 +81,15 @@ def test_volcano_outline_keeps_the_zero_p_triangle():
     outlined = [c for c in ax.collections if len(c.get_offsets()) == 1 and np.allclose(c.get_offsets()[0], [3, 5])]
     assert outlined and outlined[-1].get_paths()[0].vertices.shape[0] < 10  # a triangle, not a circle
     plt.close("all")
+
+
+def test_row_group_names_clear_selectively_named_rows():
+    rng = np.random.default_rng(1)
+    matrix = pd.DataFrame(rng.normal(size=(6, 3)), index=[f"GENE{i}" for i in range(6)], columns=list("xyz"))
+    rows = pd.DataFrame({"Set": ["Alpha"] * 3 + ["Beta"] * 3}, index=matrix.index)
+    ax = cs.pl.heatmap(matrix, row_annot=rows, row_split="Set", label_rows=["GENE1", "GENE4"])
+    ax.figure.canvas.draw()
+    names = [t for t in ax.texts if t.get_text().startswith("GENE")]
+    group = [t for t in ax.texts if t.get_text() == "Alpha"][0]
+    assert group.get_window_extent().x1 < min(t.get_window_extent().x0 for t in names)
+    plt.close("all")

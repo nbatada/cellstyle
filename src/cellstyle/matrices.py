@@ -126,6 +126,7 @@ def _left_edge(ax):
     def edge(renderer):
         boxes = [ax.bbox, ax.yaxis.get_tightbbox(renderer)] + [child.get_window_extent(renderer) for child in ax.child_axes
                                                                if child.get_window_extent(renderer).x1 <= ax.bbox.x0 + 1]
+        boxes += [text.get_window_extent(renderer) for text in ax.texts if getattr(text, "_cellstyle_row_label", False)]
         box = Bbox.union([box for box in boxes if box is not None])
         return Bbox.from_extents(box.x0 - 2 * ax.figure.dpi / 72, box.y0, box.x1, box.y1)
     return edge
@@ -379,7 +380,7 @@ def heatmap(
                     ax.plot([start - 3.5, start - 1.2, start - .3], [position, position, target], lw=.3, color="#606060",
                             clip_on=False, transform=beside)
                     ax.text(start - 4, position, names[int(np.flatnonzero(y == target)[0])], ha="right", va="center",
-                            fontsize=size, fontstyle="italic", transform=beside)
+                            fontsize=size, fontstyle="italic", transform=beside)._cellstyle_row_label = True
         if tracks["left"]:
             ax.tick_params(axis="y", pad=4 + (2.5 * tracks["left"] + 1) * 72 / 25.4)
         colours = iter(EDITORIAL_VIVID)
