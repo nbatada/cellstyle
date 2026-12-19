@@ -2,7 +2,9 @@
 from contextlib import nullcontext
 import math
 
+import matplotlib as mpl
 import matplotlib.pyplot as plt
+from matplotlib.patches import Patch
 import numpy as np
 import pandas as pd
 import seaborn as sns
@@ -118,3 +120,66 @@ def violin(data, x, y, *, hue=None, palette=None, order=None, horizontal=False, 
     groups retain their observations where a density cannot be estimated.
     """
     return _observed_distribution("violin", data, x, y, hue, palette, ax, output, recipe, order, horizontal)
+
+
+def _shade(colour, amount):
+    """colour mixed toward white (amount > 0) or black (amount < 0)."""
+    rgb = np.array(mpl.colors.to_rgb(colour))
+    return tuple(rgb + (1 - rgb) * amount if amount > 0 else rgb * (1 + amount))
+
+
+@keeps_palette
+def box(data, x, y, *, hue=None, unit=None, order=None, hue_order=None, palette=None, points=False, ax=None, output=None):
+    """Grouped box plots in the look of a finished figure: tinted boxes with darker outlines and medians, whiskers to
+    1.5 IQR, no outlier marks, faint value gridlines, and a one-row legend above with n per subgroup.
+
+    hue dodges subgroups (cohorts, arms) inside each x group; a subgroup missing from a group leaves its slot empty so
+    every subgroup keeps one position. unit: the column naming the subject (patient, donor), so the legend's n counts
+    subjects, not rows of long-format data. points=True adds each observation as a small dark dot.
+    """
+    from .figure import _palette, figure
+    destination = _destination(output)
+    keys = [x] if hue is None else [x, hue]
+    if data[[*keys, y]].isna().any().any():
+        raise ValueError(f"Missing values are not silently dropped: {[*keys, y]}")
+    groups = _category_order(data, x, order)
+    levels = [None] if hue is None else _category_order(data, hue, hue_order)
+    colours = _palette(groups if hue is None else levels, None, palette)
+    owned = ax is None
+    if owned:
+        _, ax = figure((max(40, 22 + (10 + 7 * len(levels)) * len(groups)), 60))
+    width = .8 / len(levels)
+    for j, level in enumerate(levels):
+        for i, group in enumerate(groups):
+            values = data.loc[(data[x] == group) & ((data[hue] == level) if hue is not None else True), y].to_numpy(dtype=float)
+            if not len(values):
+                continue
+            colour = colours[group if hue is None else level]
+            edge = _shade(colour, -.35)
+            line = dict(color=edge, linewidth=.8)
+            ax.boxplot(values, positions=[i - .4 + width * (j + .5)], widths=width * .72, patch_artist=True, showfliers=False,
+                       boxprops=dict(facecolor=_shade(colour, .55), edgecolor=edge, linewidth=.8),
+                       medianprops=dict(color=edge, linewidth=1.4), whiskerprops=line, capprops=line, capwidths=width * .36,
+                       manage_ticks=False)
+            if points:
+                spread = np.random.default_rng(0).uniform(-width * .18, width * .18, len(values))
+                ax.scatter(i - .4 + width * (j + .5) + spread, values, s=3, color=edge, linewidths=0, zorder=3)
+    ax.set_xticks(range(len(groups)), [str(group) for group in groups])
+    ax.set(xlim=(-.6, len(groups) - .4), ylabel=y)
+    ax.tick_params(axis="x", length=0)
+    ax.yaxis.grid(True, color="#E3E3E3", linewidth=.4)
+    ax.yaxis._cellstyle_grid = True
+    ax.set_axisbelow(True)
+    if hue is not None:
+        # Without unit every row is one observation; with it, each subject counts once.
+        counts = {level: data.loc[data[hue] == level, unit].nunique() if unit is not None else (data[hue] == level).sum()
+                  for level in levels}
+        handles = [Patch(facecolor=_shade(colours[level], .55), edgecolor=_shade(colours[level], -.35), linewidth=.8,
+                         label=f"{level} (n={counts[level]})") for level in levels]
+        ax.legend(handles=handles, loc="lower left", bbox_to_anchor=(0, 1.01), ncols=len(levels), frameon=False,
+                  borderaxespad=0, handlelength=1, handleheight=1, handletextpad=.4, columnspacing=1.2)
+    if owned:
+        style_plot(ax.figure, output=destination)
+    elif destination is not None:
+        _save_figure(ax.figure, destination)
+    return ax

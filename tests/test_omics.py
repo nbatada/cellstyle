@@ -12,11 +12,11 @@ def test_volcano_counts_thresholds_and_marks_zero_p():
     table = pd.DataFrame({"lfc": [3, -2, .5, 4, -.2], "padj": [1e-10, 1e-3, 1e-8, 0, .5]},
                          index=["A", "B", "C", "D", "E"])
     ax = cs.pl.volcano(table, "lfc", "padj", label=["A"])
-    labels = [t.get_text() for t in ax.get_legend().get_texts()]
-    assert labels == ["Up (2)", "Down (1)", "Not significant", "adjusted P = 0"]
+    assert ax.get_legend() is None
+    assert [t.get_text() for t in ax.texts[:3]] == ["Down 1", "Up 2", "▲ adjusted P = 0"]
     triangle = [c for c in ax.collections if len(c.get_offsets()) and c.get_offsets()[0][0] == 4][0]
     assert triangle.get_offsets()[0][1] == 10
-    assert [t.get_text() for t in ax.texts if t.get_text()] == ["A"]
+    assert [t.get_text() for t in ax.texts[3:] if t.get_text()] == ["A"]
     with pytest.raises(ValueError):
         cs.pl.volcano(table.assign(padj=[1.2, 0, 0, 0, 0]), "lfc", "padj")
     plt.close("all")
