@@ -1,7 +1,7 @@
 """Common single-cell and differential-expression figures: volcano plots, composition bars, PCA and enrichment."""
 import numpy as np
 import pandas as pd
-from matplotlib.colors import LinearSegmentedColormap
+from matplotlib.colors import LinearSegmentedColormap, to_hex
 from matplotlib.lines import Line2D
 
 from .colors import context_color, dot_cmap, editorial_vivid
@@ -39,6 +39,7 @@ def volcano(table, lfc, p, *, lfc_threshold=1, alpha=.05, label=10, margin=False
 
     Genes with P < alpha and |lfc| >= lfc_threshold are coloured; pass adjusted P as p.
     label: the n most significant coloured genes, or a list of genes to name.
+    The up and down counts are written at the top corners in their colours; named genes are outlined.
     margin=True lists the labels in two columns beside the data instead: down-regulated genes on the left and
     up-regulated on the right, most significant first, each joined to its point by a thin leader. label then
     counts per side (at most 15, fewer if the panel is short); cs.label_map(ax.figure) returns both lists in order.
@@ -58,18 +59,30 @@ def volcano(table, lfc, p, *, lfc_threshold=1, alpha=.05, label=10, margin=False
     owned = ax is None
     if owned:
         _, ax = figure((110 if margin else 75, 65))
-    groups = [(~(up | down), context_color(), "Not significant"),
-              (down, "#0072B2", f"Down ({down.sum()})"), (up, "#D55E00", f"Up ({up.sum()})")]
+    groups = [(~(up | down), context_color(), "Not significant"), (down, "#2F6DB0", "Down"), (up, "#E39B2D", "Up")]
     for mask, color, name in groups:
         for marker, part in (("o", mask & ~zero), ("^", mask & zero)):
-            ax.scatter(x[part], y[part], s=6, marker=marker, color=color, linewidths=0, rasterized=True)
+            ax.scatter(x[part], y[part], s=8 if name == "Not significant" else 12, marker=marker, color=color, linewidths=0,
+                       alpha=1 if name == "Not significant" else .85, rasterized=True)
     for value in (-lfc_threshold, lfc_threshold):
         ax.axvline(value, color="#909090", lw=.5, ls=(0, (3, 2)), zorder=0)
     rule = ax.axhline(-np.log10(alpha), color="#909090", lw=.5, ls=(0, (3, 2)), zorder=0)
-    handles = [Line2D([], [], ls="", marker="o", ms=3, color=color, label=name) for _, color, name in groups[::-1]]
-    if zero.any():
-        handles.append(Line2D([], [], ls="", marker="^", ms=3, color="#606060", label=f"{_readable(p)} = 0"))
-    ax.legend(handles=handles, loc="upper left", bbox_to_anchor=(1.01, 1), borderaxespad=0)  # beside the data: gene labels need the corners
+    size = roles(ax.figure)["annotation"]
+    if margin:  # the label lists fill both sides, so the counts go in a legend beside them
+        handles = [Line2D([], [], ls="", marker="o", ms=3, color=color, label=f"{name} ({mask.sum()})" if mask is not groups[0][0] else name)
+                   for mask, color, name in groups[::-1]]
+        if zero.any():
+            handles.append(Line2D([], [], ls="", marker="^", ms=3, color="#606060", label=f"{_readable(p)} = 0"))
+        ax.legend(handles=handles, loc="upper left", bbox_to_anchor=(1.01, 1), borderaxespad=0)
+    else:
+        # The counts are written in each side's colour at its top corner: the side already says up or down.
+        for corner, (mask, color, name) in ((0, groups[1]), (1, groups[2])):
+            ax.text(.02 + .96 * corner, .99, f"{name} {mask.sum():,}", transform=ax.transAxes, ha="right" if corner else "left",
+                    va="top", fontsize=size + .5, fontweight="bold", color=color)
+        if zero.any():
+            ax.text(.98, .92, f"▲ {_readable(p)} = 0", transform=ax.transAxes, ha="right", va="top", fontsize=size, color="#404040")
+        span = np.abs(x).max() * 1.08
+        ax.set_xlim(-span, span)
     ax.set(xlabel=lfc, ylabel=f"−log$_{{10}}$ {_readable(p)}")
     names = table.index.astype(str)
     ranked = np.argsort(pvalues, kind="stable")
@@ -80,9 +93,19 @@ def volcano(table, lfc, p, *, lfc_threshold=1, alpha=.05, label=10, margin=False
         pad = .04 * np.ptp(x)
         margin_labels(ax, {side: genes[:label] if listed is None else genes for side, genes in sides.items()}, (x.min() - pad, x.max() + pad), rule)
         return _finish(ax, owned, destination)
-    chosen = ranked[(up | down)[ranked]][:label] if listed is None else np.flatnonzero(listed)
+    if listed is None:
+        # Strongest by fold change and significance together, shared between the two sides.
+        score = np.abs(x) * y / (y.max() or 1)
+        sides = [np.flatnonzero(mask)[np.argsort(-score[mask], kind="stable")] for mask in (down, up)]
+        take = min(len(sides[0]), max(label // 2, label - len(sides[1])))
+        chosen = np.r_[sides[0][:take], sides[1][:label - take]].astype(int)
+    else:
+        chosen = np.flatnonzero(listed)
     if len(chosen):
-        texts = [ax.text(x[i], y[i], names[i], fontsize=roles(ax.figure)["annotation"], fontstyle="italic", color="#000000") for i in chosen]
+        for i in chosen:
+            ax.scatter(x[i], y[i], s=22, color=to_hex(groups[2][1] if up[i] else groups[1][1] if down[i] else "#909090"),
+                       edgecolors="#202020", linewidths=.6, zorder=4)
+        texts = [ax.text(x[i], y[i], names[i], fontsize=roles(ax.figure)["annotation"] + .5, fontstyle="italic", color="#000000") for i in chosen]
         repel_labels(texts, ax)
     return _finish(ax, owned, destination)
 

@@ -10,9 +10,9 @@ from collections.abc import Sequence
 import warnings
 
 import matplotlib.pyplot as plt
-from matplotlib.colors import Colormap, to_hex
+from matplotlib.colors import Colormap, LinearSegmentedColormap, to_hex
 from matplotlib.patches import Patch
-from matplotlib.transforms import Affine2D, ScaledTranslation, blended_transform_factory
+from matplotlib.transforms import Affine2D, Bbox, ScaledTranslation, blended_transform_factory
 import numpy as np
 import pandas as pd
 
@@ -21,7 +21,11 @@ from .figure import colorbar
 from .provenance import _validate_recipe
 from .styling import _destination, _readable, _save_figure, style_plot
 from .project import project
-from .theme import roles, theme_context
+from .theme import BASE_SIZE, roles, theme_context
+
+
+# RdBu without its darkest ends: the extremes stay saturated but read as colour, not as black.
+DIVERGING = LinearSegmentedColormap.from_list("cellstyle_diverging", plt.get_cmap("RdBu_r")(np.linspace(.07, .93, 256)))
 
 
 def _table(value, name):
@@ -101,14 +105,37 @@ def _clean_matrix_axis(ax, table, x=None, y=None):
     ax.spines[["top", "right"]].set_visible(False)
 
 
-def _blocks(groups):
-    """Cell centres with a gap between consecutive groups, and each group's (name, centre)."""
+def _blocks(groups, outer=None):
+    """Cell centres with a gap between consecutive groups (wider between outer groups), and each group's (name, centre)."""
     if groups is None:
         return None, []
     groups = np.asarray(groups, dtype=object)
-    centres = np.arange(len(groups)) + .35 * np.r_[0, np.cumsum(groups[1:] != groups[:-1])]
-    names = list(dict.fromkeys(groups))
-    return centres, [(name, centres[groups == name].mean()) for name in names]
+    step = groups[1:] != groups[:-1]
+    if outer is not None:
+        outer = np.asarray(outer, dtype=object)
+        # Inner groups of one column each form one block: only the outer groups are set apart.
+        single = len(set(zip(outer, groups))) == len(groups)
+        step = (0 if single else .35) * step + .65 * (outer[1:] != outer[:-1])
+    centres = np.arange(len(groups)) + .35 * np.r_[0, np.cumsum(step)] if outer is None else np.arange(len(groups)) + np.r_[0, np.cumsum(step)]
+    keys = groups if outer is None else np.array([f"{a}\x00{b}" for a, b in zip(outer, groups)], dtype=object)
+    return centres, [(str(key).split("\x00")[-1], centres[keys == key].mean()) for key in dict.fromkeys(keys)]
+
+
+def _left_edge(ax):
+    """The left edge of the row names and left tracks, measured when drawn, for brackets placed beyond them."""
+    def edge(renderer):
+        boxes = [ax.bbox, ax.yaxis.get_tightbbox(renderer)] + [child.get_window_extent(renderer) for child in ax.child_axes
+                                                               if child.get_window_extent(renderer).x1 <= ax.bbox.x0 + 1]
+        box = Bbox.union([box for box in boxes if box is not None])
+        return Bbox.from_extents(box.x0 - 2 * ax.figure.dpi / 72, box.y0, box.x1, box.y1)
+    return edge
+
+
+def _bracket(ax, start, end, coords, arm):
+    """A square bracket from start to end (both in coords) with arms of arm points."""
+    ax.annotate("", start, xycoords=coords, xytext=end, textcoords=coords, annotation_clip=False,
+                arrowprops=dict(arrowstyle="-", lw=.6, color="#000000", shrinkA=0, shrinkB=0,
+                                connectionstyle=f"bar,armA={arm},armB={arm},fraction=0"))
 
 
 def _arranged(values, groups, cluster):
@@ -192,7 +219,7 @@ def heatmap(
     column_order: Sequence | None = None,
     col_annot: pd.DataFrame | None = None,
     row_annot: pd.DataFrame | None = None,
-    split: str | None = None,
+    split: str | Sequence[str] | None = None,
     row_split: str | None = None,
     cluster: bool | str = False,
     zscore: str | None = None,
@@ -215,7 +242,8 @@ def heatmap(
 
     col_annot / row_annot: tables indexed like the matrix columns / rows, one annotation per table column.
     split / row_split: the annotation that defines the main groups. It is drawn as gaps with the group name
-    written once, instead of as a colour track with a legend. Remaining tracks are named at their end; yes/no
+    written once, instead of as a colour track with a legend: row groups in bold beside a bracket at the left.
+    split=[outer, inner] nests two column groupings: the outer name in bold over a bracket, the inner names below it. Remaining tracks are named at their end; yes/no
     tracks are black marks, numbers grey bars, ordered categories a grey ramp, and only unordered categories
     take colours, from one shared palette (palette={level: colour} to choose them).
     cluster: True, "rows" or "columns" orders by average-linkage clustering, within each split group.
@@ -256,12 +284,24 @@ def heatmap(
     if zscore is None:
         _reject_hidden_clipping(values, low, high, allow_clipping)
     extend = _extend(finite, low, high)
-    default = {"positive": positive_cmap(), "marker": marker_heatmap_cmap(), "diverging": plt.get_cmap("RdBu_r")}[scale]
+    default = {"positive": positive_cmap(), "marker": marker_heatmap_cmap(), "diverging": DIVERGING}[scale]
     selected = (default if cmap is None else plt.get_cmap(cmap)).with_extremes(bad="#d9d9d9")
 
     annotations = {"top": None if col_annot is None else col_annot.loc[table.columns],
                    "left": None if row_annot is None else row_annot.loc[table.index]}
-    groups = {}
+    groups, outer = {}, None
+    if isinstance(split, (list, tuple)):
+        if len(split) != 2 or col_annot is None or any(key not in col_annot for key in split):
+            raise ValueError("split=[outer, inner] must name two columns of col_annot")
+        levels = lambda key: list(col_annot[key].cat.categories) if isinstance(col_annot[key].dtype, pd.CategoricalDtype) else list(pd.unique(col_annot[key]))
+        rank = {(a, b): i for i, (a, b) in enumerate((a, b) for a in levels(split[0]) for b in levels(split[1]))}
+        pairs = list(zip(annotations["top"][split[0]], annotations["top"][split[1]]))
+        if any(pair not in rank for pair in pairs):
+            raise ValueError(f"split {split!r} has missing values")
+        names = sorted(set(pairs), key=rank.get)
+        annotations["top"] = annotations["top"].drop(columns=split[0]).assign(**{split[1]: pd.Categorical([f"{a}\x00{b}" for a, b in pairs],
+                                                                                          [f"{a}\x00{b}" for a, b in names])})
+        split, outer = split[1], True
     for side, key in (("top", split), ("left", row_split)):
         groups[side] = None
         if key is not None:
@@ -279,7 +319,11 @@ def heatmap(
     for side, order in (("top", columns), ("left", rows)):
         annotations[side] = None if annotations[side] is None else annotations[side].iloc[order]
         groups[side] = None if groups[side] is None else groups[side].iloc[order]
-    x, column_titles = _blocks(None if groups["top"] is None else groups["top"].to_numpy())
+    inner = None if groups["top"] is None else groups["top"].astype(str).to_numpy()
+    if outer:
+        outer = np.array([key.split("\x00")[0] for key in inner], dtype=object)
+        inner = np.array([key.split("\x00")[1] for key in inner], dtype=object)
+    x, column_titles = _blocks(inner, outer)
     y, row_titles = _blocks(None if groups["left"] is None else groups["left"].to_numpy())
     x = np.arange(values.shape[1], dtype=float) if x is None else x
     y = np.arange(values.shape[0], dtype=float) if y is None else y
@@ -289,6 +333,11 @@ def heatmap(
     destination = _destination(output)
     owned = ax is None
     cell = (min(6, 125 / len(x)), min(5, (90 if marked else 140) / len(y)))
+    if outer is not None and len(column_titles) == len(x):
+        # One column per inner group: each column is as wide as its name; each outer block as wide as its bold name.
+        letter = .55 * .3528 * (BASE_SIZE + 1.5)
+        widths = [letter * len(str(name)) / (outer == name).sum() for name in dict.fromkeys(outer)]
+        cell = (max(6, 2 + letter * max(len(str(name)) for name, _ in column_titles), *widths), cell[1])
     with theme_context("manuscript") if owned else nullcontext():
         if owned:
             ax = plt.figure(layout="constrained").add_subplot()
@@ -300,6 +349,11 @@ def heatmap(
                                   cmap=selected, vmin=low, vmax=high, interpolation="nearest",
                                   extent=(x[column_block[0]] - .5, x[column_block[-1]] + .5,
                                           y[row_block[-1]] + .5, y[row_block[0]] - .5))
+                left, right, top, bottom = x[column_block[0]] - .5, x[column_block[-1]] + .5, y[row_block[0]] - .5, y[row_block[-1]] + .5
+                if len(x) <= 60 and len(y) <= 60:
+                    ax.vlines(x[column_block[1:]] - .5, top, bottom, color="#FFFFFF", lw=.4)
+                    ax.hlines(y[row_block[1:]] - .5, left, right, color="#FFFFFF", lw=.4)
+                ax.add_patch(plt.Rectangle((left, top), right - left, bottom - top, fill=False, lw=.5, edgecolor="#404040"))
         _clean_matrix_axis(ax, table, x, y)
         ax.spines[["left", "bottom"]].set_visible(False)
         size = roles(ax.figure)["legend.fontsize"]
@@ -333,15 +387,28 @@ def heatmap(
         for side, centres in (("top", x), ("left", y)):
             if annotations[side] is not None:
                 sections += _tracks(ax, annotations[side], centres, side, colours, palette, size)
+        lift = (2.5 * tracks["top"] + 2) * 72 / 25.4
+        above = blended_transform_factory(ax.transData, _millimetres(ax, 0, 1))
         for name, centre in column_titles:
-            ax.annotate(str(name), (centre, 1), xycoords=ax.get_xaxis_transform(), xytext=(0, (2.5 * tracks["top"] + 2) * 72 / 25.4),
+            ax.annotate(str(name), (centre, 1), xycoords=ax.get_xaxis_transform(), xytext=(0, lift),
                         textcoords="offset points", ha="center", va="bottom", fontsize=size + .5, annotation_clip=False)
+        if outer is not None:
+            if all((x == centre).sum() == 1 for _, centre in column_titles):
+                ax.set_xticks([])  # one column per inner group: its name above says it
+            height = lift / 72 * 25.4 + 1.6 * (size + .5) * 25.4 / 72
+            for name in dict.fromkeys(outer):
+                span = x[outer == name]
+                _bracket(ax, (span[0] - .45, height + .6), (span[-1] + .45, height + .6), above, -3)
+                ax.annotate(str(name), ((span[0] + span[-1]) / 2, height + 1.2), xycoords=above, ha="center", va="bottom",
+                            fontsize=size + 1.5, fontweight="bold", annotation_clip=False)
+        edge = _left_edge(ax)
         for name, centre in row_titles:
-            ax.annotate(str(name), (1, centre), xycoords=ax.get_yaxis_transform(), xytext=(3, 0), textcoords="offset points",
-                        ha="center", va="center", rotation=270, fontsize=size + .5, annotation_clip=False)
+            span = y[groups["left"].astype(str).to_numpy() == name]
+            _bracket(ax, (0, span[0] - .4), (0, span[-1] + .4), (edge, "data"), 3)
+            ax.annotate(str(name), (0, centre), xycoords=(edge, "data"), xytext=(-6, 0), textcoords="offset points",
+                        ha="right", va="center", fontsize=size + 1.5, fontweight="bold", annotation_clip=False)
         ax._cellstyle_tracks = tracks["top"] + tracks["left"]
-        # Row group names sit at the matrix's right edge, so the colorbar and legend start beyond them.
-        beyond = 6 if row_titles else 2
+        beyond = 2
         colourbar = colorbar(image, ax, scale_label, extend=extend, offset=beyond)
         if np.isnan(values).any():
             colourbar.ax.text(0, -.04, "Gray cells: missing", transform=colourbar.ax.transAxes,
@@ -357,7 +424,7 @@ def heatmap(
             ax.get_legend()._cellstyle_final = True  # keys already match the tracks, explicit palette included
     if owned:
         style_plot(ax, size_mm=(max(60, 50 + cell[0] * len(x) + 2.5 * tracks["left"]),
-                                max(45, 22 + cell[1] * len(y) + 2.5 * tracks["top"] + (4 if column_titles else 0))),
+                                max(45, 22 + cell[1] * len(y) + 2.5 * tracks["top"] + (4 if column_titles else 0) + (8 if outer is not None else 0))),
                    output=destination, recipe=recipe)
     elif destination is not None:
         _save_figure(ax.figure, destination, recipe=recipe)

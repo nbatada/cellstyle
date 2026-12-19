@@ -4,19 +4,39 @@ from contextlib import nullcontext
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from matplotlib.ticker import FuncFormatter, LogLocator
+from matplotlib.ticker import FuncFormatter, LogLocator, NullFormatter
 
 from .provenance import _validate_recipe
 from .styling import _destination, _save_figure, style_plot
-from .theme import theme_context
+from .theme import roles, theme_context
+
+
+def _fit_annotations(ax, data_end):
+    """Widen the x axis until every annotation ends inside it; the axis line and ticks stop at the data."""
+    renderer = ax.figure.canvas.get_renderer()
+    for _ in range(3):
+        right = max(text.get_window_extent(renderer).x1 for text in ax.texts)
+        if right <= ax.bbox.x1:
+            break
+        low, high = ax.get_xlim()
+        to_data = ax.transData.inverted()
+        need = to_data.transform((right + 4, 0))[0]
+        ax.set_xlim(low, need if ax.get_xscale() == "linear" else need * 1.05)
+    ticks = ax.get_xticks()
+    last = min([tick for tick in ticks if tick >= data_end] or [ax.get_xlim()[1]])
+    for minor, shown in ((False, ticks), (True, ax.get_xticks(minor=True))):
+        ax.set_xticks([tick for tick in shown if ax.get_xlim()[0] <= tick <= last], minor=minor)
+    ax.spines["bottom"].set_bounds(ax.get_xlim()[0], last)
 
 
 def forest(data, label, estimate, lower, upper, *, interval_label, reference=None,
-           log_scale=False, ax=None, output=None, recipe=None):
+           log_scale=False, annotate=True, ax=None, output=None, recipe=None):
     """Plot supplied intervals in table order. Name their definition explicitly.
 
     For example, use interval_label="95% CI", reference=1 and log_scale=True
     for ratios with supplied confidence limits. No estimate or interval is fitted.
+    annotate: write each estimate in bold beside its interval, with the interval below it
+    ("OR = 1.84" over "[95% CI 1.05–3.21]"); the axis widens so the text stays inside it.
     """
     _validate_recipe(recipe, verify=False)
     destination = _destination(output)
@@ -50,22 +70,37 @@ def forest(data, label, estimate, lower, upper, *, interval_label, reference=Non
                 y = np.array([ticks[name] for name in labels])
         if reference is not None:
             ax.axvline(reference, color="#777777", linestyle="--", linewidth=.7, zorder=0)
-        ax.hlines(y, lo, hi, color="#404040", linewidth=1)
-        ax.scatter(center, y, s=20, color="#1764AB", zorder=3)
+        ax.errorbar(center, y, xerr=[center - lo, hi - center], fmt="none", ecolor="#1F3F6E", elinewidth=1.2, capsize=3,
+                    capthick=1.2)
+        ax.scatter(center, y, s=45, color="#1F3F6E", zorder=3)
+        if annotate:
+            size = roles(ax.figure)["annotation"] + 1
+            for value, low, high, position in zip(center, lo, hi, y):
+                ax.annotate(f"{estimate} = {value:.2f}", (high, position), xytext=(5, 1), textcoords="offset points",
+                            ha="left", va="bottom", fontsize=size, fontweight="bold")
+                ax.annotate(f"[{interval_label} {low:.2f}–{high:.2f}]", (high, position), xytext=(5, -1),
+                            textcoords="offset points", ha="left", va="top", fontsize=size - 1)
         if set_y_axis:
             ax.set_yticks(y, data[label].astype(str))
             ax.set_ylim(len(data) - .5, -.5)
         if log_scale:
             ax.set_xscale("log")
             decimal = FuncFormatter(lambda value, _: f"{value:.6g}")
-            ax.xaxis.set_major_locator(LogLocator(base=10))
+            # 1-2-5 steps as one set of major ticks, so every label sits on the same baseline.
+            ax.xaxis.set_major_locator(LogLocator(base=10, subs=(1, 2, 5)))
             ax.xaxis.set_major_formatter(decimal)
-            ax.xaxis.set_minor_locator(LogLocator(base=10, subs=(2, 5, 7)))
-            ax.xaxis.set_minor_formatter(decimal)
+            ax.xaxis.set_minor_locator(LogLocator(base=10, subs="auto"))
+            ax.xaxis.set_minor_formatter(NullFormatter())
         if not ax.get_xlabel():
             ax.set_xlabel(f"{estimate} ({interval_label})")
         if owned:
-            style_plot(ax, size_mm=(120, max(48, 22 + 5 * len(data))), output=destination, recipe=recipe)
+            style_plot(ax, size_mm=(90, max(40, 18 + 11 * len(data))), output=None if annotate else destination, recipe=recipe)
+            if annotate:
+                _fit_annotations(ax, hi.max())
+                if destination is not None:
+                    _save_figure(ax.figure, destination, recipe=recipe)
+        elif annotate:
+            _fit_annotations(ax, hi.max())
         elif destination is not None:
             _save_figure(ax.figure, destination, recipe=recipe)
     return ax
