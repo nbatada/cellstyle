@@ -27,6 +27,8 @@ def test_heatmap_nests_column_groups_and_brackets_row_groups():
     assert _no_overlap(ax.figure)
     replicated = cs.pl.heatmap(matrix, col_annot=cols.assign(Arm="p"), split=["Cohort", "Arm"])
     assert len(replicated.get_xticks()) == 5  # several samples per group keep their names
+    with pytest.raises(ValueError, match="missing"):
+        cs.pl.heatmap(matrix, col_annot=cols.astype(object).assign(Cohort=["X", None, "X", "Y", "Y"]), split=["Cohort", "Arm"])
     with pytest.raises(ValueError, match="two columns"):
         cs.pl.heatmap(matrix, col_annot=cols, split=["Cohort", "missing"])
     plt.close("all")

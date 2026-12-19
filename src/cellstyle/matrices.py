@@ -294,6 +294,8 @@ def heatmap(
     if isinstance(split, (list, tuple)):
         if len(split) != 2 or col_annot is None or any(key not in col_annot for key in split):
             raise ValueError("split=[outer, inner] must name two columns of col_annot")
+        if annotations["top"][list(split)].isna().any().any():
+            raise ValueError(f"split {split!r} has missing values")
         levels = lambda key: list(col_annot[key].cat.categories) if isinstance(col_annot[key].dtype, pd.CategoricalDtype) else list(pd.unique(col_annot[key]))
         rank = {(a, b): i for i, (a, b) in enumerate((a, b) for a in levels(split[0]) for b in levels(split[1]))}
         pairs = list(zip(annotations["top"][split[0]], annotations["top"][split[1]]))
