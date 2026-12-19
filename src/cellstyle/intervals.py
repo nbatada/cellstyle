@@ -101,6 +101,8 @@ def forest(data, label, estimate, lower, upper, *, interval_label, reference=Non
                     _save_figure(ax.figure, destination, recipe=recipe)
         elif annotate:
             _fit_annotations(ax, hi.max())
+            if destination is not None:
+                _save_figure(ax.figure, destination, recipe=recipe)
         elif destination is not None:
             _save_figure(ax.figure, destination, recipe=recipe)
     return ax

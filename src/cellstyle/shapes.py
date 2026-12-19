@@ -171,10 +171,8 @@ def box(data, x, y, *, hue=None, unit=None, order=None, hue_order=None, palette=
     ax.yaxis._cellstyle_grid = True
     ax.set_axisbelow(True)
     if hue is not None:
-        # Repeated measures (every group holds the same subjects) give one n; groups that split the subjects add up.
-        boxes = data.groupby([hue, x], observed=True).size()
-        counts = {level: data.loc[data[hue] == level, unit].nunique() if unit is not None else
-                  boxes[level].iloc[0] if boxes[level].nunique() == 1 and len(boxes[level]) > 1 else boxes[level].sum()
+        # Without unit every row is one observation; with it, each subject counts once.
+        counts = {level: data.loc[data[hue] == level, unit].nunique() if unit is not None else (data[hue] == level).sum()
                   for level in levels}
         handles = [Patch(facecolor=_shade(colours[level], .55), edgecolor=_shade(colours[level], -.35), linewidth=.8,
                          label=f"{level} (n={counts[level]})") for level in levels]

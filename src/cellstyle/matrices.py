@@ -393,7 +393,7 @@ def heatmap(
             ax.annotate(str(name), (centre, 1), xycoords=ax.get_xaxis_transform(), xytext=(0, lift),
                         textcoords="offset points", ha="center", va="bottom", fontsize=size + .5, annotation_clip=False)
         if outer is not None:
-            if all((x == centre).sum() == 1 for _, centre in column_titles):
+            if len(column_titles) == len(x):
                 ax.set_xticks([])  # one column per inner group: its name above says it
             height = lift / 72 * 25.4 + 1.6 * (size + .5) * 25.4 / 72
             for name in dict.fromkeys(outer):

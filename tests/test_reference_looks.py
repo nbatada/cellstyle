@@ -25,6 +25,8 @@ def test_heatmap_nests_column_groups_and_brackets_row_groups():
     ax.figure.canvas.draw()
     assert texts["One"].get_window_extent().x1 < min(t.get_window_extent().x0 for t in ax.get_yticklabels())
     assert _no_overlap(ax.figure)
+    replicated = cs.pl.heatmap(matrix, col_annot=cols.assign(Arm="p"), split=["Cohort", "Arm"])
+    assert len(replicated.get_xticks()) == 5  # several samples per group keep their names
     with pytest.raises(ValueError, match="two columns"):
         cs.pl.heatmap(matrix, col_annot=cols, split=["Cohort", "missing"])
     plt.close("all")
@@ -35,12 +37,14 @@ def test_box_dodges_hue_counts_subjects_and_keeps_empty_slots():
                          "id": list("abcdefghi"), "y": np.arange(9.)})
     ax = cs.pl.box(data, "group", "y", hue="arm", unit="id")
     assert [t.get_text() for t in ax.get_legend().get_texts()] == ["u (n=6)", "v (n=3)"]
+    plain = cs.pl.box(data.assign(id=list("aaabbbccc")), "group", "y", hue="arm")
+    assert [t.get_text() for t in plain.get_legend().get_texts()] == ["u (n=6)", "v (n=3)"]
     assert len([p for p in ax.patches if p.get_label() != "_nolegend_"]) >= 3
     assert [t.get_text() for t in ax.get_xticklabels()] == ["A", "B"]
     plt.close("all")
 
 
-def test_forest_writes_estimates_inside_the_axis():
+def test_forest_writes_estimates_inside_the_axis(tmp_path):
     table = pd.DataFrame({"name": ["a", "b"], "OR": [1.8, 1.6], "lo": [1.05, 1.18], "hi": [3.21, 2.22]})
     ax = cs.pl.forest(table, "name", "OR", "lo", "hi", interval_label="95% CI", reference=1)
     shown = [t.get_text() for t in ax.texts]
@@ -48,6 +52,9 @@ def test_forest_writes_estimates_inside_the_axis():
     renderer = ax.figure.canvas.get_renderer()
     assert max(t.get_window_extent(renderer).x1 for t in ax.texts) <= ax.bbox.x1 + 1
     assert _no_overlap(ax.figure)
+    fig, own = plt.subplots()
+    cs.pl.forest(table, "name", "OR", "lo", "hi", interval_label="95% CI", ax=own, output=str(tmp_path / "f.png"))
+    assert (tmp_path / "f.png").exists()
     plt.close("all")
 
 
