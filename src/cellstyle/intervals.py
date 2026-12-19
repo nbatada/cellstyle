@@ -70,8 +70,9 @@ def forest(data, label, estimate, lower, upper, *, interval_label, reference=Non
                 y = np.array([ticks[name] for name in labels])
         if reference is not None:
             ax.axvline(reference, color="#777777", linestyle="--", linewidth=.7, zorder=0)
-        ax.errorbar(center, y, xerr=[center - lo, hi - center], fmt="none", ecolor="#1F3F6E", elinewidth=1.2, capsize=3,
-                    capthick=1.2)
+        # The interval is drawn from its own bounds: a supplied estimate may lie outside it (bootstrap percentiles).
+        ax.hlines(y, lo, hi, color="#1F3F6E", linewidth=1.2)
+        ax.plot(np.r_[lo, hi], np.r_[y, y], ls="", marker="|", ms=6, mew=1.2, color="#1F3F6E")
         ax.scatter(center, y, s=45, color="#1F3F6E", zorder=3)
         if annotate:
             size = roles(ax.figure)["annotation"] + 1

@@ -52,6 +52,8 @@ def test_forest_writes_estimates_inside_the_axis(tmp_path):
     renderer = ax.figure.canvas.get_renderer()
     assert max(t.get_window_extent(renderer).x1 for t in ax.texts) <= ax.bbox.x1 + 1
     assert _no_overlap(ax.figure)
+    outside = cs.pl.forest(table.assign(OR=[0.9, 1.6]), "name", "OR", "lo", "hi", interval_label="95% CI")
+    assert outside.texts[0].get_text() == "OR = 0.90"
     fig, own = plt.subplots()
     cs.pl.forest(table, "name", "OR", "lo", "hi", interval_label="95% CI", ax=own, output=str(tmp_path / "f.png"))
     assert (tmp_path / "f.png").exists()
@@ -67,4 +69,15 @@ def test_oncoprint_orders_genes_groups_and_frequency():
     bar = ax.child_axes[0]
     assert [round(p.get_width()) for p in bar.patches] == [75, 25]
     assert _no_overlap(ax.figure)
+    plt.close("all")
+    with pytest.raises(ValueError, match="missing"):
+        cs.pl.oncoprint(events.astype(float).where(events == 1))
+    plt.close("all")
+
+
+def test_volcano_outline_keeps_the_zero_p_triangle():
+    table = pd.DataFrame({"lfc": [3, -2, .1], "padj": [0, 1e-5, .5]}, index=["A", "B", "C"])
+    ax = cs.pl.volcano(table, "lfc", "padj", label=["A"])
+    outlined = [c for c in ax.collections if len(c.get_offsets()) == 1 and np.allclose(c.get_offsets()[0], [3, 5])]
+    assert outlined and outlined[-1].get_paths()[0].vertices.shape[0] < 10  # a triangle, not a circle
     plt.close("all")

@@ -19,6 +19,8 @@ def oncoprint(events, *, groups=None, order=None, colour="#3B6BA5", frequency="A
     """
     destination = _destination(output)
     table = events.loc[list(order)] if order is not None else events
+    if table.isna().any().any():
+        raise ValueError("events has missing values; an unknown measurement is neither altered nor unaltered")
     table = table.astype(bool)
     if order is None:
         table = table.loc[table.mean(axis=1).sort_values(ascending=False, kind="stable").index]

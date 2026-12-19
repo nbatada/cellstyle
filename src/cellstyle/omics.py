@@ -103,7 +103,7 @@ def volcano(table, lfc, p, *, lfc_threshold=1, alpha=.05, label=10, margin=False
         chosen = np.flatnonzero(listed)
     if len(chosen):
         for i in chosen:
-            ax.scatter(x[i], y[i], s=22, color=to_hex(groups[2][1] if up[i] else groups[1][1] if down[i] else "#909090"),
+            ax.scatter(x[i], y[i], s=22, marker="^" if zero[i] else "o", color=to_hex(groups[2][1] if up[i] else groups[1][1] if down[i] else "#909090"),
                        edgecolors="#202020", linewidths=.6, zorder=4)
         texts = [ax.text(x[i], y[i], names[i], fontsize=roles(ax.figure)["annotation"] + .5, fontstyle="italic", color="#000000") for i in chosen]
         repel_labels(texts, ax)
