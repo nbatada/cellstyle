@@ -24,8 +24,10 @@ from .project import project
 from .theme import BASE_SIZE, roles, theme_context
 
 
-# RdBu without its darkest ends: the extremes stay saturated but read as colour, not as black.
-DIVERGING = LinearSegmentedColormap.from_list("cellstyle_diverging", plt.get_cmap("RdBu_r")(np.linspace(.07, .93, 256)))
+# Blue-white-red as ComplexHeatmap's colorRamp2(c(-1, 0, 1), c("#3A73B5", "#F7F7F7", "#C8413C")) draws it (LAB steps):
+# the ends stay saturated without turning near-black.
+DIVERGING = LinearSegmentedColormap.from_list("cellstyle_diverging", [
+    "#3A73B5", "#688CC2", "#8EA5D0", "#B1C0DD", "#D4DBEA", "#F7F7F7", "#F4D3CF", "#EEB0A8", "#E48D82", "#D7695E", "#C8413C"])
 
 
 def _table(value, name):
