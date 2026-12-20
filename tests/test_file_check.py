@@ -131,3 +131,22 @@ def test_svg_aspect_ratio_and_tail_text(tmp_path):
     tail = svg(tmp_path, '<text font-size="4"><tspan font-size="8">safe</tspan> tiny label</text>')
     report = cs.check_file(tail)
     assert 'TEXT_TOO_SMALL' in codes(report) and report['fonts']['text_pt'] == [3.0, 6.0]
+
+
+def test_svg_cases_that_cannot_be_measured(tmp_path):
+    uneven = svg(tmp_path, '<g transform="scale(2,0.5)"><text font-size="8">squashed</text></g>')
+    assert cs.check_file(uneven)['status'] == 'PARTIAL'
+    sheared = svg(tmp_path, '<g transform="matrix(1 0 0.5 1 0 0)"><text font-size="8">sheared</text></g>')
+    assert cs.check_file(sheared)['status'] == 'PARTIAL'
+    turned = svg(tmp_path, '<g transform="matrix(0 1 -1 0 0 0)"><text font-size="8">turned</text></g>')
+    assert cs.check_file(turned)['fonts']['text_pt'] == [6.0, 6.0]
+    styled = svg(tmp_path, '<style>text { font-size: 3px; }</style><text font-size="8">label</text>')
+    assert cs.check_file(styled)['status'] == 'PARTIAL'
+    width_only = tmp_path / 'w.svg'
+    width_only.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="89mm" viewBox="0 0 336.38 226.77">'
+                          '<text font-size="8">label</text></svg>')
+    report = cs.check_file(width_only, journal='nature')
+    assert report['size_mm'] == [89.0, 60.0] and report['status'] == 'PASS'
+    bare = tmp_path / 'bare.svg'
+    bare.write_text('<svg xmlns="http://www.w3.org/2000/svg"><text font-size="8">label</text></svg>')
+    assert cs.check_files([bare, width_only])['files'][0]['status'] == 'PARTIAL'

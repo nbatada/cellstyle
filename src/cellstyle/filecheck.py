@@ -197,9 +197,14 @@ def _local_scale(node, factor):
     for name, args in re.findall(r'(\w+)\s*\(([^)]*)\)', node.get('transform', '')):
         v = [float(x) for x in re.split(r'[\s,]+', args.strip()) if x]
         if name == 'scale':
-            factor *= math.sqrt(abs(v[0] * (v[1] if len(v) > 1 else v[0])))
+            if len(v) > 1 and not math.isclose(abs(v[0]), abs(v[1]), rel_tol=1e-3):
+                return None
+            factor *= abs(v[0])
         elif name == 'matrix':
-            factor *= math.sqrt(abs(v[0] * v[3] - v[1] * v[2]))
+            a, b, c, d = v[:4]
+            if not (math.isclose(a * a + b * b, c * c + d * d, rel_tol=1e-3) and abs(a * c + b * d) <= 1e-3 * (a * a + b * b)):
+                return None
+            factor *= math.hypot(a, b)
         elif name.startswith('skew'):
             return None
     if node.tag.endswith('}svg') and node.get('viewBox'):
@@ -228,8 +233,18 @@ def _check_svg(path, report, journal, width_mm, spec, warn):
     ns = '{http://www.w3.org/2000/svg}'
     w, h = _svg_mm(root.get('width')), _svg_mm(root.get('height'))
     box = [float(x) for x in re.split(r'[\s,]+', root.get('viewBox', '').strip())] if root.get('viewBox') else None
-    if w is None and box:
-        w, h = box[2] * MM * .75, box[3] * MM * .75
+    if box:
+        if w is None and h is None:
+            w, h = box[2] * MM * .75, box[3] * MM * .75
+        elif h is None:
+            h = w * box[3] / box[2]
+        elif w is None:
+            w = h * box[2] / box[3]
+    if w is None or h is None:
+        report['size_mm'], report['print_scale'] = None, 1
+        report['notes'].append('The SVG gives no physical size or viewBox, so printed sizes cannot be worked out.')
+        report['status_floor'] = 'PARTIAL'
+        return
     report['size_mm'] = [round(w, 1), round(h, 1)]
     scale = _scale(w, h, journal, width_mm, report['notes'])
     report['print_scale'] = round(scale, 3)
@@ -266,6 +281,9 @@ def _check_svg(path, report, journal, width_mm, spec, warn):
         sizes.append((user * pt_per_unit * scale, piece.strip()))
         if family:
             families.add(family.split(',')[0].strip(" '\""))
+    if any('font' in (e.text or '') for e in root.iter(f'{ns}style')):
+        report['notes'].append('A stylesheet inside the SVG sets fonts, which may override the sizes measured here; check them by eye.')
+        report['status_floor'] = 'PARTIAL'
     if unresolved:
         report['notes'].append(f'The printed size of {unresolved} text item(s) could not be worked out (relative units or '
                                'nested scaling); check them by eye.')
@@ -300,7 +318,7 @@ def check_file(path, *, journal=None, width_mm=None, min_pt=None):
         _check_svg(path, report, journal, width_mm, spec, warn)
     else:
         raise ValueError('check_file reads .pdf or .svg files; save raster figures as PDF to check them')
-    if journal:
+    if journal and report['size_mm']:
         sj, (w, h), s = JOURNALS[journal], report['size_mm'], report['print_scale']
         if not width_mm and not any(abs(w * s - x) <= 1 for x in sj['widths_mm']):
             warn('WRONG_WIDTH', f'Saved {w:.0f} mm wide; {journal} columns are {" or ".join(map(str, sj["widths_mm"]))} mm. '
@@ -345,7 +363,8 @@ def main(argv=None):
         print(json.dumps(result, indent=1))
     else:
         for r in result['files']:
-            print(f'{r["status"]:7} {r["file"]}  {r["size_mm"][0]:.0f} x {r["size_mm"][1]:.0f} mm')
+            size = f'  {r["size_mm"][0]:.0f} x {r["size_mm"][1]:.0f} mm' if r['size_mm'] else ''
+            print(f'{r["status"]:7} {r["file"]}{size}')
             for note in r['notes']:
                 print(f'        note: {note}')
             for d in r['diagnostics']:
