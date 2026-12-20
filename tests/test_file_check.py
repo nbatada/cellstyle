@@ -43,7 +43,6 @@ def test_rotated_labels_are_measured_along_their_direction(tmp_path):
     def draw(f, a):
         a.bar(NAMES, [1, 2, 3, 4])
         a.tick_params(axis='x', labelrotation=45)
-        f.tight_layout()
     report = cs.check_file(save(tmp_path, 'rot.pdf', draw))
     assert 'TEXT_OVERLAP' not in codes(report) and report['fonts']['text_pt'] == [7.0, 7.0]
 
@@ -93,3 +92,31 @@ def test_command_line(tmp_path, capsys):
     path = save(tmp_path, 'ok.pdf', lambda f, a: a.bar(['A', 'B'], [1, 2]))
     assert main([str(path)]) == 0
     assert 'PASS' in capsys.readouterr().out
+
+
+def svg(tmp_path, body, width='89mm', view='0 0 336.38 226.77', name='t.svg'):
+    path = tmp_path / name
+    head = f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="60mm"' + (f' viewBox="{view}"' if view else '')
+    path.write_text(f'{head}>{body}</svg>')
+    return path
+
+
+def test_svg_units_transforms_and_shorthand(tmp_path):
+    # viewBox in CSS px: 1 user unit = 0.75 pt, so font-size 8 (px) prints at 6 pt and 6pt prints at 6 pt.
+    assert cs.check_file(svg(tmp_path, '<text font-size="8">a label</text><text style="font-size:6pt">b label</text>'))['fonts']['text_pt'] == [6.0, 6.0]
+    halved = svg(tmp_path, '<g transform="translate(5 5) scale(0.5)"><text font-size="8">tiny</text></g>')
+    assert 'TEXT_TOO_SMALL' in codes(cs.check_file(halved))
+    short = svg(tmp_path, '<text style="font: 3px \'DejaVu Sans\'">tiny</text>')
+    report = cs.check_file(short)
+    assert 'TEXT_TOO_SMALL' in codes(report) and report['fonts']['families'] == ['DejaVu Sans']
+    assert cs.check_file(svg(tmp_path, '<text font-size="6px">no viewBox</text>', width='336px', view=None))['fonts']['text_pt'] == [4.5, 4.5]
+    nested = svg(tmp_path, '<svg width="126" viewBox="0 0 252"><text font-size="8">nested</text></svg>')
+    assert cs.check_file(nested)['fonts']['text_pt'] == [3.0, 3.0]
+    relative = svg(tmp_path, '<text font-size="1em">relative</text>')
+    assert cs.check_file(relative)['status'] == 'PARTIAL'
+
+
+def test_svg_journal_maximum(tmp_path):
+    big = svg(tmp_path, '<text font-size="16">much too big</text><text font-size="10.6">a</text>')
+    report = cs.check_file(big, journal='nature')
+    assert 'TEXT_TOO_LARGE' in codes(report) and '1 text item' in next(d['message'] for d in report['diagnostics'] if d['code'] == 'TEXT_TOO_LARGE')

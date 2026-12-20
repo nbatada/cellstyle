@@ -82,19 +82,7 @@ def _family(font):
 def _check_text(runs, page_box, scale, spec, warn, fonts):
     if not runs:
         return
-    sizes = sorted(r['height'] * scale for r in runs)
-    small = [r for r in runs if r['height'] * scale < spec['min_pt'] - .05]
-    if small:
-        r = min(small, key=lambda r: r['height'])
-        warn('TEXT_TOO_SMALL', f'{len(small)} text item(s) print below {spec["min_pt"]} pt, smallest {r["height"] * scale:.1f} pt '
-             f'("{r["text"][:30]}"). Make the text larger or the figure smaller.')
-    if spec.get('max_pt'):
-        big = [r for r in runs if r['height'] * scale > spec['max_pt'] + .05 and
-               not (len(r['text']) <= 2 and r['height'] * scale <= spec['panel_pt'] + .05)]
-        if big:
-            r = max(big, key=lambda r: r['height'])
-            warn('TEXT_TOO_LARGE', f'{len(big)} text item(s) print above {spec["max_pt"]} pt, largest {r["height"] * scale:.1f} pt '
-                 f'("{r["text"][:30]}"). Only panel letters may be {spec["panel_pt"]} pt.')
+    _check_sizes([(r['height'] * scale, r['text']) for r in runs], spec, warn, fonts)
     boxes = [_corners(r) for r in runs]
     pairs = [(runs[i], runs[j]) for i in range(len(runs)) for j in range(i + 1, len(runs)) if _overlap(boxes[i], boxes[j])]
     if pairs:
@@ -107,9 +95,24 @@ def _check_text(runs, page_box, scale, spec, warn, fonts):
              + ', '.join(f'"{r["text"][:25]}"' for r in outside[:3]) + '.')
     families = sorted({_family(r['font']) for r in runs})
     fonts['families'] = families
-    fonts['text_pt'] = [round(sizes[0], 1), round(sizes[-1], 1)]
     if len(families) > 2:
         warn('MIXED_FONTS', f'Text uses {len(families)} typefaces ({", ".join(families)}). Use one sans-serif typeface.')
+
+
+def _check_sizes(items, spec, warn, fonts):
+    small = [i for i in items if i[0] < spec['min_pt'] - .05]
+    if small:
+        pt, text = min(small)
+        warn('TEXT_TOO_SMALL', f'{len(small)} text item(s) print below {spec["min_pt"]} pt, smallest {pt:.1f} pt '
+             f'("{text[:30]}"). Make the text larger or the figure smaller.')
+    if spec.get('max_pt'):
+        big = [i for i in items if i[0] > spec['max_pt'] + .05 and not (len(i[1]) <= 2 and i[0] <= spec['panel_pt'] + .05)]
+        if big:
+            pt, text = max(big)
+            warn('TEXT_TOO_LARGE', f'{len(big)} text item(s) print above {spec["max_pt"]} pt, largest {pt:.1f} pt '
+                 f'("{text[:30]}"). Only panel letters may be {spec["panel_pt"]} pt.')
+    if items:
+        fonts['text_pt'] = [round(min(items)[0], 1), round(max(items)[0], 1)]
 
 
 def _check_pdf(path, report, journal, width_mm, spec, warn):
@@ -189,6 +192,24 @@ def _svg_mm(value):
     return float(m[1]) * {'mm': 1, 'cm': 10, 'in': 25.4, 'pt': MM, 'px': MM * .75, None: MM * .75}[m[2]] if m else None
 
 
+def _local_scale(node, factor):
+    """Multiply in the scaling of a node's transform, or of a nested svg viewport; None when it cannot be known."""
+    for name, args in re.findall(r'(\w+)\s*\(([^)]*)\)', node.get('transform', '')):
+        v = [float(x) for x in re.split(r'[\s,]+', args.strip()) if x]
+        if name == 'scale':
+            factor *= math.sqrt(abs(v[0] * (v[1] if len(v) > 1 else v[0])))
+        elif name == 'matrix':
+            factor *= math.sqrt(abs(v[0] * v[3] - v[1] * v[2]))
+        elif name.startswith('skew'):
+            return None
+    if node.tag.endswith('}svg') and node.get('viewBox'):
+        width = re.fullmatch(r'\s*([\d.]+)\s*(px)?\s*', node.get('width') or '')
+        if width is None:
+            return None
+        factor *= float(width[1]) / float(re.split(r'[\s,]+', node.get('viewBox').strip())[2])
+    return factor
+
+
 def _check_svg(path, report, journal, width_mm, spec, warn):
     root = ET.parse(path).getroot()
     ns = '{http://www.w3.org/2000/svg}'
@@ -199,7 +220,7 @@ def _check_svg(path, report, journal, width_mm, spec, warn):
     report['size_mm'] = [round(w, 1), round(h, 1)]
     scale = _scale(w, h, journal, width_mm, report['notes'])
     report['print_scale'] = round(scale, 3)
-    unit = (w / MM) / box[2] if box else 1
+    pt_per_unit = (w / MM) / box[2] if box else .75
     texts = root.findall(f'.//{ns}text')
     report['coverage']['limitations'].append('In SVG files text overlap and lines are not measured; open the PDF version for that.')
     if not texts and not any(re.match(r'text_\d', e.get('id', '')) for e in root.iter()):
@@ -212,29 +233,29 @@ def _check_svg(path, report, journal, width_mm, spec, warn):
         report['status_floor'] = 'PARTIAL'
         return
     parents = {c: p for p in root.iter() for c in p}
-    sizes, families = [], set()
-    for t in texts:
-        size, family, node = None, None, t
-        while node is not None and (size is None or family is None):
-            style = dict(kv.split(':', 1) for kv in (node.get('style') or '').split(';') if ':' in kv)
-            style = {k.strip(): v.strip() for k, v in style.items()}
-            size = size or style.get('font-size') or node.get('font-size')
-            family = family or style.get('font-family') or node.get('font-family')
+    sizes, families, unresolved = [], set(), 0
+    for t in (e for e in root.iter() if e.tag in (f'{ns}text', f'{ns}tspan') and (e.text or '').strip()):
+        size, family, factor, node = None, None, 1.0, t
+        while node is not None and node is not root:
+            style = {k.strip(): v.strip() for k, v in (kv.split(':', 1) for kv in (node.get('style') or '').split(';') if ':' in kv)}
+            short = re.match(r'(?:.*\s)?([\d.]+(?:px|pt|mm)?)(?:/\S+)?\s+(.+)$', style.get('font', ''))
+            size = size or style.get('font-size') or node.get('font-size') or (short and short[1])
+            family = family or style.get('font-family') or node.get('font-family') or (short and short[2])
+            factor = None if factor is None else _local_scale(node, factor)
             node = parents.get(node)
-        if size is None:
+        m = re.fullmatch(r'\s*([\d.]+)\s*(px|pt|mm)?\s*', size or '')
+        if m is None or factor is None:
+            unresolved += 1
             continue
-        m = re.match(r'([0-9.]+)\s*(px|pt)?', size)
-        pt = float(m[1]) * unit * (1 if m[2] == 'pt' else 1) * scale
-        text = ''.join(t.itertext()).strip()
-        sizes.append((pt, text))
+        user = float(m[1]) * {None: 1, 'px': 1, 'pt': 4 / 3, 'mm': 96 / 25.4}[m[2]] * factor
+        sizes.append((user * pt_per_unit * scale, t.text.strip()))
         if family:
             families.add(family.split(',')[0].strip(" '\""))
-    if sizes:
-        small = [s for s in sizes if s[0] < spec['min_pt'] - .05]
-        if small:
-            s = min(small)
-            warn('TEXT_TOO_SMALL', f'{len(small)} text item(s) print below {spec["min_pt"]} pt, smallest {s[0]:.1f} pt ("{s[1][:30]}").')
-        report['fonts']['text_pt'] = [round(min(sizes)[0], 1), round(max(sizes)[0], 1)]
+    if unresolved:
+        report['notes'].append(f'The printed size of {unresolved} text item(s) could not be worked out (relative units or '
+                               'nested scaling); check them by eye.')
+        report['status_floor'] = 'PARTIAL'
+    _check_sizes(sizes, spec, warn, report['fonts'])
     report['fonts']['families'] = sorted(families)
     if len(families) > 2:
         warn('MIXED_FONTS', f'Text uses {len(families)} typefaces ({", ".join(sorted(families))}). Use one sans-serif typeface.')
