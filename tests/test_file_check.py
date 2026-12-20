@@ -176,3 +176,23 @@ def test_root_fonts_and_printed_width_against_journal(tmp_path):
     ok = svg(tmp_path, '<text font-size="8">label</text>')
     assert 'WRONG_WIDTH' in codes(cs.check_file(ok, journal='nature', width_mm=100))
     assert cs.check_file(ok, journal='nature', width_mm=89)['status'] == 'PASS'
+
+
+def test_hidden_svg_text_and_cropped_pdf(tmp_path):
+    hidden = svg(tmp_path, '<g style="display:none"><text font-size="3">hidden</text></g>'
+                           '<g visibility="hidden"><text font-size="3">invisible</text><text font-size="3" visibility="visible">shown</text></g>'
+                           '<text font-size="8">visible label</text>')
+    assert cs.check_file(hidden)['fonts']['text_pt'] == [2.2, 6.0]
+    path = save(tmp_path, 'crop.pdf', lambda f, a: a.bar(['A', 'B'], [1, 2]))
+    from pypdf import PdfReader, PdfWriter
+    from pypdf.generic import RectangleObject
+    reader, writer = PdfReader(path), PdfWriter()
+    page = reader.pages[0]
+    page.mediabox = RectangleObject([0, 0, float(page.mediabox.width) * 2, float(page.mediabox.height)])
+    page.cropbox = RectangleObject([0, 0, float(page.mediabox.width) / 2, float(page.mediabox.height)])
+    writer.add_page(page)
+    cropped = tmp_path / 'cropped.pdf'
+    with open(cropped, 'wb') as fh:
+        writer.write(fh)
+    report = cs.check_file(cropped, width_mm=89)
+    assert report['size_mm'][0] == 89.0 and report['fonts']['text_pt'] == [7.0, 7.0]

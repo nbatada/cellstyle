@@ -124,7 +124,8 @@ def _check_pdf(path, report, journal, width_mm, spec, warn):
         if len(pdf.pages) != 1:
             report['coverage']['limitations'].append(f'Only page 1 of {len(pdf.pages)} was checked.')
         page = pdf.pages[0]
-        w, h = float(page.width) * MM, float(page.height) * MM
+        x0, y0, x1, y1 = map(float, page.page_obj.cropbox or page.page_obj.mediabox)
+        w, h = (x1 - x0) * MM, (y1 - y0) * MM
         report['size_mm'] = [round(w, 1), round(h, 1)]
         scale = _scale(w, h, journal, width_mm, report['notes'])
         report['print_scale'] = round(scale, 3)
@@ -265,11 +266,13 @@ def _check_svg(path, report, journal, width_mm, spec, warn):
     pieces = [(e, piece) for e in root.iter() if e.tag in (f'{ns}text', f'{ns}tspan', f'{ns}textPath')
               for piece in [e.text, *(c.tail for c in e)] if (piece or '').strip()]
     for t, piece in pieces:
-        size, family, factor, node = None, None, 1.0, t
+        size, family, factor, node, hidden, visibility = None, None, 1.0, t, False, None
         while node is not None:
             inline_size = inline_family = None
-            for key, value in (kv.split(':', 1) for kv in (node.get('style') or '').split(';') if ':' in kv):
-                key, value = key.strip(), value.strip()
+            declared = {k.strip(): v.strip() for k, v in (kv.split(':', 1) for kv in (node.get('style') or '').split(';') if ':' in kv)}
+            hidden = hidden or (declared.get('display') or node.get('display')) == 'none'
+            visibility = visibility or declared.get('visibility') or node.get('visibility')
+            for key, value in declared.items():
                 short = re.match(r'(?:.*\s)?([\d.]+(?:px|pt|mm)?)(?:/\S+)?\s+(.+)$', value) if key == 'font' else None
                 if key == 'font-size' or short:
                     inline_size = short[1] if short else value
@@ -282,6 +285,8 @@ def _check_svg(path, report, journal, width_mm, spec, warn):
             if factor is not None and node is not root:
                 factor = _local_scale(node, factor)
             node = parents.get(node)
+        if hidden or visibility in ('hidden', 'collapse'):
+            continue
         m = re.fullmatch(r'\s*([\d.]+)\s*(px|pt|mm)?\s*', size or '')
         if m is None or factor is None or pt_per_unit is None:
             unresolved += 1
