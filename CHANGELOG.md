@@ -2,6 +2,13 @@
 
 ## 0.5.0 — development
 
+- `cs.check_file(path)` / `cs.check_files(paths)`, the `cellstyle-check` command and R `check_file()` check saved
+  PDF or SVG figures from any program (ggplot2, ComplexHeatmap, Seurat, Scanpy, Matplotlib) at their print size:
+  fonts not embedded or stored as Type 3, text smaller than 5 pt (or `min_pt`), overlapping text, text off the page,
+  more than two typefaces, lines thinner than 0.25 pt, embedded images below 300 ppi, labels saved as outlines, and,
+  across several figures, differing typefaces or text sizes. `journal="nature"` adds 89/183 mm widths, 170 mm height
+  and 5-7 pt text; `width_mm=` checks a figure that will be shrunk. R calls the Python checker (needs
+  `pip install "cellstyle[export]"`, which now includes pdfplumber).
 - Removed (Python), matching the R cuts: semantic contracts (`cellstyle.audit.semantic_contract`, `semantic_fact`,
   `read_semantic_contract`, `validate_semantics`, `prepare_semantic_plot`, `collect_semantic_text` and the
   `cellstyle-semantic-1` schema) and plot functions that repeat Seaborn or Scanpy: `cs.pl.swarm` /

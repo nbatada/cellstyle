@@ -8,6 +8,7 @@ from . import audit, pl, stats
 from .annotations import ComparisonResult, add_comparisons
 from .checks import check_plot
 from .checks import check_plot as check
+from .filecheck import check_file, check_files
 from .colors import EDITORIAL_VIVID, OKABE_ITO, context_color, editorial_vivid, marker_heatmap_cmap, positive_cmap
 from .delivery import save_for_paper_and_slides
 from .embedding import categorical_embedding, focus_embedding
@@ -31,7 +32,7 @@ __version__ = _distribution_version("cellstyle")
 # The everyday surface. Older names (quantitative_scatter, ColorRegistry, set_theme, ...)
 # stay importable; record keeping lives in cellstyle.audit.
 __all__ = [
-    "__version__", "plot", "pl", "figure", "panels", "style_plot", "compare", "caption", "check", "stats",
+    "__version__", "plot", "pl", "figure", "panels", "style_plot", "compare", "caption", "check", "check_file", "check_files", "stats",
     "headline", "direct_labels", "counts_under", "group_axis", "label_map", "abbreviations", "label_style", "group_titles", "project", "use_project", "restyle", "group_colours", "merge_legends", "colorbar", "label_groups", "cluster_outline",
     "save_for_paper_and_slides", "OKABE_ITO", "audit",
 ]

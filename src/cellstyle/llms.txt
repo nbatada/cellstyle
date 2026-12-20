@@ -50,6 +50,7 @@ cs.pl.forest   cs.pl.paired   cs.cluster_outline   cs.label_groups
 
 ## Outputs you can read back
 ax.cellstyle_stats   table of tests or fits        cs.caption(fig)    legend sentence
+cs.check_file(path, journal=None, width_mm=None)  checks a saved PDF/SVG from any program; same report shape
 cs.check(fig)        {"status": "PASS" | "WARN" | "PARTIAL", "diagnostics": [{"code", "message", "axes"}]}
                      each message ends with the fix; PASS or PARTIAL with no diagnostics is safe to report
 cs.label_map(fig)    labels shortened to fit, with their originals
