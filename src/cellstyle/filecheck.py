@@ -287,7 +287,7 @@ def _check_svg(path, report, journal, width_mm, spec, warn):
         return
     parents = {c: p for p in root.iter() for c in p}
     sizes, families, unresolved = [], set(), 0
-    pieces = [(e, piece) for e in root.iter() if e.tag in (f'{ns}text', f'{ns}tspan', f'{ns}textPath')
+    pieces = [(e, piece) for label in root.iter(f'{ns}text') for e in label.iter()
               for piece in [e.text, *(c.tail for c in e)] if (piece or '').strip()]
     for t, piece in pieces:
         size, family, factor, node, hidden, visibility = None, None, 1.0, t, False, None
