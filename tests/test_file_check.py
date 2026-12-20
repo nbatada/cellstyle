@@ -157,3 +157,11 @@ def test_svg_inline_shorthand_wins_and_reused_text_is_unmeasured(tmp_path):
     assert 'TEXT_TOO_SMALL' in codes(report) and report['fonts']['families'] == ['Arial']
     reused = svg(tmp_path, '<defs><text id="l" font-size="8">label</text></defs><use href="#l" transform="scale(0.5)"/>')
     assert cs.check_file(reused)['status'] == 'PARTIAL'
+
+
+def test_text_on_path_and_font_names_across_formats(tmp_path):
+    curved = svg(tmp_path, '<defs><path id="c" d="M0 0 L100 0"/></defs><text font-size="3"><textPath href="#c">tiny label</textPath></text>')
+    assert 'TEXT_TOO_SMALL' in codes(cs.check_file(curved))
+    pdf = save(tmp_path, 'dv.pdf', lambda f, a: a.bar(['A', 'B'], [1, 2]), **{'font.family': 'DejaVu Sans'})
+    live = save(tmp_path, 'dv.svg', lambda f, a: a.bar(['A', 'B'], [1, 2]), **{'font.family': 'DejaVu Sans'})
+    assert 'FONTS_DIFFER_ACROSS_FILES' not in codes(cs.check_files([pdf, live]))

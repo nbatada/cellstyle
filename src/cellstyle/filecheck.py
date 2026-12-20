@@ -262,7 +262,7 @@ def _check_svg(path, report, journal, width_mm, spec, warn):
         return
     parents = {c: p for p in root.iter() for c in p}
     sizes, families, unresolved = [], set(), 0
-    pieces = [(e, piece) for e in root.iter() if e.tag in (f'{ns}text', f'{ns}tspan')
+    pieces = [(e, piece) for e in root.iter() if e.tag in (f'{ns}text', f'{ns}tspan', f'{ns}textPath')
               for piece in [e.text, *(c.tail for c in e)] if (piece or '').strip()]
     for t, piece in pieces:
         size, family, factor, node = None, None, 1.0, t
@@ -346,7 +346,7 @@ def check_files(paths, **kwargs):
     reports = [check_file(p, **kwargs) for p in paths]
     families = {r['file']: tuple(r['fonts'].get('families', ())) for r in reports}
     diagnostics = []
-    if len({f for f in families.values() if f}) > 1:
+    if len({frozenset(re.sub(r'[\s_-]', '', x).lower() for x in f) for f in families.values() if f}) > 1:
         diagnostics.append({'code': 'FONTS_DIFFER_ACROSS_FILES', 'message': 'Figures use different typefaces: ' +
                             '; '.join(f'{Path(k).name}: {", ".join(v)}' for k, v in families.items() if v) + '.'})
     smallest = {r['file']: r['fonts']['text_pt'][0] for r in reports if r['fonts'].get('text_pt')}
