@@ -210,3 +210,10 @@ def test_font_shorthand_with_numbers_in_family_and_rotated_pdf(tmp_path):
         writer.write(fh)
     report = cs.check_file(rotated, width_mm=60)
     assert report['size_mm'] == [60.0, 89.0] and report['fonts']['text_pt'] == [7.0, 7.0]
+
+
+def test_root_transform_counts(tmp_path):
+    path = tmp_path / 'rt.svg'
+    path.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="89mm" height="60mm" viewBox="0 0 336.38 226.77" '
+                    'transform="scale(0.5)"><text font-size="8">label</text></svg>')
+    assert cs.check_file(path)['fonts']['text_pt'] == [3.0, 3.0]

@@ -195,7 +195,7 @@ def _svg_mm(value):
     return float(m[1]) * {'mm': 1, 'cm': 10, 'in': 25.4, 'pt': MM, 'px': MM * .75, None: MM * .75}[m[2]] if m else None
 
 
-def _local_scale(node, factor):
+def _local_scale(node, factor, viewport=True):
     """Multiply in the scaling of a node's transform, or of a nested svg viewport; None when it cannot be known."""
     for name, args in re.findall(r'(\w+)\s*\(([^)]*)\)', node.get('transform', '')):
         v = [float(x) for x in re.split(r'[\s,]+', args.strip()) if x]
@@ -210,7 +210,7 @@ def _local_scale(node, factor):
             factor *= math.hypot(a, b)
         elif name.startswith('skew'):
             return None
-    if node.tag.endswith('}svg') and node.get('viewBox'):
+    if viewport and node.tag.endswith('}svg') and node.get('viewBox'):
         size = [re.fullmatch(r'\s*([\d.]+)\s*(px)?\s*', node.get(k) or '') for k in ('width', 'height')]
         if None in size:
             return None
@@ -296,8 +296,8 @@ def _check_svg(path, report, journal, width_mm, spec, warn):
             family = family or inline_family or node.get('font-family')
             if node.tag in (f'{ns}defs', f'{ns}symbol'):
                 factor = None
-            if factor is not None and node is not root:
-                factor = _local_scale(node, factor)
+            if factor is not None:
+                factor = _local_scale(node, factor, viewport=node is not root)
             node = parents.get(node)
         if hidden or visibility in ('hidden', 'collapse'):
             continue
