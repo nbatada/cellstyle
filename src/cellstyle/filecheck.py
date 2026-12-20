@@ -266,7 +266,7 @@ def _check_svg(path, report, journal, width_mm, spec, warn):
               for piece in [e.text, *(c.tail for c in e)] if (piece or '').strip()]
     for t, piece in pieces:
         size, family, factor, node = None, None, 1.0, t
-        while node is not None and node is not root:
+        while node is not None:
             inline_size = inline_family = None
             for key, value in (kv.split(':', 1) for kv in (node.get('style') or '').split(';') if ':' in kv):
                 key, value = key.strip(), value.strip()
@@ -279,7 +279,8 @@ def _check_svg(path, report, journal, width_mm, spec, warn):
             family = family or inline_family or node.get('font-family')
             if node.tag in (f'{ns}defs', f'{ns}symbol'):
                 factor = None
-            factor = None if factor is None else _local_scale(node, factor)
+            if factor is not None and node is not root:
+                factor = _local_scale(node, factor)
             node = parents.get(node)
         m = re.fullmatch(r'\s*([\d.]+)\s*(px|pt|mm)?\s*', size or '')
         if m is None or factor is None or pt_per_unit is None:
@@ -328,9 +329,9 @@ def check_file(path, *, journal=None, width_mm=None, min_pt=None):
         raise ValueError('check_file reads .pdf or .svg files; save raster figures as PDF to check them')
     if journal and report['size_mm']:
         sj, (w, h), s = JOURNALS[journal], report['size_mm'], report['print_scale']
-        if not width_mm and not any(abs(w * s - x) <= 1 for x in sj['widths_mm']):
-            warn('WRONG_WIDTH', f'Saved {w:.0f} mm wide; {journal} columns are {" or ".join(map(str, sj["widths_mm"]))} mm. '
-                 'Save at that width so text prints at the size you chose.')
+        if not any(abs(w * s - x) <= 1 for x in sj['widths_mm']):
+            warn('WRONG_WIDTH', f'{"Prints" if width_mm else "Saved"} {w * s:.0f} mm wide; {journal} columns are '
+                 f'{" or ".join(map(str, sj["widths_mm"]))} mm. Save at that width so text prints at the size you chose.')
         if h * s > sj['max_height_mm'] + .5:
             warn('TOO_TALL', f'Prints {h * s:.0f} mm tall; {journal} allows {sj["max_height_mm"]} mm.')
     if report['diagnostics']:

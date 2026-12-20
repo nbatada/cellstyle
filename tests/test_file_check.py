@@ -165,3 +165,14 @@ def test_text_on_path_and_font_names_across_formats(tmp_path):
     pdf = save(tmp_path, 'dv.pdf', lambda f, a: a.bar(['A', 'B'], [1, 2]), **{'font.family': 'DejaVu Sans'})
     live = save(tmp_path, 'dv.svg', lambda f, a: a.bar(['A', 'B'], [1, 2]), **{'font.family': 'DejaVu Sans'})
     assert 'FONTS_DIFFER_ACROSS_FILES' not in codes(cs.check_files([pdf, live]))
+
+
+def test_root_fonts_and_printed_width_against_journal(tmp_path):
+    path = tmp_path / 'root.svg'
+    path.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="89mm" height="60mm" viewBox="0 0 336.38 226.77" '
+                    'font-size="3" font-family="Arial"><text>tiny label</text></svg>')
+    report = cs.check_file(path)
+    assert 'TEXT_TOO_SMALL' in codes(report) and report['fonts']['families'] == ['Arial']
+    ok = svg(tmp_path, '<text font-size="8">label</text>')
+    assert 'WRONG_WIDTH' in codes(cs.check_file(ok, journal='nature', width_mm=100))
+    assert cs.check_file(ok, journal='nature', width_mm=89)['status'] == 'PASS'
