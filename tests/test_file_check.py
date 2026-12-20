@@ -236,3 +236,30 @@ def test_inline_declarations_in_source_order_and_rotated_bounds(tmp_path):
     with open(rotated, 'wb') as fh:
         writer.write(fh)
     assert cs.check_file(path)['status'] == 'PASS' and cs.check_file(rotated)['status'] == 'PASS'
+
+
+def test_user_unit_and_turned_images(tmp_path):
+    path = save(tmp_path, 'u.pdf', lambda f, a: a.bar(['A', 'B'], [1, 2]))
+    from pypdf import PdfReader, PdfWriter
+    from pypdf.generic import FloatObject, NameObject
+    page = PdfReader(path).pages[0]
+    page[NameObject('/UserUnit')] = FloatObject(2)
+    writer = PdfWriter()
+    writer.add_page(page)
+    doubled = tmp_path / 'doubled.pdf'
+    with open(doubled, 'wb') as fh:
+        writer.write(fh)
+    report = cs.check_file(doubled)
+    assert report['size_mm'] == [178.0, 120.0] and report['fonts']['text_pt'] == [14.0, 14.0]
+    rng = np.random.default_rng(0)
+    with plt.rc_context({'pdf.fonttype': 42}):
+        fig = plt.figure(figsize=(1, 2))
+        fig.figimage(rng.random((600, 300)), resize=False)
+        tall = tmp_path / 'tall.pdf'
+        fig.savefig(tall, dpi=300)
+    writer = PdfWriter()
+    writer.add_page(PdfReader(tall).pages[0].rotate(90))
+    turned = tmp_path / 'tall90.pdf'
+    with open(turned, 'wb') as fh:
+        writer.write(fh)
+    assert 'LOW_RESOLUTION_IMAGE' not in codes(cs.check_file(tall)) | codes(cs.check_file(turned))

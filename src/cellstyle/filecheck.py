@@ -125,12 +125,14 @@ def _check_pdf(path, report, journal, width_mm, spec, warn):
             report['coverage']['limitations'].append(f'Only page 1 of {len(pdf.pages)} was checked.')
         page = pdf.pages[0]
         x0, y0, x1, y1 = map(float, page.page_obj.cropbox or page.page_obj.mediabox)
-        w, h = (x1 - x0) * MM, (y1 - y0) * MM
+        unit = float(page.page_obj.attrs.get('UserUnit', 1) or 1)
+        w, h = (x1 - x0) * MM * unit, (y1 - y0) * MM * unit
         if int(page.page_obj.attrs.get('Rotate', 0) or 0) % 180:
             w, h = h, w
         report['size_mm'] = [round(w, 1), round(h, 1)]
         scale = _scale(w, h, journal, width_mm, report['notes'])
         report['print_scale'] = round(scale, 3)
+        scale *= unit
         fonts, embedded = report['fonts'], {}
         for obj in _fonts(page):
             embedded[obj['name']] = obj
@@ -157,8 +159,9 @@ def _check_pdf(path, report, journal, width_mm, spec, warn):
         for im in page.images:
             sw, sh = im.get('srcsize') or (0, 0)
             ww, hh = (im['x1'] - im['x0']) * scale / 72, (im['bottom'] - im['top']) * scale / 72
-            if ww > 0 and hh > 0 and sw and min(sw / ww, sh / hh) < MIN_PPI - 1:
-                warn('LOW_RESOLUTION_IMAGE', f'An embedded image prints at {min(sw / ww, sh / hh):.0f} ppi (needs {MIN_PPI}). '
+            ppi = max(min(sw / ww, sh / hh), min(sw / hh, sh / ww)) if ww > 0 and hh > 0 and sw and sh else None
+            if ppi is not None and ppi < MIN_PPI - 1:
+                warn('LOW_RESOLUTION_IMAGE', f'An embedded image prints at {ppi:.0f} ppi (needs {MIN_PPI}). '
                      'Raise dpi when saving, e.g. ggsave(dpi = 600) or savefig(dpi = 600).')
         report['coverage']['checked'] += ['font embedding', 'text size at print size', 'text overlap', 'text off the page',
                                           'typefaces', 'line widths', 'image resolution']
