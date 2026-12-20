@@ -300,6 +300,8 @@ def _check_svg(path, report, journal, width_mm, spec, warn):
             inline_size = inline_family = None
             pairs = [(k.strip(), v.strip()) for k, v in (kv.split(':', 1) for kv in (node.get('style') or '').split(';') if ':' in kv)]
             declared = dict(pairs)
+            if any('!important' in v for k, v in pairs if k.startswith('font')):
+                factor = None
             hidden = hidden or (declared.get('display') or node.get('display')) == 'none'
             visibility = visibility or declared.get('visibility') or node.get('visibility')
             for key, value in pairs:

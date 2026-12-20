@@ -224,6 +224,8 @@ def test_root_transform_counts(tmp_path):
 def test_inline_declarations_in_source_order_and_rotated_bounds(tmp_path):
     report = cs.check_file(svg(tmp_path, '<text style="font-size:8px; font:8px Arial; font-size:3px">tiny label</text>'))
     assert report['fonts']['text_pt'] == [2.2, 2.2]
+    important = svg(tmp_path, '<text style="font-size:3px !important; font-size:8px">tiny label</text>')
+    assert cs.check_file(important)['status'] == 'PARTIAL'
     with plt.rc_context({'pdf.fonttype': 42, 'font.size': 7}):
         fig, ax = plt.subplots(figsize=(4, 2), layout='constrained')
         ax.bar(['A', 'B'], [1, 2])
