@@ -150,3 +150,10 @@ def test_svg_cases_that_cannot_be_measured(tmp_path):
     bare = tmp_path / 'bare.svg'
     bare.write_text('<svg xmlns="http://www.w3.org/2000/svg"><text font-size="8">label</text></svg>')
     assert cs.check_files([bare, width_only])['files'][0]['status'] == 'PARTIAL'
+
+
+def test_svg_inline_shorthand_wins_and_reused_text_is_unmeasured(tmp_path):
+    report = cs.check_file(svg(tmp_path, '<text font-size="8" style="font: 3px Arial">small label</text>'))
+    assert 'TEXT_TOO_SMALL' in codes(report) and report['fonts']['families'] == ['Arial']
+    reused = svg(tmp_path, '<defs><text id="l" font-size="8">label</text></defs><use href="#l" transform="scale(0.5)"/>')
+    assert cs.check_file(reused)['status'] == 'PARTIAL'

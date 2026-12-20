@@ -267,10 +267,18 @@ def _check_svg(path, report, journal, width_mm, spec, warn):
     for t, piece in pieces:
         size, family, factor, node = None, None, 1.0, t
         while node is not None and node is not root:
-            style = {k.strip(): v.strip() for k, v in (kv.split(':', 1) for kv in (node.get('style') or '').split(';') if ':' in kv)}
-            short = re.match(r'(?:.*\s)?([\d.]+(?:px|pt|mm)?)(?:/\S+)?\s+(.+)$', style.get('font', ''))
-            size = size or style.get('font-size') or node.get('font-size') or (short and short[1])
-            family = family or style.get('font-family') or node.get('font-family') or (short and short[2])
+            inline_size = inline_family = None
+            for key, value in (kv.split(':', 1) for kv in (node.get('style') or '').split(';') if ':' in kv):
+                key, value = key.strip(), value.strip()
+                short = re.match(r'(?:.*\s)?([\d.]+(?:px|pt|mm)?)(?:/\S+)?\s+(.+)$', value) if key == 'font' else None
+                if key == 'font-size' or short:
+                    inline_size = short[1] if short else value
+                if key == 'font-family' or short:
+                    inline_family = short[2] if short else value
+            size = size or inline_size or node.get('font-size')
+            family = family or inline_family or node.get('font-family')
+            if node.tag in (f'{ns}defs', f'{ns}symbol'):
+                factor = None
             factor = None if factor is None else _local_scale(node, factor)
             node = parents.get(node)
         m = re.fullmatch(r'\s*([\d.]+)\s*(px|pt|mm)?\s*', size or '')
@@ -285,8 +293,8 @@ def _check_svg(path, report, journal, width_mm, spec, warn):
         report['notes'].append('A stylesheet inside the SVG sets fonts, which may override the sizes measured here; check them by eye.')
         report['status_floor'] = 'PARTIAL'
     if unresolved:
-        report['notes'].append(f'The printed size of {unresolved} text item(s) could not be worked out (relative units or '
-                               'nested scaling); check them by eye.')
+        report['notes'].append(f'The printed size of {unresolved} text item(s) could not be worked out (relative units, uneven scaling or '
+                               'text reused through <use>); check them by eye.')
         report['status_floor'] = 'PARTIAL'
     _check_sizes(sizes, spec, warn, report['fonts'])
     report['fonts']['families'] = sorted(families)
