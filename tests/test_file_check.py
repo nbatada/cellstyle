@@ -15,7 +15,7 @@ def codes(report):
 
 def save(tmp_path, name, draw, **rc):
     with plt.rc_context({'pdf.fonttype': 42, 'svg.fonttype': 'none', 'font.size': 7, **rc}):
-        fig, ax = plt.subplots(figsize=(89 / 25.4, 60 / 25.4))
+        fig, ax = plt.subplots(figsize=(89 / 25.4, 60 / 25.4), layout='constrained')
         draw(fig, ax)
         path = tmp_path / name
         fig.savefig(path, dpi=600)
