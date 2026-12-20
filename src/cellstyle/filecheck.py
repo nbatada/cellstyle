@@ -126,6 +126,8 @@ def _check_pdf(path, report, journal, width_mm, spec, warn):
         page = pdf.pages[0]
         x0, y0, x1, y1 = map(float, page.page_obj.cropbox or page.page_obj.mediabox)
         w, h = (x1 - x0) * MM, (y1 - y0) * MM
+        if int(page.page_obj.attrs.get('Rotate', 0) or 0) % 180:
+            w, h = h, w
         report['size_mm'] = [round(w, 1), round(h, 1)]
         scale = _scale(w, h, journal, width_mm, report['notes'])
         report['print_scale'] = round(scale, 3)
@@ -229,6 +231,18 @@ def _fit(width, height, node):
     return max(sx, sy) if aspect[-1:] == ['slice'] else min(sx, sy)
 
 
+def _font_shorthand(value):
+    """(size, family) from a CSS font shorthand: the first token with a length unit, then the family."""
+    tokens = re.findall(r"'[^']*'|\"[^\"]*\"|[^\s'\"]+", value)
+    for i, token in enumerate(tokens):
+        if token[0] in '\'"':
+            return None
+        m = re.fullmatch(r'([\d.]+(?:px|pt|mm|em|rem|%))(?:/\S+)?', token)
+        if m and i + 1 < len(tokens):
+            return m[1], ' '.join(tokens[i + 1:])
+    return None
+
+
 def _check_svg(path, report, journal, width_mm, spec, warn):
     root = ET.parse(path).getroot()
     ns = '{http://www.w3.org/2000/svg}'
@@ -273,11 +287,11 @@ def _check_svg(path, report, journal, width_mm, spec, warn):
             hidden = hidden or (declared.get('display') or node.get('display')) == 'none'
             visibility = visibility or declared.get('visibility') or node.get('visibility')
             for key, value in declared.items():
-                short = re.match(r'(?:.*\s)?([\d.]+(?:px|pt|mm)?)(?:/\S+)?\s+(.+)$', value) if key == 'font' else None
+                short = _font_shorthand(value) if key == 'font' else None
                 if key == 'font-size' or short:
-                    inline_size = short[1] if short else value
+                    inline_size = short[0] if short else value
                 if key == 'font-family' or short:
-                    inline_family = short[2] if short else value
+                    inline_family = short[1] if short else value
             size = size or inline_size or node.get('font-size')
             family = family or inline_family or node.get('font-family')
             if node.tag in (f'{ns}defs', f'{ns}symbol'):

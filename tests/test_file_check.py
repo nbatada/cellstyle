@@ -196,3 +196,17 @@ def test_hidden_svg_text_and_cropped_pdf(tmp_path):
         writer.write(fh)
     report = cs.check_file(cropped, width_mm=89)
     assert report['size_mm'][0] == 89.0 and report['fonts']['text_pt'] == [7.0, 7.0]
+
+
+def test_font_shorthand_with_numbers_in_family_and_rotated_pdf(tmp_path):
+    report = cs.check_file(svg(tmp_path, '<text style="font: bold 3px \'DIN 1451 Mittelschrift\'">tiny label</text>'))
+    assert report['fonts']['text_pt'] == [2.2, 2.2] and report['fonts']['families'] == ['DIN 1451 Mittelschrift']
+    path = save(tmp_path, 'r.pdf', lambda f, a: a.bar(['A', 'B'], [1, 2]))
+    from pypdf import PdfReader, PdfWriter
+    writer = PdfWriter()
+    writer.add_page(PdfReader(path).pages[0].rotate(90))
+    rotated = tmp_path / 'rotated.pdf'
+    with open(rotated, 'wb') as fh:
+        writer.write(fh)
+    report = cs.check_file(rotated, width_mm=60)
+    assert report['size_mm'] == [60.0, 89.0] and report['fonts']['text_pt'] == [7.0, 7.0]
