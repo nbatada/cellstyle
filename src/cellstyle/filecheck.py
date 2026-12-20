@@ -147,7 +147,7 @@ def _check_pdf(path, report, journal, width_mm, spec, warn):
             report['notes'].append('No readable text found. If the figure has labels, they were saved as outlines or pixels; '
                                    'editors need live text.')
             report['status_floor'] = 'PARTIAL'
-        _check_text(runs, tuple(map(float, page.page_obj.cropbox or page.page_obj.mediabox)), scale, spec, warn, fonts)
+        _check_text(runs, _shown_box(page.page_obj), scale, spec, warn, fonts)
         thin = [o for o in page.lines + page.curves + page.rects if o.get('stroke') and o.get('linewidth') is not None
                 and o['linewidth'] * scale < MIN_STROKE_PT - 1e-6
                 and not (o.get('fill') and str(o.get('stroking_color')) == str(o.get('non_stroking_color')))]
@@ -162,6 +162,16 @@ def _check_pdf(path, report, journal, width_mm, spec, warn):
                      'Raise dpi when saving, e.g. ggsave(dpi = 600) or savefig(dpi = 600).')
         report['coverage']['checked'] += ['font embedding', 'text size at print size', 'text overlap', 'text off the page',
                                           'typefaces', 'line widths', 'image resolution']
+
+
+def _shown_box(page):
+    """The crop box in the coordinates pdfplumber gives glyphs: raw PDF space, turned with the page's /Rotate."""
+    mx0, my0, mx1, my1 = map(float, page.mediabox)
+    x0, y0, x1, y1 = map(float, page.cropbox or page.mediabox)
+    turn = {0: lambda x, y: (x, y), 90: lambda x, y: (y - my0, mx1 - x),
+            180: lambda x, y: (mx1 - x, my1 - y), 270: lambda x, y: (my1 - y, x - mx0)}[int(page.attrs.get('Rotate', 0) or 0) % 360]
+    xs, ys = zip(*(turn(x, y) for x in (x0, x1) for y in (y0, y1)))
+    return min(xs), min(ys), max(xs), max(ys)
 
 
 def _fonts(page):
@@ -283,10 +293,11 @@ def _check_svg(path, report, journal, width_mm, spec, warn):
         size, family, factor, node, hidden, visibility = None, None, 1.0, t, False, None
         while node is not None:
             inline_size = inline_family = None
-            declared = {k.strip(): v.strip() for k, v in (kv.split(':', 1) for kv in (node.get('style') or '').split(';') if ':' in kv)}
+            pairs = [(k.strip(), v.strip()) for k, v in (kv.split(':', 1) for kv in (node.get('style') or '').split(';') if ':' in kv)]
+            declared = dict(pairs)
             hidden = hidden or (declared.get('display') or node.get('display')) == 'none'
             visibility = visibility or declared.get('visibility') or node.get('visibility')
-            for key, value in declared.items():
+            for key, value in pairs:
                 short = _font_shorthand(value) if key == 'font' else None
                 if key == 'font-size' or short:
                     inline_size = short[0] if short else value

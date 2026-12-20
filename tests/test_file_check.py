@@ -217,3 +217,20 @@ def test_root_transform_counts(tmp_path):
     path.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="89mm" height="60mm" viewBox="0 0 336.38 226.77" '
                     'transform="scale(0.5)"><text font-size="8">label</text></svg>')
     assert cs.check_file(path)['fonts']['text_pt'] == [3.0, 3.0]
+
+
+def test_inline_declarations_in_source_order_and_rotated_bounds(tmp_path):
+    report = cs.check_file(svg(tmp_path, '<text style="font-size:8px; font:8px Arial; font-size:3px">tiny label</text>'))
+    assert report['fonts']['text_pt'] == [2.2, 2.2]
+    with plt.rc_context({'pdf.fonttype': 42, 'font.size': 7}):
+        fig, ax = plt.subplots(figsize=(4, 2), layout='constrained')
+        ax.bar(['A', 'B'], [1, 2])
+        path = tmp_path / 'flat.pdf'
+        fig.savefig(path)
+    from pypdf import PdfReader, PdfWriter
+    writer = PdfWriter()
+    writer.add_page(PdfReader(path).pages[0].rotate(90))
+    rotated = tmp_path / 'turned.pdf'
+    with open(rotated, 'wb') as fh:
+        writer.write(fh)
+    assert cs.check_file(path)['status'] == 'PASS' and cs.check_file(rotated)['status'] == 'PASS'
