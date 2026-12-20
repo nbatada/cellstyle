@@ -263,3 +263,10 @@ def test_user_unit_and_turned_images(tmp_path):
     with open(turned, 'wb') as fh:
         writer.write(fh)
     assert 'LOW_RESOLUTION_IMAGE' not in codes(cs.check_file(tall)) | codes(cs.check_file(turned))
+    with plt.rc_context({'pdf.fonttype': 42}):
+        fig = plt.figure(figsize=(2, 1))
+        fig.add_axes([0, 0, 1, 1]).imshow(rng.random((600, 300)), aspect='auto', interpolation='nearest')
+        fig.axes[0].set_axis_off()
+        squashed = tmp_path / 'squashed.pdf'
+        fig.savefig(squashed, dpi=150)
+    assert 'LOW_RESOLUTION_IMAGE' in codes(cs.check_file(squashed))

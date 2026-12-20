@@ -159,7 +159,9 @@ def _check_pdf(path, report, journal, width_mm, spec, warn):
         for im in page.images:
             sw, sh = im.get('srcsize') or (0, 0)
             ww, hh = (im['x1'] - im['x0']) * scale / 72, (im['bottom'] - im['top']) * scale / 72
-            ppi = max(min(sw / ww, sh / hh), min(sw / hh, sh / ww)) if ww > 0 and hh > 0 and sw and sh else None
+            if int(page.page_obj.attrs.get('Rotate', 0) or 0) % 180:
+                ww, hh = hh, ww
+            ppi = min(sw / ww, sh / hh) if ww > 0 and hh > 0 and sw and sh else None
             if ppi is not None and ppi < MIN_PPI - 1:
                 warn('LOW_RESOLUTION_IMAGE', f'An embedded image prints at {ppi:.0f} ppi (needs {MIN_PPI}). '
                      'Raise dpi when saving, e.g. ggsave(dpi = 600) or savefig(dpi = 600).')
