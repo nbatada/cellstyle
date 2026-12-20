@@ -203,11 +203,24 @@ def _local_scale(node, factor):
         elif name.startswith('skew'):
             return None
     if node.tag.endswith('}svg') and node.get('viewBox'):
-        width = re.fullmatch(r'\s*([\d.]+)\s*(px)?\s*', node.get('width') or '')
-        if width is None:
+        size = [re.fullmatch(r'\s*([\d.]+)\s*(px)?\s*', node.get(k) or '') for k in ('width', 'height')]
+        if None in size:
             return None
-        factor *= float(width[1]) / float(re.split(r'[\s,]+', node.get('viewBox').strip())[2])
+        fit = _fit(float(size[0][1]), float(size[1][1]), node)
+        return None if fit is None else factor * fit
     return factor
+
+
+def _fit(width, height, node):
+    """How much an svg viewport scales its viewBox (preserveAspectRatio meet/slice); None when it stretches unevenly."""
+    box = [float(x) for x in re.split(r'[\s,]+', node.get('viewBox').strip())]
+    sx, sy = width / box[2], height / box[3]
+    aspect = (node.get('preserveAspectRatio') or '').split()
+    if abs(sx - sy) <= 1e-3 * max(sx, sy):
+        return sx
+    if aspect[:1] == ['none']:
+        return None
+    return max(sx, sy) if aspect[-1:] == ['slice'] else min(sx, sy)
 
 
 def _check_svg(path, report, journal, width_mm, spec, warn):
@@ -220,7 +233,7 @@ def _check_svg(path, report, journal, width_mm, spec, warn):
     report['size_mm'] = [round(w, 1), round(h, 1)]
     scale = _scale(w, h, journal, width_mm, report['notes'])
     report['print_scale'] = round(scale, 3)
-    pt_per_unit = (w / MM) / box[2] if box else .75
+    pt_per_unit = _fit(w / MM, h / MM, root) if box else .75
     texts = root.findall(f'.//{ns}text')
     report['coverage']['limitations'].append('In SVG files text overlap and lines are not measured; open the PDF version for that.')
     if not texts and not any(re.match(r'text_\d', e.get('id', '')) for e in root.iter()):
@@ -234,7 +247,9 @@ def _check_svg(path, report, journal, width_mm, spec, warn):
         return
     parents = {c: p for p in root.iter() for c in p}
     sizes, families, unresolved = [], set(), 0
-    for t in (e for e in root.iter() if e.tag in (f'{ns}text', f'{ns}tspan') and (e.text or '').strip()):
+    pieces = [(e, piece) for e in root.iter() if e.tag in (f'{ns}text', f'{ns}tspan')
+              for piece in [e.text, *(c.tail for c in e)] if (piece or '').strip()]
+    for t, piece in pieces:
         size, family, factor, node = None, None, 1.0, t
         while node is not None and node is not root:
             style = {k.strip(): v.strip() for k, v in (kv.split(':', 1) for kv in (node.get('style') or '').split(';') if ':' in kv)}
@@ -244,11 +259,11 @@ def _check_svg(path, report, journal, width_mm, spec, warn):
             factor = None if factor is None else _local_scale(node, factor)
             node = parents.get(node)
         m = re.fullmatch(r'\s*([\d.]+)\s*(px|pt|mm)?\s*', size or '')
-        if m is None or factor is None:
+        if m is None or factor is None or pt_per_unit is None:
             unresolved += 1
             continue
         user = float(m[1]) * {None: 1, 'px': 1, 'pt': 4 / 3, 'mm': 96 / 25.4}[m[2]] * factor
-        sizes.append((user * pt_per_unit * scale, t.text.strip()))
+        sizes.append((user * pt_per_unit * scale, piece.strip()))
         if family:
             families.add(family.split(',')[0].strip(" '\""))
     if unresolved:

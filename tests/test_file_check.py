@@ -110,7 +110,7 @@ def test_svg_units_transforms_and_shorthand(tmp_path):
     report = cs.check_file(short)
     assert 'TEXT_TOO_SMALL' in codes(report) and report['fonts']['families'] == ['DejaVu Sans']
     assert cs.check_file(svg(tmp_path, '<text font-size="6px">no viewBox</text>', width='336px', view=None))['fonts']['text_pt'] == [4.5, 4.5]
-    nested = svg(tmp_path, '<svg width="126" viewBox="0 0 252"><text font-size="8">nested</text></svg>')
+    nested = svg(tmp_path, '<svg width="126" height="85" viewBox="0 0 252 170"><text font-size="8">nested</text></svg>')
     assert cs.check_file(nested)['fonts']['text_pt'] == [3.0, 3.0]
     relative = svg(tmp_path, '<text font-size="1em">relative</text>')
     assert cs.check_file(relative)['status'] == 'PARTIAL'
@@ -120,3 +120,14 @@ def test_svg_journal_maximum(tmp_path):
     big = svg(tmp_path, '<text font-size="16">much too big</text><text font-size="10.6">a</text>')
     report = cs.check_file(big, journal='nature')
     assert 'TEXT_TOO_LARGE' in codes(report) and '1 text item' in next(d['message'] for d in report['diagnostics'] if d['code'] == 'TEXT_TOO_LARGE')
+
+
+def test_svg_aspect_ratio_and_tail_text(tmp_path):
+    squeezed = svg(tmp_path, '<text font-size="8">squeezed</text>', view='0 0 336.38 453.54')
+    assert cs.check_file(squeezed)['fonts']['text_pt'] == [3.0, 3.0]
+    stretched = tmp_path / 's.svg'
+    stretched.write_text(squeezed.read_text().replace('viewBox', 'preserveAspectRatio="none" viewBox'))
+    assert cs.check_file(stretched)['status'] == 'PARTIAL'
+    tail = svg(tmp_path, '<text font-size="4"><tspan font-size="8">safe</tspan> tiny label</text>')
+    report = cs.check_file(tail)
+    assert 'TEXT_TOO_SMALL' in codes(report) and report['fonts']['text_pt'] == [3.0, 6.0]
