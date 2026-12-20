@@ -35,13 +35,16 @@ dependencies = [
     "scipy>=1.10",
 ]
 
+[project.scripts]
+cellstyle-check = "cellstyle.filecheck:main"
+
 [project.urls]
 Homepage = "https://github.com/nbatada/cellstyle"
 Repository = "https://github.com/nbatada/cellstyle"
 Issues = "https://github.com/nbatada/cellstyle/issues"
 
 [project.optional-dependencies]
-export = ["pypdf>=5"]
+export = ["pypdf>=5", "pdfplumber>=0.11"]
 scanpy = ["scanpy>=1.10"]
 dev = ["pytest>=8", "build>=1.2", "twine>=6", "packaging>=23"]
 

@@ -20,6 +20,23 @@ p <- compare_groups(ggplot(df, aes(treatment, il6_pg_ml)) + geom_point(), df, "t
 figure_caption(p)
 ```
 
+## Check the saved file, whatever made it
+
+```bash
+cellstyle-check fig1.pdf fig2.pdf fig3.svg --journal nature
+```
+
+```text
+WARN    fig2.pdf  126 x 114 mm
+        FONT_NOT_EMBEDDED: Fonts not embedded: Helvetica. ... In R save with cairo_pdf() or ggsave(device = cairo_pdf); ...
+        TEXT_OUTSIDE_PAGE: 8 text item(s) run off the edge and will be cut: "CD4+/CD25 T Reg", ...
+```
+
+`cs.check_file(path)` in Python and `check_file(path)` in R read the exported PDF or SVG, so they work on figures from
+ggplot2, ComplexHeatmap, Seurat, Scanpy or Matplotlib alike. They report fonts that are not embedded, text below 5 pt
+at the printed width, overlapping text, text off the page, mixed typefaces, hairlines, low-resolution images, labels
+saved as outlines, and figures in one manuscript that disagree on typeface or text size.
+
 ## Install
 
 This source tree builds **0.5.0**. From a checkout of the revision you want to use, install the local packages and record the exact commit alongside your figures. Python requires 3.10 or newer and R requires 4.1 or newer.
